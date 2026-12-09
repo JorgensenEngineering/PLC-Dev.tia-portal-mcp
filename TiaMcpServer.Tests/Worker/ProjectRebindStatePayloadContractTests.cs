@@ -28,6 +28,17 @@ public sealed class ProjectRebindStatePayloadContractTests
         Assert.False(state.SourceIsModified);
     }
 
+    [Fact]
+    public void Decode_HostAndWorkerAgreeThatAWorkerOwnedV211SourceWillClose()
+    {
+        const string payload =
+            """{"sourceProjectPath":"C:/Projects/A.ap21_1","destinationProjectPath":"C:/Projects/B.ap21_1","sourceIsModified":false,"sourceOpenedByWorker":true,"willCloseSource":true}""";
+
+        var state = ProjectRebindStatePayloadContract.Decode(payload, "C:/Projects/A.ap21_1", "C:/Projects/B.ap21_1");
+
+        Assert.True(state.WillCloseSource);
+    }
+
     [Theory]
     [InlineData("sourceProjectPath")]
     [InlineData("destinationProjectPath")]

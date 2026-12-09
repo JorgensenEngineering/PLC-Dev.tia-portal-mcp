@@ -6,7 +6,7 @@ For a condensed quick start, see the [README](../../README.md).
 ## Requirements
 
 - Windows
-- Siemens TIA Portal V21 installed
+- Siemens TIA Portal V21.1 installed
 - TIA Portal Openness installed and enabled
 - Current Windows user is a member of the `Siemens TIA Openness` user group
 - Stable .NET 10 SDK (`10.0.400` or newer in the .NET 10 feature bands) for `dotnet tool install`
@@ -21,12 +21,12 @@ Source builds additionally need:
 By default, source builds expect Openness DLLs here:
 
 ```text
-C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48
+C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48
 ```
 
-Local developer builds prefer real TIA Portal V21 assemblies from `TiaPortalV21Dir`. You can override that path with the `TiaPortalV21Dir` MSBuild property or environment variable. It must point to the folder containing `Siemens.Engineering.Base.dll` and `Siemens.Engineering.Step7.dll`.
+Local developer builds prefer real TIA Portal V21.1 assemblies from `TiaPortalOpennessDir`. You can override that path with the `TiaPortalOpennessDir` MSBuild property or environment variable. The former `TiaPortalV21Dir` is ignored by the build (with a warning); at runtime a folder qualifies only when its `Siemens.Engineering.Base` is version 21.1.0.0. It must point to the folder containing `Siemens.Engineering.Base.dll` and `Siemens.Engineering.Step7.dll`.
 
-The repo contains source-owned, generated compile-time reference stubs in `ref/`, declared under `reference-stubs/`, so CI can build and package the MCP server without installing TIA Portal. They preserve the V21 assembly identity using a public-only key and are never runtime substitutes. See [building from source](../development/building.md#generated-openness-references) for default verification and explicit artifact regeneration. Stub and installed-reference builds are compile evidence; live TIA behavior requires separate acceptance. Those stubs are fallback-only when a local TIA install is not found. To force stub references for CI/package builds:
+The repo contains source-owned, generated compile-time reference stubs in `ref/`, declared under `reference-stubs/`, so CI can build and package the MCP server without installing TIA Portal. They preserve the V21.1 assembly identity (21.1.0.0) using a public-only key and are never runtime substitutes. See [building from source](../development/building.md#generated-openness-references) for default verification and explicit artifact regeneration. Stub and installed-reference builds are compile evidence; live TIA behavior requires separate acceptance. Those stubs are fallback-only when a local TIA install is not found. To force stub references for CI/package builds:
 
 ```powershell
 dotnet build TiaMcpServer.slnx -m:1 /p:UseTiaPortalReferenceStubs=true
@@ -35,13 +35,13 @@ dotnet build TiaMcpServer.slnx -m:1 /p:UseTiaPortalReferenceStubs=true
 To force local TIA references:
 
 ```powershell
-dotnet build TiaMcpServer.slnx -m:1 /p:UseTiaPortalReferenceStubs=false /p:TiaPortalV21Dir="C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48"
+dotnet build TiaMcpServer.slnx -m:1 /p:UseTiaPortalReferenceStubs=false /p:TiaPortalOpennessDir="C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48"
 ```
 
 During build, the worker prints the selected reference directory:
 
 ```text
-TIA Openness compile references: C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48 (UseTiaPortalReferenceStubs=false)
+TIA Openness compile references: C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48 (UseTiaPortalReferenceStubs=false)
 ```
 
 Local sessions support exact observed `.amc21` adoption, already-open startup assertions and
@@ -74,7 +74,7 @@ tia-mcp --project 'C:\Disposable\A\Engineering\A.amc21'
 ```
 
 The server refuses to start (exit code 1) when the `--project` or `TIA_MCP_PROJECT_PATH` value is not
-an absolute `.ap21` or `.amc21` path.
+an absolute `.ap21`/`.ap21_1` or `.amc21`/`.amc21_1` path.
 
 `--project` starts as a configured-but-unverified assertion. Before any guarded write preview, the
 host performs a read-only status check and accepts the binding only when the worker reports a complete,
@@ -120,7 +120,7 @@ Options:
 
 - `--json` - emit a single JSON document to stdout.
 - `--verbose` - include diagnostic evidence for each check.
-- `--project` - validate the exact absolute path of an existing `.ap21` project without opening or attaching to TIA Portal.
+- `--project` - validate the exact absolute path of an existing `.ap21`/`.ap21_1` project without opening or attaching to TIA Portal.
 
 Doctor reports the resolved access mode and its source: `Access mode: READ-ONLY (default)`
 in text, or adjacent `accessMode` and `accessModeSource` members in JSON. Source values are
@@ -129,7 +129,7 @@ in text, or adjacent `accessMode` and `accessModeSource` members in JSON. Source
 Project-selection diagnostics are access-mode aware:
 
 - no project binding is a Warning in every mode, with remediation naming `bind_project`;
-- an invalid, relative, non-`.ap21`, or missing project path is a failure;
+- an invalid, relative, missing, or non-project (not `.ap21`/`.ap21_1`) path is a failure;
 - multiple TIA Portal processes are a warning when an explicit binding is configured, because Doctor cannot verify the live match without attaching;
 - multiple TIA Portal processes with no binding are a Warning in every mode; select the intended open project with `bind_project`.
 
@@ -138,7 +138,7 @@ Attach and cannot prove which Portal has it open. Before using project tools, op
 in the intended TIA Portal process. Runtime identity checks remain the authority for accepting or
 rejecting a request.
 
-Doctor's file-binding diagnostic still accepts only existing `.ap21` files. Runtime supports
+Doctor's file-binding diagnostic still accepts only existing `.ap21`/`.ap21_1` files. Runtime supports
 already-open `.amc21` assertions, but Doctor does not validate them or attach to prove a local
 owner. Inspect the runtime `bind_project`/status result for local-session identity.
 
@@ -163,7 +163,7 @@ Options:
 
 - `--name <name>` - server registration name (default: `tia-portal`).
 - `--access-mode <mode>` - access mode: `read-only`, `read-write`, or `full` (default: `read-only`).
-- `--tia-project <path>` - bind to a specific TIA Portal project; must be an absolute `.ap21` or `.amc21` path.
+- `--tia-project <path>` - bind to a specific TIA Portal project; must be an absolute `.ap21`/`.ap21_1` or `.amc21`/`.amc21_1` path.
 - `--server-path <path>` - explicit path to the `tia-mcp` executable.
 - `--dry-run` - print the install command without executing.
 - `--json` - emit JSON output (not supported with MiMoCode).

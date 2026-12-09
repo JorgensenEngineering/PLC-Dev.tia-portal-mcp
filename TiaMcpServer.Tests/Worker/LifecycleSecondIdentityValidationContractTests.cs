@@ -53,7 +53,7 @@ public sealed class LifecycleSecondIdentityValidationContractTests
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity)",
             "local.LocalSession.Save();",
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity)",
-            "project.Save();");
+            "project.Save(ProjectSaveMode.None);");
         AssertAdjacent(
             body,
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);",
@@ -61,7 +61,7 @@ public sealed class LifecycleSecondIdentityValidationContractTests
         AssertAdjacent(
             body[body.IndexOf("RequireStandaloneOwner", StringComparison.Ordinal)..],
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);",
-            "project.Save();");
+            "project.Save(ProjectSaveMode.None);");
     }
 
     [Fact]
@@ -91,13 +91,13 @@ public sealed class LifecycleSecondIdentityValidationContractTests
             body,
             "EnsureProject(session, projectPath)",
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity)",
-            "project.Save();",
+            "project.Save(ProjectSaveMode.None);",
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity)",
             "project.Archive(");
         AssertAdjacent(
             body,
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);",
-            "project.Save();");
+            "project.Save(ProjectSaveMode.None);");
         AssertAdjacent(
             body,
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);",
@@ -114,13 +114,13 @@ public sealed class LifecycleSecondIdentityValidationContractTests
             "EnsureProject(session, projectPath)",
             "ReadStatus(project)",
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity)",
-            "project.Save();",
+            "project.Save(ProjectSaveMode.None);",
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity)",
             "project.Close();");
         AssertAdjacent(
             body,
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);",
-            "project.Save();");
+            "project.Save(ProjectSaveMode.None);");
         AssertAdjacent(
             body,
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);",

@@ -22,6 +22,17 @@ public sealed class ProjectRebindStateInfoTests
         Assert.True(state.WillCloseSource);
     }
 
+    [Theory]
+    [InlineData(@"C:\Lifecycle\A.ap21_1", @"C:\Lifecycle\B.ap21_1")]
+    [InlineData(@"C:\Lifecycle\A.ap21_1", @"C:\Lifecycle\B.ap21")]
+    [InlineData(@"C:\Lifecycle\A.ap21", @"C:\Lifecycle\B.ap21_1")]
+    public void Create_WorkerOwnedProjectOfEitherFamilyWillClose(string source, string destination)
+    {
+        var state = ProjectRebindStateInfo.Create(source, destination, sourceIsModified: false, sourceOpenedByWorker: true);
+
+        Assert.True(state.WillCloseSource);
+    }
+
     [Fact]
     public void Create_UiOwnedDifferentPath_LeavesSourceOpen()
     {

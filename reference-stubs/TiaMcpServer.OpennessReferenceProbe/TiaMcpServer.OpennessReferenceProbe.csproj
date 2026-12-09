@@ -6,10 +6,10 @@
     <IsPackable>false</IsPackable>
     <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
     <TiaOpennessStubReferenceDir>$(MSBuildProjectDirectory)\..\..\ref</TiaOpennessStubReferenceDir>
-    <UseTiaPortalReferenceStubs Condition="'$(UseTiaPortalReferenceStubs)' == '' and Exists('$(TiaPortalV21Dir)\Siemens.Engineering.Base.dll') and Exists('$(TiaPortalV21Dir)\Siemens.Engineering.Step7.dll')">false</UseTiaPortalReferenceStubs>
+    <UseTiaPortalReferenceStubs Condition="'$(UseTiaPortalReferenceStubs)' == '' and Exists('$(TiaPortalOpennessDir)\Siemens.Engineering.Base.dll') and Exists('$(TiaPortalOpennessDir)\Siemens.Engineering.Step7.dll')">false</UseTiaPortalReferenceStubs>
     <UseTiaPortalReferenceStubs Condition="'$(UseTiaPortalReferenceStubs)' == ''">true</UseTiaPortalReferenceStubs>
     <TiaOpennessReferenceDir Condition="'$(UseTiaPortalReferenceStubs)' == 'true'">$(TiaOpennessStubReferenceDir)</TiaOpennessReferenceDir>
-    <TiaOpennessReferenceDir Condition="'$(UseTiaPortalReferenceStubs)' != 'true'">$(TiaPortalV21Dir)</TiaOpennessReferenceDir>
+    <TiaOpennessReferenceDir Condition="'$(UseTiaPortalReferenceStubs)' != 'true'">$(TiaPortalOpennessDir)</TiaOpennessReferenceDir>
   </PropertyGroup>
 
   <ItemGroup>

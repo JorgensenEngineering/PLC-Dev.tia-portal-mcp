@@ -381,7 +381,7 @@ public sealed class LifecycleMcpProtocolTests
         Assert.Equal(new[] { "probe_project_status_for_lifecycle", "archive_project", "get_basic_project_status" },
             requests.Methods().Skip(traceStart));
         Assert.True(document.GetProperty("verification").GetProperty("value").GetProperty("isModified").GetBoolean());
-        Assert.True(File.Exists(Path.Combine(fixture.ArchiveDirectory, "Fixture.zap21")));
+        Assert.True(File.Exists(Path.Combine(fixture.ArchiveDirectory, "Fixture.zap21_1")));
     }
 
     [Fact]

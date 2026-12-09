@@ -160,7 +160,7 @@ public partial class OpennessWorkerClient
                 _projectSessionBinding.TryInvalidate(bindingBeforeCall,
                     "The sent opener failed without proving the recovered empty Portal remained unchanged.");
             else if (result.DispatchState == WorkerDispatchState.Sent
-                && string.Equals(WindowsPath.GetExtension(projectPath), ".als21", StringComparison.OrdinalIgnoreCase))
+                && EngineeringFileExtensions.IsLocalSession(projectPath))
                 // A failed response does not prove that the source survived the attempted replacement.
                 InvalidateVerifiedBinding("the sent ALS opener failed without proving source continuity");
             return result;

@@ -1,3 +1,4 @@
+using TiaMcpServer.Contracts.Diagnostics;
 using TiaMcpServer.Contracts.Paths;
 using TiaMcpServer.Worker;
 
@@ -5,6 +6,10 @@ namespace TiaMcpServer.Diagnostics.Checks;
 
 public sealed class OpennessAssembliesCheck : IDiagnosticCheck
 {
+    private static readonly string Install = $"TIA Portal {OpennessApiTarget.PortalVersion}";
+    private static readonly string ApiFolderHint =
+        $"set {OpennessApiTarget.OpennessDirEnvironmentVariable} to a complete {OpennessApiTarget.PublicApiSuffix} folder";
+
     private readonly IEnvironmentVariableService _env;
     private readonly IRegistryService _registry;
     private readonly IFileSystemService _fileSystem;
@@ -26,6 +31,7 @@ public sealed class OpennessAssembliesCheck : IDiagnosticCheck
     {
         var result = TiaPortalInstallationLocator.Locate(_env, _registry, _fileSystem);
         var evidence = Evidence.Empty();
+        evidence["requiredBaseAssemblyVersion"] = OpennessApiTarget.AssemblyVersionText;
 
         if (!result.Found || result.SelectedPath is null)
         {
@@ -34,8 +40,8 @@ public sealed class OpennessAssembliesCheck : IDiagnosticCheck
                 Id,
                 Name,
                 DiagnosticStatus.Failed,
-                "No TIA Portal V21 installation was found.",
-                "Install TIA Portal V21 with the Openness option, or set TiaPortalV21Dir to the PublicAPI\\V21\\net48 folder.",
+                $"No {Install} installation was found.",
+                $"Install {Install} with the Openness option, or set {OpennessApiTarget.OpennessDirEnvironmentVariable} to the {OpennessApiTarget.PublicApiSuffix} folder.",
                 evidence);
         }
 
@@ -54,8 +60,8 @@ public sealed class OpennessAssembliesCheck : IDiagnosticCheck
                 Id,
                 Name,
                 DiagnosticStatus.Failed,
-                $"TIA Portal V21 is installed at {selectedCandidate.InstallationPath}, but its Openness API directory was not found at {path}.",
-                "Modify or reinstall TIA Portal V21 with the Openness option, or set TiaPortalV21Dir to a complete PublicAPI\\V21\\net48 folder.",
+                $"{Install} is installed at {selectedCandidate.InstallationPath}, but its Openness API directory was not found at {path}.",
+                $"Modify or reinstall {Install} with the Openness option, or {ApiFolderHint}.",
                 evidence);
         }
 
@@ -80,7 +86,21 @@ public sealed class OpennessAssembliesCheck : IDiagnosticCheck
                 Name,
                 DiagnosticStatus.Failed,
                 $"Missing Openness assemblies: {string.Join(", ", missing)}.",
-                "Reinstall TIA Portal V21 with the Openness option, or set TiaPortalV21Dir to a complete PublicAPI\\V21\\net48 folder.",
+                $"Reinstall {Install} with the Openness option, or {ApiFolderHint}.",
+                evidence);
+        }
+
+        evidence["baseAssemblyVersion"] = selectedCandidate.BaseAssemblyVersion;
+        if (!selectedCandidate.AssembliesPresent)
+        {
+            return new DiagnosticCheckResult(
+                Id,
+                Name,
+                DiagnosticStatus.Failed,
+                $"The Openness assemblies in {path} are version {selectedCandidate.BaseAssemblyVersion ?? "unknown"}; "
+                    + $"this server requires {OpennessApiTarget.AssemblyVersionText} ({Install}).",
+                $"Install {Install} with the Openness option, or {ApiFolderHint}. "
+                    + $"The V21 API, including the compatibility copy inside a {OpennessApiTarget.PortalVersion} installation, is not used.",
                 evidence);
         }
 
@@ -88,7 +108,7 @@ public sealed class OpennessAssembliesCheck : IDiagnosticCheck
             Id,
             Name,
             DiagnosticStatus.Passed,
-            $"Required Openness assemblies present in {path}.",
+            $"Required Openness assemblies ({OpennessApiTarget.AssemblyVersionText}) present in {path}.",
             null,
             evidence);
     }

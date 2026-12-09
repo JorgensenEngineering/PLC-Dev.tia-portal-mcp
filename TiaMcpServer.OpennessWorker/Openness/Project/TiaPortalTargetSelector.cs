@@ -46,7 +46,7 @@ internal static class TiaPortalTargetSelector
             // Process metadata advertises only one open project. A sole Portal is safe to
             // inspect for an exact typed local-owner path after attachment.
             if (candidates.Count == 1
-                && string.Equals(WindowsPath.GetExtension(projectPath), ".amc21", StringComparison.OrdinalIgnoreCase))
+                && EngineeringFileExtensions.IsLocalEngineering(projectPath))
                 return candidates[0].Id;
             throw new WorkerOperationException(
                 WorkerFailureCategories.TargetNotFound,
@@ -73,7 +73,8 @@ internal static class TiaPortalTargetSelector
         {
             throw new WorkerOperationException(
                 WorkerFailureCategories.WorkerOperationFailed,
-                "No running TIA Portal V21 instance found. Please start TIA Portal before using the MCP server.");
+                $"No running TIA Portal {OpennessApiTarget.PortalVersion} instance found. Please start TIA Portal "
+                + $"{OpennessApiTarget.PortalVersion} before using the MCP server; other Portal versions are not visible to it.");
         }
 
         var requested = ProjectPathNormalization.Canonicalize(requestedProjectPath);

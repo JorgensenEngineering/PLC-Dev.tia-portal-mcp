@@ -1,5 +1,8 @@
 # Multiuser local sessions, inventory and acceptance boundary
 
+Engineering-file extensions: `.ap21`, `.als21` and `.amc21` on this page each stand for their
+family, which also accepts the V21.1 form (`.ap21_1`, `.als21_1`, `.amc21_1`).
+
 `bind_project` exposes explicit Portal discovery and five Project Server inventory actions in
 all modes. Omitted/null `action` or `action:"bind"` selects already-open standalone `.ap21`
 or typed local-session `.amc21` owners. Current discovery is **9/21/21** tools in

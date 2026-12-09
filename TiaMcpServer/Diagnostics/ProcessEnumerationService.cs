@@ -38,4 +38,22 @@ public sealed class ProcessEnumerationService : IProcessEnumerationService
             return Array.Empty<ProcessInfo>();
         }
     }
+
+    public string? GetExecutablePath(int processId)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return process.MainModule?.FileName;
+        }
+        catch
+        {
+            return null;
+        }
+    }
 }

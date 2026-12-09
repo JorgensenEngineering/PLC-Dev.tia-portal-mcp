@@ -50,9 +50,9 @@ survive detach. Project-tree cursors reject any binding change, including switch
 
 ### Prerequisites
 
-- TIA Portal V21 installed with Openness enabled, so real `Siemens.Engineering*.dll`
-  compile references exist at `TiaPortalV21Dir` (defaults to
-  `C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48`,
+- TIA Portal V21.1 installed with Openness enabled, so real `Siemens.Engineering*.dll`
+  compile references exist at `TiaPortalOpennessDir` (defaults to
+  `C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48`,
   see `Directory.Build.props`).
 - Run all `dotnet` commands in **PowerShell, not Git Bash**. MSYS/Git Bash rewrites
   leading `/p:...` MSBuild switches as path-like tokens and drops the `/`, which

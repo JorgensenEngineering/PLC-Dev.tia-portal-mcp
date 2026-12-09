@@ -65,7 +65,7 @@ int? fakePortalProcessId = portalInventoryDeclared
 // Process metadata can omit the engineering path of a typed local-session owner. A sole
 // declared Portal still hosts the UI-open fixture; selection must inspect its typed owner.
 if (fakePortalProcessId is null && fakePortals.Count == 1
-    && string.Equals(WindowsPath.GetExtension(fakeProjectPath), ".amc21", StringComparison.OrdinalIgnoreCase))
+    && EngineeringFileExtensions.IsLocalEngineering(fakeProjectPath))
     fakePortalProcessId = fakePortals[0].ProcessId;
 if (fakePortalProcessId is null) fakeProjectPath = null;
 string? currentProjectPath = null;
@@ -427,7 +427,7 @@ while ((line = Console.In.ReadLine()) is not null)
             or "local-session-open-context-mismatch" or "local-session-open-verification-mismatch"
             or "local-session-open-passive-observation" or "local-session-open-malformed-identity"
             or "local-session-open-eof" or "local-session-open-timeout")
-        && string.Equals(WindowsPath.GetExtension(currentProjectPath), ".als21", StringComparison.OrdinalIgnoreCase))
+        && EngineeringFileExtensions.IsLocalSession(currentProjectPath))
     {
         if (WindowsPath.GetFileNameWithoutExtension(currentProjectPath) is "local-session-open-eof" or "local-session-open-timeout")
         {
@@ -1183,7 +1183,7 @@ void Respond(string json, bool includeSessionIdentity = true)
                 if (isAuthorizedPathTransition)
                 {
                     fakeSessionContainerPath = currentMethod == "open_project"
-                        && string.Equals(WindowsPath.GetExtension(currentProjectPath), ".als21", StringComparison.OrdinalIgnoreCase)
+                        && EngineeringFileExtensions.IsLocalSession(currentProjectPath)
                         && IsLocalPath(projectPath)
                         ? ProjectPathNormalization.Canonicalize(currentProjectPath) : null;
                     if (fakePortalProcessId is null)
@@ -1456,7 +1456,7 @@ bool HasNonNullField(string requestLine, string propertyName)
 }
 
 bool IsLocalPath(string? path)
-    => string.Equals(WindowsPath.GetExtension(path), ".amc21", StringComparison.OrdinalIgnoreCase);
+    => EngineeringFileExtensions.IsLocalEngineering(path);
 
 ProjectContextInfo? LocalContext(string? path, bool openedByWorker, string? sessionContainerPath = null)
     => !IsLocalPath(path) ? null : new ProjectContextInfo

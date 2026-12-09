@@ -176,7 +176,7 @@ public static partial class ProjectLifecycleService
 
         var project = session.RequireStandaloneOwner().Project;
         ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);
-        project.Save();
+        project.Save(ProjectSaveMode.None);
         return Result("save_project", project);
     }
 
@@ -213,12 +213,14 @@ public static partial class ProjectLifecycleService
 
         // Siemens SaveAs switches the active project to the copy in place. Do NOT close/reopen: a
         // second lifecycle mutation is exactly what previously stranded host and worker on different
-        // projects. Instead, discover the copied .ap?? file and require the live active project to
+        // projects. Instead, discover the copied project file and require the live active project to
         // BE that file. Program.Stamp then reports it as ResolvedProjectPath (from
         // session.CurrentProjectPath), and the host binds only from that verified field.
         var activeProjectPath = session.CurrentProjectPath;
         var discoveredProjectPaths = Directory.Exists(copyDirectory)
-            ? Directory.GetFiles(copyDirectory, "*.ap??", SearchOption.AllDirectories)
+            // Wider than the accepted set by design; the catalog filter keeps only project files.
+            ? Directory.GetFiles(copyDirectory, EngineeringFileExtensions.ProjectSearchPattern, SearchOption.AllDirectories)
+                .Where(EngineeringFileExtensions.IsProject).ToArray()
             : Array.Empty<string>();
         var matchingProjectPaths = string.IsNullOrWhiteSpace(activeProjectPath)
             ? new List<string>()
@@ -301,7 +303,7 @@ public static partial class ProjectLifecycleService
         if (saveBeforeArchive)
         {
             ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);
-            project.Save();
+            project.Save(ProjectSaveMode.None);
         }
 
         // Saving is itself a Siemens mutation and the TIA UI remains independently interactive.
@@ -325,7 +327,7 @@ public static partial class ProjectLifecycleService
         if (saveBeforeClose)
         {
             ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);
-            project.Save();
+            project.Save(ProjectSaveMode.None);
         }
 
         // ReadStatus/Save may take long enough for the independently operated TIA UI to change

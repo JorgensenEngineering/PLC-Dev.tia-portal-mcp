@@ -1,3 +1,4 @@
+using TiaMcpServer.Contracts.Diagnostics;
 using TiaMcpServer.Worker;
 
 namespace TiaMcpServer.Diagnostics.Checks;
@@ -25,6 +26,8 @@ public sealed class TiaPortalInstallationCheck : IDiagnosticCheck
     {
         var result = TiaPortalInstallationLocator.Locate(_env, _registry, _fileSystem);
         var evidence = Evidence.Empty();
+        var legacyVariableSet = !string.IsNullOrWhiteSpace(_env.Get(OpennessApiTarget.LegacyV21DirEnvironmentVariable));
+        evidence["legacyV21DirSet"] = legacyVariableSet.ToString().ToLowerInvariant();
 
         for (int i = 0; i < result.Candidates.Count; i++)
         {
@@ -37,6 +40,7 @@ public sealed class TiaPortalInstallationCheck : IDiagnosticCheck
             evidence[$"candidate[{i}].directoryPresent"] = candidate.DirectoryPresent.ToString().ToLowerInvariant();
             evidence[$"candidate[{i}].apiDirectoryPresent"] = candidate.DirectoryPresent.ToString().ToLowerInvariant();
             evidence[$"candidate[{i}].assembliesPresent"] = candidate.AssembliesPresent.ToString().ToLowerInvariant();
+            evidence[$"candidate[{i}].baseAssemblyVersion"] = candidate.BaseAssemblyVersion;
         }
 
         if (result.Found)
@@ -44,11 +48,24 @@ public sealed class TiaPortalInstallationCheck : IDiagnosticCheck
             evidence["selectedPath"] = result.SelectedPath;
             evidence["selectedInstallationPath"] = result.SelectedInstallationPath;
             evidence["selectedSource"] = result.Source;
+            var message = $"TIA Portal {OpennessApiTarget.PortalVersion} detected at {result.SelectedInstallationPath} via {result.Source}.";
+            if (legacyVariableSet)
+            {
+                return new DiagnosticCheckResult(
+                    Id,
+                    Name,
+                    DiagnosticStatus.Warning,
+                    message + $" {OpennessApiTarget.LegacyV21DirEnvironmentVariable} is set but deprecated.",
+                    $"Set {OpennessApiTarget.OpennessDirEnvironmentVariable} instead. A V21 API folder no longer qualifies; "
+                        + $"only Openness {OpennessApiTarget.AssemblyVersionText} (TIA Portal {OpennessApiTarget.PortalVersion}) is used.",
+                    evidence);
+            }
+
             return new DiagnosticCheckResult(
                 Id,
                 Name,
                 DiagnosticStatus.Passed,
-                $"TIA Portal V21 detected at {result.SelectedInstallationPath} via {result.Source}.",
+                message,
                 null,
                 evidence);
         }
@@ -57,8 +74,10 @@ public sealed class TiaPortalInstallationCheck : IDiagnosticCheck
             Id,
             Name,
             DiagnosticStatus.Failed,
-            "TIA Portal V21 installation was not found in any inspected location.",
-            "Install TIA Portal V21, set TiaPortalV21Dir to its PublicAPI\\V21\\net48 folder, or set TiaPortalLocation to the Portal V21 installation root.",
+            $"TIA Portal {OpennessApiTarget.PortalVersion} installation was not found in any inspected location.",
+            $"Install TIA Portal {OpennessApiTarget.PortalVersion}, set {OpennessApiTarget.OpennessDirEnvironmentVariable} to its "
+                + $"{OpennessApiTarget.PublicApiSuffix} folder, or set {OpennessApiTarget.LocationEnvironmentVariable} to the "
+                + $"{OpennessApiTarget.InstallationFolderName} installation root.",
             evidence);
     }
 }

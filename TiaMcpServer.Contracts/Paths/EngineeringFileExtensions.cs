@@ -1,0 +1,109 @@
+namespace TiaMcpServer.Contracts.Paths;
+
+/// <summary>
+/// The single list of TIA Portal engineering-file extensions. Input accepts both the V21
+/// (<c>.ap21</c>) and the V21.1 (<c>.ap21_1</c>) families, so the same validation works whichever
+/// Portal version the worker drives. Comparisons use <see cref="WindowsPath.GetExtension"/> and
+/// ignore case. Product code compares extensions only through this class.
+/// </summary>
+public static class EngineeringFileExtensions
+{
+    public const string Project = ".ap21_1";
+    public const string LegacyProject = ".ap21";
+    public const string LocalSession = ".als21_1";
+    public const string LegacyLocalSession = ".als21";
+
+    /// <summary>
+    /// The V21.1 local-session engineering form is unconfirmed; it is accepted until a
+    /// local-session probe settles it.
+    /// </summary>
+    public const string LocalEngineering = ".amc21_1";
+    public const string LegacyLocalEngineering = ".amc21";
+    public const string GlobalLibrary = ".al21_1";
+    public const string LegacyGlobalLibrary = ".al21";
+    public const string ProjectArchive = ".zap21_1";
+    public const string LegacyProjectArchive = ".zap21";
+    public const string LibraryArchive = ".zal21_1";
+    public const string LegacyLibraryArchive = ".zal21";
+
+    /// <summary>
+    /// Appended to a compressed project archive name that lacks an accepted archive extension;
+    /// Portal appends none itself (observed on V21 and V21.1). It matches the Portal version the
+    /// worker targets, V21.1.
+    /// </summary>
+    public const string CurrentProjectArchive = ProjectArchive;
+
+    /// <summary>Appended to a compressed global-library archive name; see <see cref="CurrentProjectArchive"/>.</summary>
+    public const string CurrentLibraryArchive = LibraryArchive;
+
+    /// <summary>
+    /// A directory search pattern that finds files of every project extension. It is wider than
+    /// the accepted set, so filter its results with <see cref="IsProject"/>. A narrower pattern
+    /// such as <c>*.ap??</c> misses <c>.ap21_1</c> wherever the file has no 8.3 short name.
+    /// </summary>
+    public const string ProjectSearchPattern = "*" + LegacyProject + "*";
+
+    // Compile-time texts for messages and tool descriptions.
+    public const string ProjectText = Project + "/" + LegacyProject;
+    public const string LocalSessionText = LocalSession + "/" + LegacyLocalSession;
+    public const string LocalEngineeringText = LocalEngineering + "/" + LegacyLocalEngineering;
+    public const string GlobalLibraryText = GlobalLibrary + "/" + LegacyGlobalLibrary;
+    public const string LibraryArchiveText = LibraryArchive + "/" + LegacyLibraryArchive;
+
+    public static IReadOnlyList<string> ProjectExtensions { get; } = new[] { Project, LegacyProject };
+    public static IReadOnlyList<string> LocalSessionExtensions { get; } = new[] { LocalSession, LegacyLocalSession };
+    public static IReadOnlyList<string> LocalEngineeringExtensions { get; } = new[] { LocalEngineering, LegacyLocalEngineering };
+    public static IReadOnlyList<string> GlobalLibraryExtensions { get; } = new[] { GlobalLibrary, LegacyGlobalLibrary };
+    public static IReadOnlyList<string> ProjectArchiveExtensions { get; } = new[] { ProjectArchive, LegacyProjectArchive };
+    public static IReadOnlyList<string> LibraryArchiveExtensions { get; } = new[] { LibraryArchive, LegacyLibraryArchive };
+
+    /// <summary>A standalone project file (<c>.ap21_1</c> or <c>.ap21</c>).</summary>
+    public static bool IsProject(string? path) => HasExtension(path, ProjectExtensions);
+
+    /// <summary>A Multiuser local-session file a caller opens (<c>.als21_1</c> or <c>.als21</c>).</summary>
+    public static bool IsLocalSession(string? path) => HasExtension(path, LocalSessionExtensions);
+
+    /// <summary>The engineering path Portal reports for an open local session.</summary>
+    public static bool IsLocalEngineering(string? path) => HasExtension(path, LocalEngineeringExtensions);
+
+    public static bool IsGlobalLibrary(string? path) => HasExtension(path, GlobalLibraryExtensions);
+
+    public static bool IsProjectArchive(string? path) => HasExtension(path, ProjectArchiveExtensions);
+
+    public static bool IsLibraryArchive(string? path) => HasExtension(path, LibraryArchiveExtensions);
+
+    /// <summary>Appends <see cref="CurrentProjectArchive"/> unless the name already ends with an accepted archive extension.</summary>
+    public static string EnsureProjectArchiveExtension(string name)
+        => EnsureExtension(name, ProjectArchiveExtensions, CurrentProjectArchive);
+
+    /// <summary>Appends <see cref="CurrentLibraryArchive"/> unless the name already ends with an accepted archive extension.</summary>
+    public static string EnsureLibraryArchiveExtension(string name)
+        => EnsureExtension(name, LibraryArchiveExtensions, CurrentLibraryArchive);
+
+    /// <summary>
+    /// Returns <paramref name="name"/> unchanged when it already ends with one of
+    /// <paramref name="accepted"/> (any casing); otherwise appends <paramref name="produced"/>.
+    /// The whole suffix must match, so <c>x.zap21_1</c> never gains another <c>.zap21</c>.
+    /// </summary>
+    public static string EnsureExtension(string name, IReadOnlyList<string> accepted, string produced)
+    {
+        foreach (var extension in accepted)
+        {
+            if (name.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) return name;
+        }
+
+        return name + produced;
+    }
+
+    private static bool HasExtension(string? path, IReadOnlyList<string> extensions)
+    {
+        var extension = WindowsPath.GetExtension(path);
+        if (string.IsNullOrEmpty(extension)) return false;
+        foreach (var candidate in extensions)
+        {
+            if (string.Equals(candidate, extension, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+
+        return false;
+    }
+}

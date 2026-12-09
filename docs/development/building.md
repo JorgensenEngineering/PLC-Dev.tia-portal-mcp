@@ -74,11 +74,11 @@ Force stub mode for an offline Release build:
 dotnet build TiaMcpServer.slnx -m:1 --no-restore -c Release /p:UseTiaPortalReferenceStubs=true
 ```
 
-For signature compatibility, build both the solution and locked probe against installed V21:
+For signature compatibility, build both the solution and locked probe against installed V21.1:
 
 ```powershell
-dotnet build TiaMcpServer.slnx -m:1 --no-restore -c Release /p:UseTiaPortalReferenceStubs=false /p:TiaPortalV21Dir="C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48"
-dotnet build reference-stubs/TiaMcpServer.OpennessReferenceProbe/TiaMcpServer.OpennessReferenceProbe.csproj -m:1 --no-restore -c Release /p:UseTiaPortalReferenceStubs=false /p:TiaPortalV21Dir="C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48"
+dotnet build TiaMcpServer.slnx -m:1 --no-restore -c Release /p:UseTiaPortalReferenceStubs=false /p:TiaPortalOpennessDir="C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48"
+dotnet build reference-stubs/TiaMcpServer.OpennessReferenceProbe/TiaMcpServer.OpennessReferenceProbe.csproj -m:1 --no-restore -c Release /p:UseTiaPortalReferenceStubs=false /p:TiaPortalOpennessDir="C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48"
 ```
 
 The worker and probe log the selected reference directory and mode. Stub success proves the
@@ -97,6 +97,23 @@ owns internal context integration and must be planned from merged `main` after P
 and review are accepted. Public selection/open and later save, close, discard, and commit remain
 deferred. Existing `bind_project`, lifecycle confirmation, access modes, and audit v2 remain
 as documented in the [installation guide](../guides/installation.md).
+
+### Merging upstream
+
+This fork targets the TIA Portal V21.1 Openness API ([ADR-0029](../adr/0029-target-tia-portal-v21-1.md));
+upstream targets V21 and the change is never proposed upstream. The V21.1 difference lives in
+`OpennessApiTarget`, the build and stub props, the regenerated `ref/` assemblies, the two install
+locators, the archive extensions in `EngineeringFileExtensions`, and the expected identities in
+`scripts/verify-reference-stubs.ps1` and `scripts/verify-doctor-package.ps1`. To merge upstream:
+
+1. Merge `upstream/main` into a branch from `main`.
+2. If `ref/*.dll` conflicts, take either side, then regenerate from the merged sources with
+   `pwsh -NoProfile -File scripts/verify-reference-stubs.ps1 -Configuration Release -Update`. The
+   fork's props keep the identity at 21.1.0.0.
+3. Run the stub build, the default tests and `Category=Packaging`. `EngineeringFileExtensionGuardTests`
+   and `DeterministicSaveGuardTests` fail if the merge brings back an extension literal or a
+   parameterless project/library save.
+4. Before relying on upstream changes to Openness behavior, check whether their evidence is V21-only.
 
 ### Startup subprocess tests
 
@@ -163,7 +180,7 @@ because product code handles them through `WindowsPath` (see
 
 ## Run Locally
 
-Start TIA Portal V21 first and open a project, then run:
+Start TIA Portal V21.1 first and open a project, then run:
 
 ```powershell
 dotnet run --project TiaMcpServer
@@ -189,5 +206,5 @@ Expected successful response shape:
 Expected error response shape:
 
 ```json
-{"success":false,"error":"No running TIA Portal V21 instance found. Please start TIA Portal before using the MCP server."}
+{"success":false,"error":"No running TIA Portal V21.1 instance found. Please start TIA Portal V21.1 before using the MCP server; other Portal versions are not visible to it."}
 ```

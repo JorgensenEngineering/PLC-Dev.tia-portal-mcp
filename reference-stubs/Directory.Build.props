@@ -4,8 +4,8 @@
     <TargetFramework>net48</TargetFramework>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <AssemblyVersion>21.0.0.0</AssemblyVersion>
-    <FileVersion>21.0.0.0</FileVersion>
+    <AssemblyVersion>21.1.0.0</AssemblyVersion>
+    <FileVersion>21.1.0.0</FileVersion>
     <Deterministic>true</Deterministic>
     <PathMap>$(MSBuildThisFileDirectory)=/_/reference-stubs/</PathMap>
     <ProduceReferenceAssembly>true</ProduceReferenceAssembly>

@@ -56,6 +56,36 @@ which only development and CI use, native `/…` paths keep host rules and Windo
 `WindowsPathEmulation`; `WindowsPathParityTests` compare the two on the Windows CI job. See
 [ADR-0022](adr/0022-windows-path-semantics-off-windows.md).
 
+### Engineering-file extensions (`EngineeringFileExtensions`)
+
+`TiaMcpServer.Contracts.Paths.EngineeringFileExtensions` is the only place that names
+engineering-file extensions. Input accepts both the V21 and the V21.1 family: projects
+`.ap21`/`.ap21_1`, local-session files `.als21`/`.als21_1`, local-session engineering paths
+`.amc21`/`.amc21_1` (the V21.1 form is accepted but not yet observed), global libraries
+`.al21`/`.al21_1`, and archives `.zap21`/`.zap21_1` and `.zal21`/`.zal21_1`. A compressed archive
+name gets the archive extension of the targeted Portal version (`CurrentProjectArchive`,
+`CurrentLibraryArchive`) unless it already ends with an accepted one; Portal appends none itself.
+Save-as discovery searches with `ProjectSearchPattern` and filters with `IsProject`, because
+`*.ap??` misses `.ap21_1` wherever the file has no 8.3 short name. `EngineeringFileExtensionGuardTests`
+fails on an extension literal in product code. Elsewhere in this document a V21 extension such as
+`.ap21` stands for its whole family.
+
+### Openness API target (`OpennessApiTarget`)
+
+This fork targets the TIA Portal V21.1 Openness API (assembly 21.1.0.0).
+`TiaMcpServer.Contracts.Diagnostics.OpennessApiTarget` names the version, the `PublicAPI\V21.1\net48`
+folder, the registry values and the environment variables. The worker's `AssemblyResolver` and the
+doctor's `TiaPortalInstallationLocator` share its precedence: `TiaPortalOpennessDir`, then the legacy
+`TiaPortalV21Dir` (both API folders), then `TiaPortalLocation` (Portal root), then the Openness
+registry value `Siemens.Engineering.Base` (an API folder), then the installed-software value `Path`
+(a Portal root), then the default installation. A folder qualifies only when its
+`Siemens.Engineering.Base` has exactly the target version; the worker resolves once per process. The
+build reads `TiaPortalOpennessDir` and ignores `TiaPortalV21Dir` with a warning. Each Openness API
+lists only its own Portal version, so the worker never sees a V21 Portal; the doctor classifies
+running Portals by executable path. The worker saves projects and global libraries only with
+`ProjectSaveMode.None` (`DeterministicSaveGuardTests`). See
+[ADR-0029](adr/0029-target-tia-portal-v21-1.md).
+
 ## 2. Host startup and access modes
 
 `TiaMcpServer/Program.cs` handles four entry paths:

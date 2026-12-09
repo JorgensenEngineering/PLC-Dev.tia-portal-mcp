@@ -28,7 +28,7 @@ namespace Siemens.Engineering.Library
     }
     public class UserGlobalLibrary : global::Siemens.Engineering.Library.GlobalLibrary
     {
-        public void Save() => throw new global::System.NotSupportedException();
+        public void Save(global::Siemens.Engineering.ProjectSaveMode saveMode) => throw new global::System.NotSupportedException();
         public void Close() => throw new global::System.NotSupportedException();
         public void Archive(global::System.IO.DirectoryInfo targetDirectory, string targetName, LibraryArchivationMode archivationMode) => throw new global::System.NotSupportedException();
     }

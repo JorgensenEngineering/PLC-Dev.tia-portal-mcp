@@ -6,9 +6,9 @@ installation that are surprising but expected.
 ## Troubleshooting
 
 - `System.Runtime.Remoting.RemotingException` / `TypeLoadException` in .NET 10: Siemens Openness must run in the net48 worker. Rebuild the solution and make sure the host output contains `openness-worker\TiaMcpServer.OpennessWorker.exe`.
-- Openness DLL not found: verify TIA Portal V21 is installed and set `TiaPortalV21Dir` to the `PublicAPI\V21\net48` folder if your install path is non-standard.
-- Build uses `ref/` on a developer machine: verify `TiaPortalV21Dir` points to the local V21 `PublicAPI\V21\net48` folder, or force local references with `/p:UseTiaPortalReferenceStubs=false`.
-- No running TIA Portal instance: start TIA Portal V21 before calling tools that attach to the current project.
+- Openness DLL not found: verify TIA Portal V21.1 is installed and set `TiaPortalOpennessDir` to the `PublicAPI\V21.1\net48` folder if your install path is non-standard. A V21 folder, including the V21 compatibility copy inside V21.1, does not qualify; `tia-mcp doctor` reports the version it found.
+- Build uses `ref/` on a developer machine: verify `TiaPortalOpennessDir` points to the local V21.1 `PublicAPI\V21.1\net48` folder, or force local references with `/p:UseTiaPortalReferenceStubs=false`.
+- No running TIA Portal instance: start TIA Portal V21.1 before calling tools that attach to the current project. The V21.1 Openness API does not see V21 Portals.
 - `worker_timeout`: the worker exceeded the configured request limit (five minutes by default). See [worker timeout](mcp-client-configuration.md#worker-timeout) to raise it and allow client-side headroom. A timed-out mutation's outcome can be unknown; inspect the current project and lifecycle/write audit before retrying.
 - Access denied or attach failure: confirm the Windows user belongs to the `Siemens TIA Openness` user group, then sign out and back in.
 - `dotnet` selects the wrong SDK: install a stable .NET 10 SDK (`10.0.400` or newer in the .NET 10 feature bands), or update `global.json` to a locally installed stable .NET 10 feature band.

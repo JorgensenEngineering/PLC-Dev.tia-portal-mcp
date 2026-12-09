@@ -7,10 +7,10 @@
     <LangVersion>latest</LangVersion>
     <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
     <TiaOpennessStubReferenceDir>$(MSBuildProjectDirectory)\..\ref</TiaOpennessStubReferenceDir>
-    <UseTiaPortalReferenceStubs Condition="'$(UseTiaPortalReferenceStubs)' == '' and Exists('$(TiaPortalV21Dir)\Siemens.Engineering.Base.dll') and Exists('$(TiaPortalV21Dir)\Siemens.Engineering.Step7.dll') and Exists('$(TiaPortalV21Dir)\Siemens.Engineering.WinCCUnified.dll')">false</UseTiaPortalReferenceStubs>
+    <UseTiaPortalReferenceStubs Condition="'$(UseTiaPortalReferenceStubs)' == '' and Exists('$(TiaPortalOpennessDir)\Siemens.Engineering.Base.dll') and Exists('$(TiaPortalOpennessDir)\Siemens.Engineering.Step7.dll') and Exists('$(TiaPortalOpennessDir)\Siemens.Engineering.WinCCUnified.dll')">false</UseTiaPortalReferenceStubs>
     <UseTiaPortalReferenceStubs Condition="'$(UseTiaPortalReferenceStubs)' == ''">true</UseTiaPortalReferenceStubs>
     <TiaOpennessReferenceDir Condition="'$(UseTiaPortalReferenceStubs)' == 'true'">$(TiaOpennessStubReferenceDir)</TiaOpennessReferenceDir>
-    <TiaOpennessReferenceDir Condition="'$(UseTiaPortalReferenceStubs)' != 'true'">$(TiaPortalV21Dir)</TiaOpennessReferenceDir>
+    <TiaOpennessReferenceDir Condition="'$(UseTiaPortalReferenceStubs)' != 'true'">$(TiaPortalOpennessDir)</TiaOpennessReferenceDir>
   </PropertyGroup>
 
   <ItemGroup>
@@ -51,6 +51,8 @@
     <Message Importance="High"
              Text="TIA Openness compile references: $(TiaOpennessReferenceDir) (UseTiaPortalReferenceStubs=$(UseTiaPortalReferenceStubs))" />
     <Error Condition="!Exists('$(TiaOpennessReferenceDir)\Siemens.Engineering.Base.dll') or !Exists('$(TiaOpennessReferenceDir)\Siemens.Engineering.Step7.dll') or !Exists('$(TiaOpennessReferenceDir)\Siemens.Engineering.WinCCUnified.dll')"
-           Text="TIA Portal V21 Openness reference assemblies were not found in '$(TiaOpennessReferenceDir)'. Install TIA Portal V21, set TiaPortalV21Dir, or build with /p:UseTiaPortalReferenceStubs=true for CI/package builds." />
+           Text="TIA Portal V21.1 Openness reference assemblies were not found in '$(TiaOpennessReferenceDir)'. Install TIA Portal V21.1, set TiaPortalOpennessDir, or build with /p:UseTiaPortalReferenceStubs=true for CI/package builds." />
+    <Warning Condition="'$(TiaPortalV21Dir)' != ''"
+             Text="TiaPortalV21Dir is ignored: this build targets the TIA Portal V21.1 Openness API (21.1.0.0). Set TiaPortalOpennessDir to its PublicAPI\V21.1\net48 folder instead." />
   </Target>
 </Project>

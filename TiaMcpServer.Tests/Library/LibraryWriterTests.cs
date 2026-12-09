@@ -228,10 +228,12 @@ public sealed class LibraryWriterTests
     public void SaveGlobal_CallsSave()
     {
         var calls = 0;
-        AddLibrary().SaveAction = () => calls++;
+        var library = AddLibrary();
+        library.SaveAction = () => calls++;
         var result = Write(Item("save_global"));
         Assert.True(result.Saved);
         Assert.Equal(1, calls);
+        Assert.Equal(Siemens.Engineering.ProjectSaveMode.None, library.LastSaveMode);
     }
 
     [Fact]
@@ -246,6 +248,7 @@ public sealed class LibraryWriterTests
         item.CloseAction = "save";
         var result = Write(item);
         Assert.Equal(new[] { "save", "close" }, calls);
+        Assert.Equal(Siemens.Engineering.ProjectSaveMode.None, library.LastSaveMode);
         Assert.True(result.Saved);
         Assert.Equal(@"C:\Libraries\Fixture.al21", result.Library.LibraryPath);
     }
@@ -322,9 +325,10 @@ public sealed class LibraryWriterTests
     }
 
     [Theory]
-    [InlineData("Archive", "Archive.zal21")]
+    [InlineData("Archive", "Archive.zal21_1")]
+    [InlineData("Archive.zal21_1", "Archive.zal21_1")]
     [InlineData("Archive.ZAL21", "Archive.ZAL21")]
-    public void Archive_NameWithoutExtension_AppendsZal21(string name, string expected)
+    public void Archive_NameWithoutExtension_AppendsTheV211Extension(string name, string expected)
     {
         var calls = 0;
         AddLibrary().ArchiveAction = (directory, actualName, mode) =>

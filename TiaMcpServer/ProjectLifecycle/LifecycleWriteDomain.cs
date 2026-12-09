@@ -85,10 +85,10 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
                     if (string.IsNullOrWhiteSpace(item.ProjectPath)) return Invalid("Project path is required.");
                     if (!WindowsPath.IsPathFullyQualified(item.ProjectPath))
                         return Invalid("ProjectPath must be an absolute path.");
-                    if (WindowsPath.GetExtension(item.ProjectPath) is { } extension
-                        && !string.Equals(extension, ".ap21", StringComparison.OrdinalIgnoreCase)
-                        && !string.Equals(extension, ".als21", StringComparison.OrdinalIgnoreCase))
-                        return Invalid("Only an existing .ap21 or .als21 file can be opened.");
+                    if (!EngineeringFileExtensions.IsProject(item.ProjectPath)
+                        && !EngineeringFileExtensions.IsLocalSession(item.ProjectPath))
+                        return Invalid("Only an existing " + EngineeringFileExtensions.ProjectText + " project or "
+                            + EngineeringFileExtensions.LocalSessionText + " local-session file can be opened.");
                     if (!File.Exists(item.ProjectPath))
                         return Invalid("The destination project file must exist.");
                     break;

@@ -23,9 +23,10 @@ internal static class LocalSessionContextResolver
                 "The local-session engineering path could not be verified.");
         }
         if (path is null || !WindowsPath.IsPathRooted(path)
-            || !string.Equals(WindowsPath.GetExtension(path), ".amc21", StringComparison.OrdinalIgnoreCase))
+            || !EngineeringFileExtensions.IsLocalEngineering(path))
             throw new WorkerOperationException(WorkerFailureCategories.PostconditionFailed,
-                "The local-session owner did not expose an absolute .amc21 engineering path.");
+                "The local-session owner did not expose an absolute " + EngineeringFileExtensions.LocalEngineeringText
+                + " engineering path.");
 
         return ActiveProjectContext.ForLocalSession(owner, openedByWorker,
             ProjectContainerKinds.LocalSession, MultiuserSessionModes.Unknown);

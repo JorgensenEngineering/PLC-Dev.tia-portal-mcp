@@ -32,4 +32,16 @@ public sealed class FileSystemService : IFileSystemService
             return null;
         }
     }
+
+    public Version? GetAssemblyVersion(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? System.Reflection.AssemblyName.GetAssemblyName(path).Version : null;
+        }
+        catch (Exception ex) when (ex is IOException or BadImageFormatException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
 }

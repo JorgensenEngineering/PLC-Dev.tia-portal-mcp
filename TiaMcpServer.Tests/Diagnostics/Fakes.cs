@@ -64,6 +64,15 @@ public sealed class FakeFileSystemService : IFileSystemService
     public bool FileExists(string path) => _files.Contains(path);
     public bool DirectoryExists(string path) => _directories.Contains(path);
     public string? GetFileVersion(string path) => _fileVersions.TryGetValue(path, out var v) ? v : null;
+
+    private readonly Dictionary<string, Version?> _assemblyVersions = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Overrides the assembly version of a present file; by default a present file has the targeted Openness version.</summary>
+    public void SetAssemblyVersion(string path, Version? version) => _assemblyVersions[path] = version;
+
+    public Version? GetAssemblyVersion(string path)
+        => _assemblyVersions.TryGetValue(path, out var v) ? v
+            : _files.Contains(path) ? TiaMcpServer.Contracts.Diagnostics.OpennessApiTarget.AssemblyVersion : null;
 }
 
 public sealed class FakeWindowsIdentityService : IWindowsIdentityService
@@ -80,5 +89,9 @@ public sealed class FakeProcessEnumerationService : IProcessEnumerationService
 {
     public List<ProcessInfo> Processes { get; set; } = new();
 
+    public Dictionary<int, string?> ExecutablePaths { get; } = new();
+
     public IReadOnlyList<ProcessInfo> ListProcesses() => Processes;
+
+    public string? GetExecutablePath(int processId) => ExecutablePaths.TryGetValue(processId, out var path) ? path : null;
 }

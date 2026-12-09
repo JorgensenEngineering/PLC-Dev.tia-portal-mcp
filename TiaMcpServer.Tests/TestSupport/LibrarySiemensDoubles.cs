@@ -14,6 +14,7 @@ namespace Siemens.Engineering
         IEngineeringObject Create(Type type, IEnumerable<KeyValuePair<string, object>> parameters);
     }
     public enum OpenMode { ReadOnly = 0, ReadWrite = 1 }
+    public enum ProjectSaveMode { None = 0 }
     public sealed class EngineeringSecurityException : EngineeringException
     {
         public EngineeringSecurityException(string message) : base(message) { }
@@ -170,7 +171,13 @@ namespace Siemens.Engineering.Library
         public Action? SaveAction { get; set; }
         public Action? CloseAction { get; set; }
         public Action<DirectoryInfo, string, LibraryArchivationMode>? ArchiveAction { get; set; }
-        public void Save() => (SaveAction ?? throw new InvalidOperationException("Unconfigured library Save."))();
+        /// <summary>The mode of the last save; the worker must always pass one explicitly.</summary>
+        public ProjectSaveMode? LastSaveMode { get; private set; }
+        public void Save(ProjectSaveMode saveMode)
+        {
+            LastSaveMode = saveMode;
+            (SaveAction ?? throw new InvalidOperationException("Unconfigured library Save."))();
+        }
         public void Close() => (CloseAction ?? throw new InvalidOperationException("Unconfigured library Close."))();
         public void Archive(DirectoryInfo directory, string name, LibraryArchivationMode mode)
             => (ArchiveAction ?? throw new InvalidOperationException("Unconfigured library Archive."))(directory, name, mode);

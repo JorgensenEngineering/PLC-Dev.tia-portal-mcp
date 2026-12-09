@@ -80,7 +80,7 @@ function Assert-Artifact([string]$Path, [string]$ExpectedName, [string]$Expected
         Assert-NoReparsePoint $Path
         $identity = [Reflection.AssemblyName]::GetAssemblyName($Path)
         $token = [Convert]::ToHexString($identity.GetPublicKeyToken()).ToLowerInvariant()
-        if ($identity.Name -cne [IO.Path]::GetFileNameWithoutExtension($ExpectedName) -or $identity.Version.ToString() -cne '21.0.0.0' -or $token -cne '29bfe5fdf4ba5d3b') {
+        if ($identity.Name -cne [IO.Path]::GetFileNameWithoutExtension($ExpectedName) -or $identity.Version.ToString() -cne '21.1.0.0' -or $token -cne '29bfe5fdf4ba5d3b') {
             throw 'assembly identity mismatch (simple name, version or public-key token)'
         }
         $stream = [IO.File]::OpenRead($Path)

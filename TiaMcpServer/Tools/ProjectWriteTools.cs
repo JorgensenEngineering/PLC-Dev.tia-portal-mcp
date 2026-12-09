@@ -1,3 +1,4 @@
+using TiaMcpServer.Contracts.Paths;
 using System.ComponentModel;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -20,7 +21,8 @@ public class ProjectWriteTools
     [Description("Open a TIA Portal project and bind this MCP session to it." + Flow)]
     public static Task<CallToolResult> OpenProject(
         OpennessWorkerClient workerClient, WriteExecution execution,
-        [Description("Absolute path to an existing .ap21 project file or .als21 local-session file.")] string projectPath,
+        [Description("Absolute path to an existing " + EngineeringFileExtensions.ProjectText + " project file or "
+            + EngineeringFileExtensions.LocalSessionText + " local-session file.")] string projectPath,
         [Description("Allow rebinding from the currently bound project.")] bool forceRebind = false,
         [Description("Inspect effects and guards without mutation or confirmation.")] bool dryRun = false,
         McpServer? server = null, CancellationToken cancellationToken = default)
@@ -72,7 +74,8 @@ public class ProjectWriteTools
     public static Task<CallToolResult> ArchiveProject(
         OpennessWorkerClient workerClient, WriteExecution execution,
         [Description("Existing absolute archive directory outside the project folder.")] string archiveDirectory,
-        [Description("Archive name; compressed modes append .zap21 when absent.")] string archiveName,
+        [Description("Archive name; compressed modes append " + EngineeringFileExtensions.CurrentProjectArchive
+            + " unless it already ends with an archive extension.")] string archiveName,
         [Description("None, DiscardRestorableData, Compressed, or DiscardRestorableDataAndCompressed.")] string? mode = null,
         [Description("Save before archiving.")] bool saveBeforeArchive = true,
         [Description("Inspect effects and guards without mutation or confirmation.")] bool dryRun = false,

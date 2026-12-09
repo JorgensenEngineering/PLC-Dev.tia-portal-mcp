@@ -119,4 +119,37 @@ if ($unexpectedWorkerFiles.Count -gt 0) {
     throw "NuGet package contains $($unexpectedWorkerFiles.Count) unexpected canonical worker files."
 }
 
-Write-Host "Verified ${resolvedPackage}: one canonical worker subtree, $($requiredFiles.Count) required files, no worker runtimeconfig, no Siemens DLLs."
+# The packaged worker must be compiled against the targeted Openness API (OpennessApiTarget in
+# TiaMcpServer.Contracts); a worker built against stale reference stubs fails at runtime.
+$expectedOpennessVersion = '21.1.0.0'
+$workerEntryName = $canonicalPrefix + 'TiaMcpServer.OpennessWorker.exe'
+$workerImage = [System.IO.MemoryStream]::new()
+$archive = [System.IO.Compression.ZipFile]::OpenRead($resolvedPackage)
+try {
+    $workerEntry = @($archive.Entries | Where-Object {
+        [string]::Equals($_.FullName, $workerEntryName, [System.StringComparison]::OrdinalIgnoreCase)
+    }) | Select-Object -First 1
+    $entryStream = $workerEntry.Open()
+    try { $entryStream.CopyTo($workerImage) } finally { $entryStream.Dispose() }
+}
+finally {
+    $archive.Dispose()
+}
+$workerImage.Position = 0
+$peReader = [System.Reflection.PortableExecutable.PEReader]::new($workerImage)
+try {
+    $metadata = [System.Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($peReader)
+    $baseReferences = @(foreach ($handle in $metadata.AssemblyReferences) {
+        $reference = $metadata.GetAssemblyReference($handle)
+        if ($metadata.GetString($reference.Name) -ceq 'Siemens.Engineering.Base') { $reference.Version.ToString() }
+    })
+}
+finally {
+    $peReader.Dispose()
+}
+if ($baseReferences.Count -ne 1 -or $baseReferences[0] -cne $expectedOpennessVersion) {
+    $found = if ($baseReferences.Count -gt 0) { $baseReferences -join ', ' } else { 'none' }
+    throw "The packaged worker must reference Siemens.Engineering.Base $expectedOpennessVersion; found $found."
+}
+
+Write-Host "Verified ${resolvedPackage}: one canonical worker subtree, $($requiredFiles.Count) required files, no worker runtimeconfig, no Siemens DLLs, worker targets Openness $expectedOpennessVersion."

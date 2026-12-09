@@ -173,6 +173,9 @@ public sealed class BindProjectToolProtocolTests
     [InlineData("C:/Projects/A.txt")]
     [InlineData("C:/Projects/A.als21")]
     [InlineData("C:/Projects/A.ap21/child")]
+    [InlineData("relative.ap21_1")]
+    [InlineData("C:/Projects/A.als21_1")]
+    [InlineData("C:/Projects/A.zap21_1")]
     public async Task BindProject_RejectsRelativeOrNonAp21Path(string path)
     {
         await using var harness = await McpProtocolTestHarness.StartProductionSurfaceAsync(McpAccessMode.ReadOnly);
@@ -308,6 +311,17 @@ public sealed class BindProjectToolProtocolTests
         Rejected(await Bind(harness, B, null), "binding_conflict");
         Assert.Equal(before, fixture.Methods());
         Value(await Bind(harness, null, null), "unchanged");
+    }
+
+    [Fact]
+    public async Task BindProject_V211ProjectPath_BoundThenUnchanged()
+    {
+        const string project = "C:/Projects/Line.ap21_1";
+        using var fixture = new Fixture(new FakeWorkerPortals.Entry(42, project));
+        await using var harness = await McpProtocolTestHarness.StartAsync<ProjectBindingTools>(accessMode: McpAccessMode.ReadOnly);
+        Value(await Bind(harness, project), "bound");
+        Assert.Equal(project, harness.WorkerClient.BindingSnapshot.ProjectPath?.Replace('\\', '/'), ignoreCase: true);
+        Value(await Bind(harness, project.ToUpperInvariant()), "unchanged");
     }
 
     [Fact]
