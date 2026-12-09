@@ -1,3 +1,4 @@
+using TiaMcpServer.Contracts.Diagnostics;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Reflection;
@@ -21,7 +22,7 @@ public class ReferenceStubArtifactTests
         var reader = pe.GetMetadataReader();
         var assembly = reader.GetAssemblyDefinition();
         Assert.Equal(name, reader.GetString(assembly.Name));
-        Assert.Equal(new Version(21, 0, 0, 0), assembly.Version);
+        Assert.Equal(OpennessApiTarget.AssemblyVersion, assembly.Version);
         var token = SHA1.HashData(reader.GetBlobBytes(assembly.PublicKey))[^8..].Reverse().ToArray();
         Assert.Equal("29bfe5fdf4ba5d3b", Convert.ToHexString(token).ToLowerInvariant());
         var metadata = ReadAssemblyMetadata(reader);
