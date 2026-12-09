@@ -25,22 +25,23 @@ public static class PlcOperationCatalog
     {
         ["get_block_content"] = Read(new[] { "blockPath" }, new[] { "format", "withDependencies" }),
         ["get_type_content"] = Read(new[] { "typePath" }, new[] { "format", "withDependencies" }),
-        ["list_tag_tables"] = Read(Array.Empty<string>(), new[] { "plcName", "tableName", "folderPath" }),
+        ["list_tag_tables"] = Read(Array.Empty<string>(), new[] { "plcName", "unitName", "tableName", "folderPath" }),
+        ["list_software_units"] = Read(Array.Empty<string>(), new[] { "plcName" }),
 
         // Public patch requests carry edits; normalized execution uses the full-replacement operation.
         ["update_block_logic"] = Write(new[] { "blockPath", "content", "expectedContentHash" }, new[] { "format" }),
         ["patch_block_logic"] = Write(new[] { "blockPath", "expectedContentHash", "edits" }, new[] { "format" }),
         ["update_type_content"] = Write(new[] { "typePath", "content", "expectedContentHash" }, new[] { "format" }),
-        ["create_tag_table"] = Write(new[] { "tableName" }, new[] { "plcName", "folderPath" }),
-        ["delete_tag_table"] = Write(new[] { "tableName" }, new[] { "plcName", "folderPath" }),
-        ["create_tag"] = Write(new[] { "tableName", "name", "dataType" }, new[] { "plcName", "folderPath", "logicalAddress" }),
+        ["create_tag_table"] = Write(new[] { "tableName" }, new[] { "plcName", "unitName", "folderPath" }),
+        ["delete_tag_table"] = Write(new[] { "tableName" }, new[] { "plcName", "unitName", "folderPath" }),
+        ["create_tag"] = Write(new[] { "tableName", "name", "dataType" }, new[] { "plcName", "unitName", "folderPath", "logicalAddress" }),
         ["update_tag"] = Write(
             new[] { "tableName", "name" },
-            new[] { "plcName", "folderPath", "newName", "dataType", "logicalAddress", "externalAccessible", "externalVisible", "externalWritable" }),
-        ["delete_tag"] = Write(new[] { "tableName", "name" }, new[] { "plcName", "folderPath" }),
-        ["create_user_constant"] = Write(new[] { "tableName", "name", "dataType", "value" }, new[] { "plcName", "folderPath" }),
-        ["update_user_constant"] = Write(new[] { "tableName", "name" }, new[] { "plcName", "folderPath", "dataType", "value" }),
-        ["delete_user_constant"] = Write(new[] { "tableName", "name" }, new[] { "plcName", "folderPath" }),
+            new[] { "plcName", "unitName", "folderPath", "newName", "dataType", "logicalAddress", "externalAccessible", "externalVisible", "externalWritable" }),
+        ["delete_tag"] = Write(new[] { "tableName", "name" }, new[] { "plcName", "unitName", "folderPath" }),
+        ["create_user_constant"] = Write(new[] { "tableName", "name", "dataType", "value" }, new[] { "plcName", "unitName", "folderPath" }),
+        ["update_user_constant"] = Write(new[] { "tableName", "name" }, new[] { "plcName", "unitName", "folderPath", "dataType", "value" }),
+        ["delete_user_constant"] = Write(new[] { "tableName", "name" }, new[] { "plcName", "unitName", "folderPath" }),
         ["create_block"] = Write(new[] { "blockPath", "blockType" }, new[] { "language", "obEventClass" }),
         ["delete_block"] = Write(new[] { "blockPath" }, Array.Empty<string>()),
         ["create_block_group"] = Write(new[] { "blockPath" }, Array.Empty<string>()),
@@ -54,6 +55,7 @@ public static class PlcOperationCatalog
         ("typePath", op => op.TypePath),
         ("format", op => op.Format),
         ("plcName", op => op.PlcName),
+        ("unitName", op => op.UnitName),
         ("tableName", op => op.TableName),
         ("folderPath", op => op.FolderPath),
         ("content", op => op.Content),
@@ -214,7 +216,8 @@ public static class PlcOperationCatalog
 
         foreach (var (name, value) in new[]
                  {
-                     ("plcName", operation.PlcName), ("tableName", operation.TableName), ("folderPath", operation.FolderPath),
+                     ("plcName", operation.PlcName), ("unitName", operation.UnitName), ("tableName", operation.TableName),
+                     ("folderPath", operation.FolderPath),
                  })
         {
             if (value is not null && string.IsNullOrWhiteSpace(value))

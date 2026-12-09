@@ -11,56 +11,55 @@ namespace TiaMcpServer.OpennessWorker.Openness.Plc;
 public static class TagMutationService
 {
     public static TagMutationResultInfo CreateTagTable(
-        ProjectBase project, string? plcName, string tableName, string? folderPath)
+        ProjectBase project, string? plcName, string tableName, string? folderPath, string? unitName = null)
     {
         RequireName(tableName, "TableName");
-        var location = ResolveGroup(project, plcName, folderPath);
+        var location = ResolveGroup(project, plcName, folderPath, unitName);
 
         PlcWriteExecutionScope.MarkPossible();
         var table = location.Group.TagTables.Create(tableName);
         var actualName = table.Name;
         Capture(location, "TagTable", actualName, null);
-        return Result("create_tag_table", project, location.PlcName, actualName, location.FolderPath, null, null);
+        return Result("create_tag_table", project, location, actualName, null, null);
     }
 
     public static TagMutationResultInfo DeleteTagTable(
-        ProjectBase project, string? plcName, string tableName, string? folderPath)
+        ProjectBase project, string? plcName, string tableName, string? folderPath, string? unitName = null)
     {
-        var location = ResolveTable(project, plcName, tableName, folderPath);
+        var location = ResolveTable(project, plcName, tableName, folderPath, unitName);
         Capture(location, "TagTable", null);
         PlcWriteExecutionScope.MarkPossible();
         location.Table.Delete();
-        return Result("delete_tag_table", project, location.Owner.PlcName, location.TableName,
-            location.Owner.FolderPath, null, null);
+        return Result("delete_tag_table", project, location, null, null);
     }
 
     public static TagMutationResultInfo CreateTag(
         ProjectBase project, string? plcName, string tableName, string? folderPath,
-        string name, string dataType, string? logicalAddress)
+        string name, string dataType, string? logicalAddress, string? unitName = null)
     {
         RequireName(name, "Name");
         RequireName(dataType, "DataType");
-        var location = ResolveTable(project, plcName, tableName, folderPath);
+        var location = ResolveTable(project, plcName, tableName, folderPath, unitName);
 
         PlcWriteExecutionScope.MarkPossible();
         var tag = location.Table.Tags.Create(name, dataType, logicalAddress ?? string.Empty);
         var actualName = tag.Name;
         Capture(location, "Tag", actualName);
-        return Result("create_tag", project, location.Owner.PlcName, location.TableName,
-            location.Owner.FolderPath, actualName, null);
+        return Result("create_tag", project, location, actualName, null);
     }
 
     public static TagMutationResultInfo UpdateTag(
         ProjectBase project, string? plcName, string tableName, string? folderPath,
         string name, string? newName, string? dataType, string? logicalAddress,
-        bool? externalAccessible, bool? externalVisible, bool? externalWritable)
+        bool? externalAccessible, bool? externalVisible, bool? externalWritable, string? unitName = null)
     {
         RequireName(name, "Name");
-        var resolved = TagTargetResolver.Resolve(project, plcName, tableName, folderPath, name);
+        var resolved = TagTargetResolver.Resolve(project, plcName, tableName, folderPath, name, unitName);
         var tag = resolved.Tag;
         var actualTableName = resolved.Table.Name;
         var actualName = tag.Name;
-        Capture(resolved.DeviceName, resolved.PlcName, resolved.FolderPath, "Tag", actualTableName, actualName);
+        var owner = new OwnerIdentity(resolved.DeviceName, resolved.PlcName, resolved.UnitName, resolved.FolderPath);
+        Capture(owner, "Tag", actualTableName, actualName);
 
         // A colliding native rename can return without changing Name. Check it before other setters.
         if (!string.IsNullOrWhiteSpace(newName))
@@ -69,7 +68,7 @@ public static class TagMutationService
             PlcWriteExecutionScope.ClearTarget();
             tag.Name = newName!;
             actualName = tag.Name;
-            Capture(resolved.DeviceName, resolved.PlcName, resolved.FolderPath, "Tag", actualTableName, actualName);
+            Capture(owner, "Tag", actualTableName, actualName);
             if (!string.Equals(actualName, newName, StringComparison.Ordinal))
             {
                 throw new WorkerOperationException(
@@ -105,14 +104,15 @@ public static class TagMutationService
             tag.ExternalWritable = externalWritable.Value;
         }
 
-        return Result("update_tag", project, resolved.PlcName, actualTableName, resolved.FolderPath, actualName, null);
+        return Result("update_tag", project, owner, actualTableName, actualName, null);
     }
 
     public static TagMutationResultInfo DeleteTag(
-        ProjectBase project, string? plcName, string tableName, string? folderPath, string name)
+        ProjectBase project, string? plcName, string tableName, string? folderPath, string name,
+        string? unitName = null)
     {
         RequireName(name, "Name");
-        var location = ResolveTable(project, plcName, tableName, folderPath);
+        var location = ResolveTable(project, plcName, tableName, folderPath, unitName);
         var tag = location.Table.Tags.Find(name)
             ?? throw NotFound($"Tag '{name}' was not found in tag table '{tableName}'.");
         var actualName = tag.Name;
@@ -120,17 +120,16 @@ public static class TagMutationService
         Capture(location, "Tag", actualName);
         PlcWriteExecutionScope.MarkPossible();
         tag.Delete();
-        return Result("delete_tag", project, location.Owner.PlcName, location.TableName,
-            location.Owner.FolderPath, actualName, null);
+        return Result("delete_tag", project, location, actualName, null);
     }
 
     public static TagMutationResultInfo CreateUserConstant(
         ProjectBase project, string? plcName, string tableName, string? folderPath,
-        string name, string dataType, string value)
+        string name, string dataType, string value, string? unitName = null)
     {
         RequireName(name, "Name");
         RequireName(dataType, "DataType");
-        var location = ResolveTable(project, plcName, tableName, folderPath);
+        var location = ResolveTable(project, plcName, tableName, folderPath, unitName);
 
         PlcWriteExecutionScope.MarkPossible();
         var constant = location.Table.UserConstants.Create(name);
@@ -138,16 +137,15 @@ public static class TagMutationService
         Capture(location, "UserConstant", actualName);
         constant.DataTypeName = dataType;
         constant.Value = value;
-        return Result("create_user_constant", project, location.Owner.PlcName, location.TableName,
-            location.Owner.FolderPath, null, actualName);
+        return Result("create_user_constant", project, location, null, actualName);
     }
 
     public static TagMutationResultInfo UpdateUserConstant(
         ProjectBase project, string? plcName, string tableName, string? folderPath,
-        string name, string? dataType, string? value)
+        string name, string? dataType, string? value, string? unitName = null)
     {
         RequireName(name, "Name");
-        var location = ResolveTable(project, plcName, tableName, folderPath);
+        var location = ResolveTable(project, plcName, tableName, folderPath, unitName);
         var constant = location.Table.UserConstants.Find(name)
             ?? throw NotFound($"User constant '{name}' was not found in tag table '{tableName}'.");
         var actualName = constant.Name;
@@ -164,15 +162,15 @@ public static class TagMutationService
             constant.Value = value;
         }
 
-        return Result("update_user_constant", project, location.Owner.PlcName, location.TableName,
-            location.Owner.FolderPath, null, actualName);
+        return Result("update_user_constant", project, location, null, actualName);
     }
 
     public static TagMutationResultInfo DeleteUserConstant(
-        ProjectBase project, string? plcName, string tableName, string? folderPath, string name)
+        ProjectBase project, string? plcName, string tableName, string? folderPath, string name,
+        string? unitName = null)
     {
         RequireName(name, "Name");
-        var location = ResolveTable(project, plcName, tableName, folderPath);
+        var location = ResolveTable(project, plcName, tableName, folderPath, unitName);
         var constant = location.Table.UserConstants.Find(name)
             ?? throw NotFound($"User constant '{name}' was not found in tag table '{tableName}'.");
         var actualName = constant.Name;
@@ -180,25 +178,30 @@ public static class TagMutationService
         Capture(location, "UserConstant", actualName);
         PlcWriteExecutionScope.MarkPossible();
         constant.Delete();
-        return Result("delete_user_constant", project, location.Owner.PlcName, location.TableName,
-            location.Owner.FolderPath, null, actualName);
+        return Result("delete_user_constant", project, location, null, actualName);
     }
 
     private static TableLocation ResolveTable(
-        ProjectBase project, string? plcName, string tableName, string? folderPath)
+        ProjectBase project, string? plcName, string tableName, string? folderPath, string? unitName)
     {
         RequireName(tableName, "TableName");
-        var owner = ResolveGroup(project, plcName, folderPath);
+        var owner = ResolveGroup(project, plcName, folderPath, unitName);
+        var where = owner.Identity.UnitName is null
+            ? $"'{NormalizeFolderPath(folderPath)}'"
+            : $"'{NormalizeFolderPath(folderPath)}' of software unit '{owner.Identity.UnitName}'";
         var table = owner.Group.TagTables.Find(tableName)
-            ?? throw NotFound($"Tag table '{tableName}' was not found in '{NormalizeFolderPath(folderPath)}'.");
+            ?? throw NotFound($"Tag table '{tableName}' was not found in {where}.");
         return new TableLocation(owner, table, table.Name);
     }
 
-    private static GroupLocation ResolveGroup(ProjectBase project, string? plcName, string? folderPath)
+    private static GroupLocation ResolveGroup(ProjectBase project, string? plcName, string? folderPath, string? unitName)
     {
         var found = PlcSoftwareLocator.FindUnique(project, plcName);
-        var resolved = TagTargetResolver.ResolveFolder(found.Software.TagTableGroup, folderPath);
-        return new GroupLocation(found.DeviceName, found.Software.Name, resolved.Group, resolved.FolderPath);
+        var root = TagTargetResolver.ResolveOwner(found.Software, unitName);
+        var resolved = TagTargetResolver.ResolveFolder(root.Root, folderPath);
+        return new GroupLocation(
+            new OwnerIdentity(found.DeviceName, found.Software.Name, root.UnitName, resolved.FolderPath),
+            resolved.Group);
     }
 
     internal static PlcTagTableGroup FindGroup(PlcTagTableGroup rootGroup, IReadOnlyList<string> folderPath)
@@ -213,21 +216,21 @@ public static class TagMutationService
     }
 
     private static void Capture(TableLocation location, string kind, string? name)
-        => Capture(location.Owner, kind, location.TableName, name);
+        => Capture(location.Owner.Identity, kind, location.TableName, name);
 
     private static void Capture(GroupLocation owner, string kind, string tableName, string? name)
-        => Capture(owner.DeviceName, owner.PlcName, owner.FolderPath, kind, tableName, name);
+        => Capture(owner.Identity, kind, tableName, name);
 
-    private static void Capture(string deviceName, string plcName, string folderPath,
-        string kind, string tableName, string? name)
+    private static void Capture(OwnerIdentity owner, string kind, string tableName, string? name)
     {
         if (!PlcWriteExecutionScope.IsEnabled) return;
         PlcWriteExecutionScope.SetTarget(new PlcWriteExecutionTargetInfo
         {
             Kind = kind,
-            DeviceName = deviceName,
-            PlcName = plcName,
-            FolderPath = folderPath,
+            DeviceName = owner.DeviceName,
+            PlcName = owner.PlcName,
+            UnitName = owner.UnitName,
+            FolderPath = owner.FolderPath,
             TableName = tableName,
             Name = name
         });
@@ -245,19 +248,30 @@ public static class TagMutationService
             throw new InvalidOperationException($"{fieldName} is required.");
     }
 
-    private static TagMutationResultInfo Result(string operation, ProjectBase project, string plcName,
-        string tableName, string folderPath, string? tagName, string? userConstantName)
+    private static TagMutationResultInfo Result(string operation, ProjectBase project, GroupLocation location,
+        string tableName, string? tagName, string? userConstantName)
+        => Result(operation, project, location.Identity, tableName, tagName, userConstantName);
+
+    private static TagMutationResultInfo Result(string operation, ProjectBase project, TableLocation location,
+        string? tagName, string? userConstantName)
+        => Result(operation, project, location.Owner.Identity, location.TableName, tagName, userConstantName);
+
+    private static TagMutationResultInfo Result(string operation, ProjectBase project, OwnerIdentity owner,
+        string tableName, string? tagName, string? userConstantName)
         => new()
         {
             Operation = operation,
             ProjectPath = WindowsPath.FullNameOf(project.Path),
-            PlcName = plcName,
+            PlcName = owner.PlcName,
+            UnitName = owner.UnitName,
             TableName = tableName,
-            FolderPath = folderPath,
+            FolderPath = owner.FolderPath,
             TagName = tagName,
             UserConstantName = userConstantName
         };
 
-    private sealed record GroupLocation(string DeviceName, string PlcName, PlcTagTableGroup Group, string FolderPath);
+    /// <summary>Actual owner of a tag-table folder: device, PLC, software unit (null at the PLC root) and folder.</summary>
+    private sealed record OwnerIdentity(string DeviceName, string PlcName, string? UnitName, string FolderPath);
+    private sealed record GroupLocation(OwnerIdentity Identity, PlcTagTableGroup Group);
     private sealed record TableLocation(GroupLocation Owner, PlcTagTable Table, string TableName);
 }

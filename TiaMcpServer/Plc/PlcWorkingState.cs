@@ -17,7 +17,8 @@ namespace TiaMcpServer.Plc;
 /// </summary>
 internal sealed class PlcWorkingState
 {
-    private sealed record Table(string Folder, string Name, List<TagInfo> Tags, List<UserConstantInfo> Constants);
+    /// <summary>A tag table; <paramref name="Unit"/> is the owning software unit, null under the PLC root.</summary>
+    private sealed record Table(string? Unit, string Folder, string Name, List<TagInfo> Tags, List<UserConstantInfo> Constants);
 
     private sealed record Block(string Name, string Type, string? Language, bool IsSystem, int? Number);
 
@@ -52,7 +53,7 @@ internal sealed class PlcWorkingState
         _plc = plc.PlcName;
         _device = plc.DeviceName;
         _inventoryComplete = inventoryComplete;
-        _tables = plc.Tables.Select(t => new Table(NormalizeFolder(t.FolderPath), t.Name,
+        _tables = plc.Tables.Select(t => new Table(t.UnitName, NormalizeFolder(t.FolderPath), t.Name,
             t.Tags.Select(Copy).ToList(),
             t.UserConstants.Select(c => new UserConstantInfo { Name = c.Name, DataType = c.DataType, Value = c.Value }).ToList())).ToList();
 
@@ -132,7 +133,7 @@ internal sealed class PlcWorkingState
                 plcName, deviceName, null, null, path.Split('/')[^1], path, null),
             { TypePath: { } type } => new PlcTargetIdentity("Type", plcName, deviceName, null, null, type.Split('/')[^1], null, type),
             _ => new PlcTargetIdentity(tableOperation ? PlcNameRules.TagTable : item.Operation.Contains("user_constant", StringComparison.Ordinal) ? PlcNameRules.UserConstant : PlcNameRules.Tag,
-                plcName, deviceName, NormalizeFolder(item.FolderPath), item.TableName, tableOperation ? null : item.Name, null, null),
+                plcName, deviceName, NormalizeFolder(item.FolderPath), item.TableName, tableOperation ? null : item.Name, null, null, UnitOf(item)),
         };
         return new PlcWriteEffect(item.Operation, target, Array.Empty<PlcFieldChange>(), null, null, null, null);
     }
@@ -142,7 +143,7 @@ internal sealed class PlcWorkingState
         switch (item.Operation)
         {
             case "create_tag_table":
-                _tables.Add(new Table(NormalizeFolder(item.FolderPath), item.TableName!, new(), new()));
+                _tables.Add(new Table(UnitOf(item), NormalizeFolder(item.FolderPath), item.TableName!, new(), new()));
                 Touch(TableKey(item.TableName!), item);
                 break;
             case "delete_tag_table":
@@ -241,13 +242,13 @@ internal sealed class PlcWorkingState
             case "create_tag_table":
             {
                 var folder = NormalizeFolder(item.FolderPath);
-                return Effect(item, new(PlcNameRules.TagTable, _plc, _device, folder, item.TableName, null, null, null), Change("tableName", null, item.TableName), folder);
+                return Effect(item, new(PlcNameRules.TagTable, _plc, _device, folder, item.TableName, null, null, null, UnitOf(item)), Change("tableName", null, item.TableName), folder);
             }
             case "delete_tag_table":
             {
                 var table = RequireTable(item);
                 if (table.Tags.Count + table.Constants.Count > 0)
-                    guards.Add(Fire(DeletesTableContents, item, $"Deleting tag table '{table.Name}' in '{table.Folder}' removes {table.Tags.Count} tags and {table.Constants.Count} user constants."));
+                    guards.Add(Fire(DeletesTableContents, item, $"Deleting tag table '{table.Name}' in {Where(table)} removes {table.Tags.Count} tags and {table.Constants.Count} user constants."));
                 return Effect(item, TableTarget(table), Array.Empty<PlcFieldChange>(), null, new(table.Tags.Count, table.Constants.Count, Array.Empty<string>(), Array.Empty<string>(), null, null));
             }
             case "create_tag":
@@ -356,9 +357,14 @@ internal sealed class PlcWorkingState
     private Table RequireTable(PlcOperationRequest item)
     {
         var folder = NormalizeFolder(item.FolderPath);
-        return _tables.FirstOrDefault(t => Names.Equals(t.Folder, folder) && Names.Equals(t.Name, item.TableName))
-            ?? throw NotFound(item, $"tag table '{item.TableName}' was not found in '{folder}' of PLC '{_plc}'.", !_inventoryComplete);
+        var unit = UnitOf(item);
+        var where = unit is null ? $"'{folder}' of PLC '{_plc}'" : $"'{folder}' of software unit '{unit}' in PLC '{_plc}'";
+        return _tables.FirstOrDefault(t => Names.Equals(t.Unit, unit) && Names.Equals(t.Folder, folder) && Names.Equals(t.Name, item.TableName))
+            ?? throw NotFound(item, $"tag table '{item.TableName}' was not found in {where}.", !_inventoryComplete);
     }
+
+    /// <summary>The software unit an item selects; null (blank included) means the PLC root.</summary>
+    private static string? UnitOf(PlcOperationRequest item) => string.IsNullOrWhiteSpace(item.UnitName) ? null : item.UnitName;
 
     private TagInfo RequireTag(PlcOperationRequest item, Table table)
         => table.Tags.FirstOrDefault(t => Names.Equals(t.Name, item.Name))
@@ -375,7 +381,7 @@ internal sealed class PlcWorkingState
         var other = _tables.SelectMany(t => t.Tags.Select(tag => (Table: t, Tag: tag)))
             .FirstOrDefault(x => !ReferenceEquals(x.Tag, self) && wanted.Length > 0 && NormalizeAddress(x.Tag.LogicalAddress) == wanted);
         if (other.Tag is not null)
-            guards.Add(Fire(AddressOverlap, item, $"Logical address '{item.LogicalAddress}' is already used by tag '{other.Tag.Name}' in '{TablePath(other.Table)}'."));
+            guards.Add(Fire(AddressOverlap, item, $"Logical address '{item.LogicalAddress}' is already used by tag '{other.Tag.Name}' in '{TablePath(other.Table)}'{(other.Table.Unit is null ? string.Empty : $" of software unit '{other.Table.Unit}'")}."));
     }
 
     private (Group Group, Block Block) FindBlock(PlcOperationRequest item, BlockAddress address, List<FiredGuard>? guards = null)
@@ -490,9 +496,9 @@ internal sealed class PlcWorkingState
     private PlcWriteEffect Effect(PlcOperationRequest item, PlcTargetIdentity target, IReadOnlyList<PlcFieldChange> changes, string? placement, PlcRemoval? removes = null)
         => new(item.Operation, target, changes, placement, removes, null, null);
 
-    private PlcTargetIdentity TableTarget(Table table) => new(PlcNameRules.TagTable, _plc, _device, table.Folder, table.Name, null, null, null);
+    private PlcTargetIdentity TableTarget(Table table) => new(PlcNameRules.TagTable, _plc, _device, table.Folder, table.Name, null, null, null, table.Unit);
 
-    private PlcTargetIdentity MemberTarget(string kind, Table table, string name) => new(kind, _plc, _device, table.Folder, table.Name, name, null, null);
+    private PlcTargetIdentity MemberTarget(string kind, Table table, string name) => new(kind, _plc, _device, table.Folder, table.Name, name, null, null, table.Unit);
 
     private static PlcFieldChange[] Change(string field, string? current, string? requested)
         => requested is null ? Array.Empty<PlcFieldChange>() : new[] { new PlcFieldChange(field, current, requested) };
@@ -524,6 +530,8 @@ internal sealed class PlcWorkingState
     private static ProjectTreeSelectorSegment Segment(string type, string name) => new() { NodeType = type, Name = name };
 
     private static string TablePath(Table table) => table.Folder == "/" ? "/" + table.Name : $"{table.Folder}/{table.Name}";
+
+    private static string Where(Table table) => table.Unit is null ? $"'{table.Folder}'" : $"'{table.Folder}' of software unit '{table.Unit}'";
 
     private static string CpuKey(string name) => "cpu:" + name.ToUpperInvariant();
 

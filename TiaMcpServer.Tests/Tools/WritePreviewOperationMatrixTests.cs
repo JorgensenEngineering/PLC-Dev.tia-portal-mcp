@@ -41,7 +41,7 @@ public sealed class WritePreviewOperationMatrixTests
     [Theory]
     [MemberData(nameof(PlcCases))]
     public Task Plc_ReferenceMatchesDirectApply(string operation)
-        => AssertBatchFormsAsync("plc_write", "plc-write-roundtrip", "3.0", McpAccessMode.ReadWrite,
+        => AssertBatchFormsAsync("plc_write", "plc-write-roundtrip", "3.1", McpAccessMode.ReadWrite,
             [operation], [operation == "patch_block_logic" ? "update_block_logic" : operation], async (harness, _) =>
             {
                 var request = await PlcDirectApplyTests.RequestAsync(harness.WorkerClient, operation, async seed =>

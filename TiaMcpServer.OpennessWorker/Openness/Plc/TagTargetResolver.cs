@@ -14,6 +14,9 @@ internal sealed record ResolvedTagTarget(
     PlcTag Tag)
 {
     internal string DeviceName { get; init; } = string.Empty;
+
+    /// <summary>The actual name of the owning software unit; null at the PLC root.</summary>
+    internal string? UnitName { get; init; }
 }
 
 internal static class TagTargetResolver
@@ -23,14 +26,16 @@ internal static class TagTargetResolver
         string? plcName,
         string tableName,
         string? folderPath,
-        string name)
+        string name,
+        string? unitName = null)
     {
         RequireName(tableName, "TableName");
         RequireName(name, "Name");
 
         var found = PlcSoftwareLocator.FindUnique(project, plcName);
         var plcSoftware = found.Software;
-        var resolved = ResolveFolder(plcSoftware.TagTableGroup, folderPath);
+        var owner = ResolveOwner(plcSoftware, unitName);
+        var resolved = ResolveFolder(owner.Root, folderPath);
         var normalizedFolderPath = resolved.FolderPath;
         var group = resolved.Group;
 
@@ -41,8 +46,24 @@ internal static class TagTargetResolver
 
         return new ResolvedTagTarget(plcSoftware, plcSoftware.Name, normalizedFolderPath, table, tag)
         {
-            DeviceName = found.DeviceName
+            DeviceName = found.DeviceName,
+            UnitName = owner.UnitName
         };
+    }
+
+    /// <summary>
+    /// The tag-table root of the PLC (<paramref name="unitName"/> null or blank) or of the named
+    /// software unit, standard or safety, with the unit's actual name.
+    /// </summary>
+    internal static (PlcTagTableGroup Root, string? UnitName) ResolveOwner(PlcSoftware plcSoftware, string? unitName)
+    {
+        if (string.IsNullOrWhiteSpace(unitName))
+        {
+            return (plcSoftware.TagTableGroup, null);
+        }
+
+        var unit = SoftwareUnitLocator.Find(plcSoftware, unitName!).Unit;
+        return (unit.TagTableGroup, unit.Name);
     }
 
     internal static (PlcTagTableGroup Group, string FolderPath) ResolveFolder(

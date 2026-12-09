@@ -89,7 +89,7 @@ public sealed class StandaloneToolsProtocolTests
         {
             var compileTool = Assert.Single(tools, tool => tool.Name == "compile_check");
             Assert.NotNull(compileTool.ProtocolTool.OutputSchema);
-            Assert.Equal(new[] { "blockPath", "plcName" },
+            Assert.Equal(new[] { "blockPath", "plcName", "unitName" },
                 compileTool.ProtocolTool.InputSchema.GetProperty("properties").EnumerateObject().Select(p => p.Name).Order());
         }
     }

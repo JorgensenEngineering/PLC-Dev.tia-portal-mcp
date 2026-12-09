@@ -510,7 +510,7 @@ public sealed class PlcWriteBudgetTests
         var document = JsonNode.Parse(CanonicalJson.Serialize(bounded))!.AsObject();
         document.Remove("compilationMode");
         document.Remove("sharedCompilations");
-        Assert.Equal("""{"batch":null,"contractVersion":"3.0","effects":[],"error":null,"guards":[],"omission":null,"phase":"applied","success":true,"tool":"plc_write","verification":null,"warnings":[]}""", document.ToJsonString());
+        Assert.Equal("""{"batch":null,"contractVersion":"3.1","effects":[],"error":null,"guards":[],"omission":null,"phase":"applied","success":true,"tool":"plc_write","verification":null,"warnings":[]}""", document.ToJsonString());
     }
 
     private static PlcGuardedWriteResponse ReadBackResponse(int count = 1, bool escaped = false,

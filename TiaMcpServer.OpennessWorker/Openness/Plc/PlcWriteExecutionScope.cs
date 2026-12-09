@@ -77,6 +77,7 @@ internal sealed class PlcWriteExecutionScope : IDisposable
             Kind = target.Kind,
             DeviceName = target.DeviceName,
             PlcName = target.PlcName,
+            UnitName = target.UnitName,
             FolderPath = target.FolderPath,
             TableName = target.TableName,
             Name = target.Name,

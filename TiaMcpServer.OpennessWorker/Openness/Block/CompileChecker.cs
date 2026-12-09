@@ -18,9 +18,12 @@ public static class CompileChecker
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    public static CompileCheckReport Compile(ProjectBase project, string? plcName, string? blockPath)
+    /// <param name="unitName">Compiles only this software unit (standard or safety) of the selected PLC; excludes <paramref name="blockPath"/>.</param>
+    public static CompileCheckReport Compile(ProjectBase project, string? plcName, string? blockPath, string? unitName = null)
     {
-        var report = CompileCore(project, plcName, blockPath, out _, out _);
+        var report = string.IsNullOrWhiteSpace(unitName)
+            ? CompileCore(project, plcName, blockPath, out _, out _)
+            : CompileUnit(project, plcName, blockPath, unitName!);
         CompileReportProjection.BoundSerializedReport(report);
         return report;
     }
@@ -113,6 +116,31 @@ public static class CompileChecker
         {
             Scope = "block",
             BlockPath = blockPath,
+            TotalErrorCount = plc.ErrorCount,
+            TotalWarningCount = plc.WarningCount,
+            OverallState = plc.State
+        };
+
+        report.Plcs.Add(plc);
+        return report;
+    }
+
+    private static CompileCheckReport CompileUnit(ProjectBase project, string? plcName, string? blockPath, string unitName)
+    {
+        if (!string.IsNullOrWhiteSpace(blockPath))
+        {
+            throw new WorkerOperationException(WorkerFailureCategories.ValidationError,
+                "compile_check accepts blockPath or unitName, not both.");
+        }
+
+        // Without plcName this requires a single PLC in the project (target_ambiguous otherwise).
+        var selectedPlc = PlcSoftwareLocator.FindUnique(project, plcName);
+        var unit = SoftwareUnitLocator.Find(selectedPlc.Software, unitName).Unit;
+        var plc = CompileTarget(selectedPlc, unit, new CompileReportProjection.Budget(), out _, out _);
+        var report = new CompileCheckReport
+        {
+            Scope = "unit",
+            UnitName = unit.Name,
             TotalErrorCount = plc.ErrorCount,
             TotalWarningCount = plc.WarningCount,
             OverallState = plc.State

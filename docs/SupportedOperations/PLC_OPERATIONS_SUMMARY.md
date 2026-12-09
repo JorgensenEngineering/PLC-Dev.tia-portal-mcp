@@ -7,9 +7,10 @@
 | `browse_project_tree` | `browse_project_tree` | Optional `depth`, `startSelector`, `pageSize`; continuation `cursor` | Locates PLC software, blocks, groups, types, and other project objects; cursors reject binding changes. |
 | `plc_read` | `get_block_content` | Required `blockPath`; optional `format`, `withDependencies` | Reads an existing block as XML/SimaticML (default) or an eligible external source. See [IMPORT_EXPORT_OPTIONS_SUMMARY.md](IMPORT_EXPORT_OPTIONS_SUMMARY.md). |
 | `plc_read` | `get_type_content` | Required `typePath`; optional `format`, `withDependencies` | Reads an existing PLC type as `.udt` source (default) or XML/SimaticML. |
-| `plc_read` | `list_tag_tables` | Optional `plcName`, `folderPath`, `tableName` | Lists PLC tag tables and the exposed tag and constant information. |
+| `plc_read` | `list_tag_tables` | Optional `plcName`, `unitName`, `folderPath`, `tableName` | Lists PLC tag tables, at the PLC root and in software units, and the exposed tag and constant information. |
+| `plc_read` | `list_software_units` | Optional `plcName` | Lists each PLC's software units (standard units, then the safety unit) with author, namespace preset, comment and relations. |
 | `read_cross_references` | `read_cross_references` | Required `target`; optional `filter`, `maxResults` | Reads the cross-references of one project-tree target. Filters are `AllObjects`, `ObjectsWithReferences` (default), `ObjectsWithoutReferences`, and `UnusedObjects`. |
-| `compile_check` | `compile_check` | Optional `plcName`, `blockPath` | Compiles the PLC or selected block scope and returns compiler messages. |
+| `compile_check` | `compile_check` | Optional `plcName`, `blockPath`, `unitName` | Compiles the PLC, a selected block or a selected software unit and returns compiler messages. |
 
 `plc_read` and `read_cross_references` are registered in every access mode. `execute_read_batch` was
 retired; use these two tools instead. Tree browsing and compilation are standalone tools. `compile_check`
@@ -27,7 +28,7 @@ tool counts are 9/21/21. Read-only never opens, creates, saves or closes a proje
 `plc_read(operations)` takes at most 50 items. Each has a unique, non-blank `operationId` of at most
 256 characters, an `operation`, and that operation's parameters. Items run
 in caller order and independently: a failed item does not stop the others. Unknown fields are
-rejected. The response is one structured document (`contractVersion` `1.0`, root `warnings` array,
+rejected. The response is one structured document (`contractVersion` `1.1`, root `warnings` array,
 explicit nulls), delivered identically as text and `structuredContent`. `isError` is true only for a
 rejection before anything ran.
 
@@ -45,6 +46,19 @@ rejection before anything ran.
   and `folderPath` the tables directly in one folder (written as the inventory emits it, `/` or
   `/Line/Cell`); both are case-insensitive and combine with `plcName`. A narrowing that matches no
   table fails the item with `target_not_found`, unless part of the tree was unreadable.
+- Without `unitName` each PLC lists the tables under its root first, then the tables of every
+  software unit: standard units, then the safety unit. A unit table carries `unitName` (the unit's
+  actual name); a root table omits the member. `unitName` keeps only that unit's tables
+  (case-insensitive, standard or safety unit); `folderPath` is then relative to the unit's tag-table
+  root. A unit name that no selected PLC has fails with `target_not_found`.
+- `list_software_units` returns `{ isComplete, messages, plcs[] }`; each PLC carries `units[]` with
+  `name`, `kind` (`Standard` or `Safety`), `author`, `namespacePreset`, `comment` (per-culture
+  `{culture, text}` in culture order) and `relations` (`{relatedObject, relationType}` with
+  `SoftwareUnit`, `NonUnitDB` or `TODB`, in native order). A property that cannot be read is `null`
+  with a message and `isComplete:false`. Portal stores a relation's target by name and does not
+  require it to exist, so a relation may name a deleted unit or data block.
+- Contract `1.1` added `list_software_units` and the `unitName` selector; `1.0` callers see the
+  same documents apart from the conditional `unitName` member on unit tables.
 - Content tools are gated on the verified binding and may also read Portal-scope global libraries of the bound Portal; with no verified binding (a configured `--project` is grounded by status first) they fail closed with `binding_conflict`; call `bind_project` first.
   An unbound call returns one root error, never per-item failures. Reads never bind, switch or open a project.
 
@@ -56,7 +70,7 @@ the hash, until the server is restarted with `--max-item-chars` at or above the 
 `originalChars` and `--max-document-chars` above that with headroom; read such a block in its own
 call. See [response size limits](../guides/mcp-client-configuration.md#response-size-limits). One PLC
 of roughly 400 tags already exceeds the default value budget: narrow `list_tag_tables` with
-`plcName`, `folderPath` or `tableName`.
+`plcName`, `unitName`, `folderPath` or `tableName`.
 
 ## Compiler diagnostics (`compile_check`)
 
@@ -65,6 +79,11 @@ saving, downloading, or PLC/plant acceptance. `compile_check` finds PLCs at the 
 device groups. Without `plcName` it compiles every PLC; it compiles nothing if a device item cannot be
 read, because that item could hide a PLC. A `blockPath` without a PLC qualifier requires a single PLC
 in the project and otherwise fails with `target_ambiguous`.
+
+`unitName` compiles one software unit, standard or safety, through the unit's own compile service
+(report `scope:"unit"` with the unit's actual `unitName`). It selects the PLC like a block path does:
+an omitted `plcName` requires a single PLC. It cannot be combined with `blockPath`, and a blank value
+is a `validation_error`. A missing unit fails with `target_not_found`.
 
 Each PLC result uses `plcName` for the actual PLC software name and `deviceName` for the containing
 hardware device. The input `plcName` selector continues accepting either name. The same identities
@@ -156,7 +175,8 @@ owners themselves; they only enumerate the owners beneath them. See Appendix B o
 ## PLC writes (`plc_write`)
 
 `plc_write(operations, dryRun=false)` runs up to 50 PLC software writes in caller order against one
-verified, already-open project, using write contract `3.0` (`plc_read` stays `1.0`). Its 15 operations
+verified, already-open project, using write contract `3.1` (`plc_read` is `1.1`). Contract `3.1` added the
+`unitName` selector on the tag operations and the conditional `unitName` in effect targets. Its 15 operations
 are listed below. Omitted `dryRun` or `dryRun:false` executes; `dryRun:true` returns
 `phase:preview` with effects, `dependsOn` and guards, without mutation. Actual apply prepares each current
 item directly, without descriptive planning or replanning, and returns `effects:[]`. No confirmation prompt is sent
@@ -177,13 +197,19 @@ at the item's execution turn.
 | `create_block` | `blockPath`, `blockType` | `language`, `obEventClass` |
 | `delete_block` | `blockPath` | — |
 | `create_block_group` / `delete_block_group` | `blockPath` | — |
-| `create_tag_table` / `delete_tag_table` | `tableName` | `plcName`, `folderPath` |
-| `create_tag` | `tableName`, `name`, `dataType` | `plcName`, `folderPath`, `logicalAddress` |
-| `update_tag` | `tableName`, `name` | `plcName`, `folderPath`, `newName`, `dataType`, `logicalAddress`, `externalAccessible`, `externalVisible`, `externalWritable` |
-| `delete_tag` | `tableName`, `name` | `plcName`, `folderPath` |
-| `create_user_constant` | `tableName`, `name`, `dataType`, `value` | `plcName`, `folderPath` |
-| `update_user_constant` | `tableName`, `name` | `plcName`, `folderPath`, `dataType`, `value` |
-| `delete_user_constant` | `tableName`, `name` | `plcName`, `folderPath` |
+| `create_tag_table` / `delete_tag_table` | `tableName` | `plcName`, `unitName`, `folderPath` |
+| `create_tag` | `tableName`, `name`, `dataType` | `plcName`, `unitName`, `folderPath`, `logicalAddress` |
+| `update_tag` | `tableName`, `name` | `plcName`, `unitName`, `folderPath`, `newName`, `dataType`, `logicalAddress`, `externalAccessible`, `externalVisible`, `externalWritable` |
+| `delete_tag` | `tableName`, `name` | `plcName`, `unitName`, `folderPath` |
+| `create_user_constant` | `tableName`, `name`, `dataType`, `value` | `plcName`, `unitName`, `folderPath` |
+| `update_user_constant` | `tableName`, `name` | `plcName`, `unitName`, `folderPath`, `dataType`, `value` |
+| `delete_user_constant` | `tableName`, `name` | `plcName`, `unitName`, `folderPath` |
+
+The tag, tag-table and user-constant operations act on the PLC root's tag tables unless `unitName`
+names a software unit, standard or safety; `folderPath` is then relative to that unit. Portal decides
+what it accepts in a safety unit. A missing unit fails the item with `target_not_found` before any
+native call. Effects, results and execution identity carry `unitName` for a unit table and omit it at
+the root, so a unit table never supersedes a root table of the same folder and name in verification.
 
 `create_block` accepts `FB`, `FC`, `OB`, or `GlobalDB`. Applicable block types support `LAD`, `FBD`, `STL`, `SCL`, and `GRAPH`. `GRAPH` is not supported for `OB`. `STL` FB, FC and OB creation works.
 
@@ -502,7 +528,7 @@ omittable value: it is dropped whole after content diffs and before verification
 omission points to `compile_check` for fresh evidence. As with other delivery omissions, this can
 make root `success:false` while item status, verification and returned content hashes stay intact.
 
-Verification (write contract `3.0`; `plc_read` stays `1.0`) reads back only content:
+Verification (write contract `3.1`; `plc_read` is `1.1`) reads back only content:
 
 - `trusted`: a completed non-content item. The Openness call returned without rejection and nothing
   was read back. The `exists`, `absent`, `values` and `observed` checks of contract `1.0` are gone.

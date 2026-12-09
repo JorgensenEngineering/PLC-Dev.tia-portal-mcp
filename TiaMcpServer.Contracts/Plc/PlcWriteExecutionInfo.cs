@@ -45,6 +45,13 @@ public sealed class PlcWriteExecutionTargetInfo
     public string DeviceName { get; set; } = string.Empty;
     public string PlcName { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The software unit owning a tag-table target; absent at the PLC root and for blocks and types,
+    /// whose paths already carry the unit.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? UnitName { get; set; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? FolderPath { get; set; }
 

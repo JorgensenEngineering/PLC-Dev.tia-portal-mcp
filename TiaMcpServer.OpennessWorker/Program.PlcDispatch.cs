@@ -118,24 +118,29 @@ internal static partial class Program
         public static WorkerResponse ListTagTables(WorkerRequest request)
         {
             return WithEngineeringRoot(request, project => Success(TagTableReader.ReadInventory(
-                project, request.PlcName, request.TableName, request.FolderPath)));
+                project, request.PlcName, request.TableName, request.FolderPath, request.UnitName)));
+        }
+
+        public static WorkerResponse ListSoftwareUnits(WorkerRequest request)
+        {
+            return WithEngineeringRoot(request, project => Success(SoftwareUnitReader.ReadInventory(project, request.PlcName)));
         }
 
         public static WorkerResponse CompileCheck(WorkerRequest request)
         {
-            return WithEngineeringRoot(request, project => Success(CompileChecker.Compile(project, request.PlcName, request.BlockPath)));
+            return WithEngineeringRoot(request, project => Success(CompileChecker.Compile(project, request.PlcName, request.BlockPath, request.UnitName)));
         }
 
         public static WorkerResponse CreateTagTable(WorkerRequest request)
         {
             return TagMutation(request, project =>
-                TagMutationService.CreateTagTable(project, request.PlcName, request.TableName!, request.FolderPath));
+                TagMutationService.CreateTagTable(project, request.PlcName, request.TableName!, request.FolderPath, request.UnitName));
         }
 
         public static WorkerResponse DeleteTagTable(WorkerRequest request)
         {
             return TagMutation(request, project =>
-                TagMutationService.DeleteTagTable(project, request.PlcName, request.TableName!, request.FolderPath));
+                TagMutationService.DeleteTagTable(project, request.PlcName, request.TableName!, request.FolderPath, request.UnitName));
         }
 
         public static WorkerResponse CreateTag(WorkerRequest request)
@@ -148,7 +153,8 @@ internal static partial class Program
                     request.FolderPath,
                     request.Name!,
                     request.DataType!,
-                    request.LogicalAddress));
+                    request.LogicalAddress,
+                    request.UnitName));
         }
 
         public static WorkerResponse UpdateTag(WorkerRequest request)
@@ -165,7 +171,8 @@ internal static partial class Program
                     request.LogicalAddress,
                     request.ExternalAccessible,
                     request.ExternalVisible,
-                    request.ExternalWritable));
+                    request.ExternalWritable,
+                    request.UnitName));
         }
 
         public static WorkerResponse DeleteTag(WorkerRequest request)
@@ -176,7 +183,8 @@ internal static partial class Program
                     request.PlcName,
                     request.TableName!,
                     request.FolderPath,
-                    request.Name!));
+                    request.Name!,
+                    request.UnitName));
         }
 
         public static WorkerResponse CreateUserConstant(WorkerRequest request)
@@ -189,7 +197,8 @@ internal static partial class Program
                     request.FolderPath,
                     request.Name!,
                     request.DataType!,
-                    request.Value!));
+                    request.Value!,
+                    request.UnitName));
         }
 
         public static WorkerResponse UpdateUserConstant(WorkerRequest request)
@@ -202,7 +211,8 @@ internal static partial class Program
                     request.FolderPath,
                     request.Name!,
                     request.DataType,
-                    request.Value));
+                    request.Value,
+                    request.UnitName));
         }
 
         public static WorkerResponse DeleteUserConstant(WorkerRequest request)
@@ -213,7 +223,8 @@ internal static partial class Program
                     request.PlcName,
                     request.TableName!,
                     request.FolderPath,
-                    request.Name!));
+                    request.Name!,
+                    request.UnitName));
         }
 
         public static WorkerResponse CreateBlock(WorkerRequest request)

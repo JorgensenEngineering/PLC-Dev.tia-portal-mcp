@@ -19,7 +19,7 @@ public class PlcReadTools
         OpenWorld = false,
         UseStructuredContent = true,
         OutputSchemaType = typeof(OperationBatchReadResponse))]
-    [Description("Run up to 50 PLC read operations in one call. Valid operations: get_block_content (blockPath, optional format xml|source and withDependencies), get_type_content (typePath, optional format and withDependencies), and list_tag_tables (optional plcName, omitted reads every PLC; optional tableName and folderPath narrow to one table or one tag-table folder). Reads run independently, so a failing item does not stop later operations. Content results are { format, content, contentHash, warnings }; contentHash is null for withDependencies reads. list_tag_tables returns { isComplete, messages, plcs[] } as declared JSON. A result larger than the budget is omitted whole with guidance; narrow it or re-run that operationId in its own plc_read call.")]
+    [Description("Run up to 50 PLC read operations in one call. Valid operations: get_block_content (blockPath, optional format xml|source and withDependencies), get_type_content (typePath, optional format and withDependencies), list_tag_tables (optional plcName, omitted reads every PLC; optional unitName reads one software unit's tables, omitted lists the PLC root's and every unit's tables; optional tableName and folderPath narrow to one table or one tag-table folder), and list_software_units (optional plcName; lists each PLC's standard and safety software units with author, namespacePreset, comment and relations). Reads run independently, so a failing item does not stop later operations. Content results are { format, content, contentHash, warnings }; contentHash is null for withDependencies reads. list_tag_tables and list_software_units return { isComplete, messages, plcs[] } as declared JSON. A result larger than the budget is omitted whole with guidance; narrow it or re-run that operationId in its own plc_read call.")]
     public static Task<CallToolResult> PlcRead(
         OpennessWorkerClient workerClient,
         [Description("Ordered list of PLC read operations. Each item is { operationId, operation, ...operation parameters }.")] PlcOperationRequest[] operations,
@@ -45,8 +45,10 @@ public class PlcReadTools
                 + "--max-item-chars (or TIA_MCP_MAX_ITEM_CHARS) at or above originalChars and --max-document-chars "
                 + "(or TIA_MCP_MAX_DOCUMENT_CHARS) with headroom above it for the response envelope.",
         "list_tag_tables" =>
-            "Narrow with plcName, folderPath or tableName (one table is the narrowest), or split the batch: "
+            "Narrow with plcName, unitName, folderPath or tableName (one table is the narrowest), or split the batch: "
                 + $"re-run this operationId in its own {ToolName} call.",
+        "list_software_units" =>
+            $"Narrow with plcName, or split the batch: re-run this operationId in its own {ToolName} call.",
         _ => $"Split the batch: re-run this operationId in its own {ToolName} call.",
     };
 

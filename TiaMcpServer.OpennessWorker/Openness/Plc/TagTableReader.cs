@@ -19,7 +19,7 @@ public static class TagTableReader
     {
         var tables = new List<TagTableInfo>();
         var readMessages = new List<string>();
-        InventoryGroup(plcSoftware.TagTableGroup, "/", new TableFilter(null, null), readFlags: false, tables, readMessages);
+        InventoryGroup(plcSoftware.TagTableGroup, "/", unitName: null, new TableFilter(null, null, null), readFlags: false, tables, readMessages);
         CapMessages(readMessages);
         messages.AddRange(readMessages);
         return tables;
@@ -29,22 +29,27 @@ public static class TagTableReader
 
     /// <summary>
     /// Reads the complete tag inventory of every PLC selected by <paramref name="plcName"/> (all
-    /// PLCs when null), including PLCs in device groups. It never skips silently: every table,
-    /// group, tag or constant that cannot be read yields one message and <c>IsComplete = false</c>.
+    /// PLCs when null), including PLCs in device groups: the tables under the PLC root and under
+    /// every software unit, standard or safety. It never skips silently: every unit, table, group,
+    /// tag or constant that cannot be read yields one message and <c>IsComplete = false</c>.
     /// </summary>
     /// <param name="tableName">Only the table with this name (case-insensitive) when not null.</param>
     /// <param name="folderPath">Only tables directly in this folder, in the emitted folderPath syntax
-    /// (case-insensitive), when not null.</param>
+    /// (case-insensitive), when not null. Folder paths are relative to the root or unit owning them.</param>
+    /// <param name="unitName">Only the tables of the software unit with this name (case-insensitive)
+    /// when not null; the PLC root's tables are then left out.</param>
     /// <remarks>A narrowing that matches no table fails <c>target_not_found</c>, unless part of the
-    /// tree was unreadable: then the incomplete inventory is returned, since the target may be there.</remarks>
+    /// tree was unreadable: then the incomplete inventory is returned, since the target may be there.
+    /// A unit name matching two units of one PLC fails <c>target_ambiguous</c>.</remarks>
     public static PlcTagInventoryInfo ReadInventory(
         ProjectBase project,
         string? plcName,
         string? tableName = null,
-        string? folderPath = null)
+        string? folderPath = null,
+        string? unitName = null)
     {
         var inventory = new PlcTagInventoryInfo();
-        var filter = new TableFilter(tableName, folderPath);
+        var filter = new TableFilter(tableName, folderPath, string.IsNullOrWhiteSpace(unitName) ? null : unitName);
         foreach (var discovered in PlcSoftwareLocator.FindEveryPlc(project, plcName, inventory.Messages))
         {
             var plc = new PlcTagInventoryPlcInfo
@@ -54,7 +59,12 @@ public static class TagTableReader
             };
             try
             {
-                InventoryGroup(discovered.Software.TagTableGroup, "/", filter, readFlags: true, plc.Tables, inventory.Messages);
+                if (filter.UnitName is null)
+                {
+                    InventoryGroup(discovered.Software.TagTableGroup, "/", unitName: null, filter, readFlags: true, plc.Tables, inventory.Messages);
+                }
+
+                InventoryUnits(discovered.Software, plc, filter, inventory.Messages);
             }
             catch (EngineeringException ex)
             {
@@ -99,9 +109,33 @@ public static class TagTableReader
         messages.Add($"... and {omitted} more messages.");
     }
 
-    private sealed record TableFilter(string? TableName, string? FolderPath)
+    // Tables of every software unit (or only the one named by the filter), after the PLC root's.
+    private static void InventoryUnits(
+        PlcSoftware plcSoftware, PlcTagInventoryPlcInfo plc, TableFilter filter, List<string> messages)
     {
-        public bool IsActive => TableName is not null || FolderPath is not null;
+        var matched = 0;
+        ReadEach(SoftwareUnitLocator.Enumerate(plcSoftware), $"a software unit of PLC '{plc.PlcName}'", messages, entry =>
+        {
+            var name = entry.Unit.Name;
+            if (filter.UnitName is not null && !string.Equals(filter.UnitName, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            // Unit names are unique across kinds (V21.1 probe); a second match is refused, not guessed.
+            if (filter.UnitName is not null && ++matched > 1)
+            {
+                throw new WorkerOperationException(WorkerFailureCategories.TargetAmbiguous,
+                    $"Software unit '{filter.UnitName}' matches more than one unit in PLC software '{plc.PlcName}'.");
+            }
+
+            InventoryGroup(entry.Unit.TagTableGroup, "/", name, filter, readFlags: true, plc.Tables, messages);
+        });
+    }
+
+    private sealed record TableFilter(string? TableName, string? FolderPath, string? UnitName)
+    {
+        public bool IsActive => TableName is not null || FolderPath is not null || UnitName is not null;
 
         public bool Includes(string folderPath, Func<string> name)
             => (FolderPath is null || string.Equals(FolderPath, folderPath, StringComparison.OrdinalIgnoreCase))
@@ -109,6 +143,7 @@ public static class TagTableReader
 
         public string Describe() => string.Join(" and ", new[]
         {
+            UnitName is null ? null : $"unitName '{UnitName}'",
             TableName is null ? null : $"tableName '{TableName}'",
             FolderPath is null ? null : $"folderPath '{FolderPath}'",
         }.Where(part => part is not null));
@@ -117,6 +152,7 @@ public static class TagTableReader
     private static void InventoryGroup(
         PlcTagTableGroup group,
         string folderPath,
+        string? unitName,
         TableFilter filter,
         bool readFlags,
         List<TagTableInfo> tables,
@@ -134,6 +170,7 @@ public static class TagTableReader
             {
                 Name = table.Name,
                 FolderPath = folderPath,
+                UnitName = unitName,
                 IsDefault = table.IsDefault,
                 Tags = InventoryTags(table, readFlags, messages),
                 UserConstants = InventoryConstants(table, messages)
@@ -143,7 +180,7 @@ public static class TagTableReader
         ReadEach(group.Groups, $"a nested group in {where}", messages, child =>
         {
             var childPath = folderPath == "/" ? $"/{child.Name}" : $"{folderPath}/{child.Name}";
-            InventoryGroup(child, childPath, filter, readFlags, tables, messages);
+            InventoryGroup(child, childPath, unitName, filter, readFlags, tables, messages);
         });
     }
 

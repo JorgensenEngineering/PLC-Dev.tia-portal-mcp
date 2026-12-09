@@ -12,7 +12,7 @@ public sealed class PlcOperationRequest : IOperationBatchItem
     [Description("Client-supplied unique identifier for this PLC operation; returned results are keyed by it.")]
     public string OperationId { get; set; } = string.Empty;
 
-    [Description("PLC operation to run. Reads (plc_read): get_block_content, get_type_content, list_tag_tables. Writes (plc_write): update_block_logic, patch_block_logic, update_type_content, create_tag_table, delete_tag_table, create_tag, update_tag, delete_tag, create_user_constant, update_user_constant, delete_user_constant, create_block, delete_block, create_block_group, delete_block_group.")]
+    [Description("PLC operation to run. Reads (plc_read): get_block_content, get_type_content, list_tag_tables, list_software_units. Writes (plc_write): update_block_logic, patch_block_logic, update_type_content, create_tag_table, delete_tag_table, create_tag, update_tag, delete_tag, create_user_constant, update_user_constant, delete_user_constant, create_block, delete_block, create_block_group, delete_block_group.")]
     public string Operation { get; set; } = string.Empty;
 
     [Description("PLC block path, e.g. PLC_1/Main or PLC_1/Blocks/Folder/Block. Required by get_block_content, update_block_logic, patch_block_logic, create_block, delete_block, create_block_group and delete_block_group. create_block, create_block_group and delete_block_group also accept PLC/Name (the PLC root group).")]
@@ -27,8 +27,11 @@ public sealed class PlcOperationRequest : IOperationBatchItem
     [Description("Include the object's dependency closure in the exported source. Optional for get_block_content and get_type_content; only meaningful when format is source. The result is context only and carries no contentHash.")]
     public bool? WithDependencies { get; set; }
 
-    [Description("Optional PLC software name. For list_tag_tables, when omitted every PLC is read. For plc_write tag, tag-table and user-constant operations it scopes the target; an omitted name that matches several PLCs fails with target_ambiguous.")]
+    [Description("Optional PLC software name. For list_tag_tables and list_software_units, when omitted every PLC is read. For plc_write tag, tag-table and user-constant operations it scopes the target; an omitted name that matches several PLCs fails with target_ambiguous.")]
     public string? PlcName { get; set; }
+
+    [Description("Optional software unit name (case-insensitive; standard or safety unit) for list_tag_tables and the plc_write tag, tag-table and user-constant operations. Omitted, writes target the PLC root's tag tables and list_tag_tables returns the PLC root's tables and every unit's tables, each unit table marked with unitName. Supplied, only that unit's tag tables are read or targeted; folderPath is then relative to the unit. A unit that does not exist fails with target_not_found.")]
+    public string? UnitName { get; set; }
 
     [Description("Tag table name (case-insensitive). Optional for list_tag_tables (returns only that table; no match fails the item with target_not_found); required by the tag, tag-table and user-constant write operations.")]
     public string? TableName { get; set; }

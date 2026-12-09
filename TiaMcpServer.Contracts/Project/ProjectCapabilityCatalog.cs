@@ -36,7 +36,7 @@ public static class ProjectCapabilityCatalog
     private static readonly string[] ProjectContentReadOperations =
     {
         "browse_project_tree", "plc_read", "network_read", "read_cross_references", "hmi_read",
-        "get_block_content", "get_type_content", "list_tag_tables",
+        "get_block_content", "get_type_content", "list_tag_tables", "list_software_units",
         "read_hardware_config", "list_network_objects", "inspect_network_object",
         "library_read"
     };

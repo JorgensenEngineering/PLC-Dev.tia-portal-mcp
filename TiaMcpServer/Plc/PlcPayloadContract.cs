@@ -81,6 +81,7 @@ public static class PlcPayloadContract
         {
             "get_block_content" or "get_type_content" => CanonicalJson.ToElement(Content(operation, payload, warnings)),
             "list_tag_tables" => Inventory(payload),
+            "list_software_units" => SoftwareUnits(payload),
             _ => throw new JsonException($"No declared result contract for PLC operation '{operation.Operation}'."),
         };
 
@@ -141,8 +142,32 @@ public static class PlcPayloadContract
             foreach (var table in plc.Tables)
             {
                 if (table.Tags is null || table.UserConstants is null) throw new JsonException();
+                if (table.UnitName is not null && string.IsNullOrWhiteSpace(table.UnitName)) throw new JsonException();
                 StandalonePayloadContract.RejectNullElements(table.Tags);
                 StandalonePayloadContract.RejectNullElements(table.UserConstants);
+            }
+        }
+
+        return element;
+    }
+
+    /// <exception cref="JsonException">A list, list element or required text of the unit inventory is null.</exception>
+    private static JsonElement SoftwareUnits(string payload)
+    {
+        var (inventory, _, element) = CanonicalJson.NormalizeWorkerPayload<PlcSoftwareUnitInventoryInfo>(payload);
+        if (inventory.Messages is null || inventory.Plcs is null) throw new JsonException();
+        StandalonePayloadContract.RejectNullElements(inventory.Messages);
+        StandalonePayloadContract.RejectNullElements(inventory.Plcs);
+        foreach (var plc in inventory.Plcs)
+        {
+            if (plc.Units is null) throw new JsonException();
+            StandalonePayloadContract.RejectNullElements(plc.Units);
+            foreach (var unit in plc.Units)
+            {
+                if (string.IsNullOrWhiteSpace(unit.Name)
+                    || unit.Kind is not (SoftwareUnitKinds.Standard or SoftwareUnitKinds.Safety)) throw new JsonException();
+                if (unit.Comment is not null) StandalonePayloadContract.RejectNullElements(unit.Comment);
+                if (unit.Relations is not null) StandalonePayloadContract.RejectNullElements(unit.Relations);
             }
         }
 

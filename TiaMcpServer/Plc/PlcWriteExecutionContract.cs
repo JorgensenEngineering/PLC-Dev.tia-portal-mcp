@@ -128,6 +128,7 @@ public static class PlcWriteExecutionContract
                     if (target.Name is not null) throw new JsonException();
                 }
                 else RequireText(target.Name);
+                if (target.UnitName is not null) RequireText(target.UnitName);
                 RequireText(target.TableName);
                 ValidateFolder(target.FolderPath);
                 if (target.BlockPath is not null || target.TypePath is not null) throw new JsonException();
@@ -135,12 +136,14 @@ public static class PlcWriteExecutionContract
             case "Block":
             case "BlockGroup":
                 ValidatePath(target, target.BlockPath, "Blocks");
-                if (target.TypePath is not null || target.FolderPath is not null || target.TableName is not null)
+                if (target.TypePath is not null || target.FolderPath is not null || target.TableName is not null
+                    || target.UnitName is not null)
                     throw new JsonException();
                 break;
             case "Type":
                 ValidatePath(target, target.TypePath, "Types");
-                if (target.BlockPath is not null || target.FolderPath is not null || target.TableName is not null)
+                if (target.BlockPath is not null || target.FolderPath is not null || target.TableName is not null
+                    || target.UnitName is not null)
                     throw new JsonException();
                 break;
             default:

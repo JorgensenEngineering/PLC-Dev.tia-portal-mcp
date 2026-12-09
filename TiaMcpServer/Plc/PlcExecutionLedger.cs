@@ -63,7 +63,8 @@ public sealed class PlcExecutionLedger
     {
         var target = entry.Target!;
         var scope = $"{target.DeviceName}\n{target.PlcName}\n";
-        var table = $"{scope}table\n{target.FolderPath}\n{target.TableName}";
+        var owner = target.UnitName is null ? "root" : "unit:" + target.UnitName;
+        var table = $"{scope}table\n{owner}\n{target.FolderPath}\n{target.TableName}";
         IEnumerable<string> keys = target.Kind switch
         {
             PlcNameRules.TagTable => new[] { table },
@@ -114,6 +115,7 @@ public sealed class PlcExecutionLedger
         }
         if (target.Kind is not (PlcNameRules.TagTable or PlcNameRules.Tag or PlcNameRules.UserConstant)) return false;
         if (!Names.Equals(requested.TableName, target.TableName)
+            || !Names.Equals(string.IsNullOrWhiteSpace(requested.UnitName) ? null : requested.UnitName, target.UnitName)
             || requested.FolderPath is not null && !Names.Equals(NormalizeFolder(requested.FolderPath), target.FolderPath)) return false;
         if (requested.Operation is "create_tag_table" or "delete_tag_table") return true;
         var requestedKind = requested.Operation.EndsWith("_user_constant", StringComparison.Ordinal)

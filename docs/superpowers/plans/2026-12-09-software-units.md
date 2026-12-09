@@ -87,6 +87,27 @@ postconditions.
   probe 8 finds `ICompilable`.
 - Contract: `plc_read` 1.0 → 1.1.
 
+### PR 3a deviations (as implemented)
+
+- **`unitName` is conditional, not explicit null.** `TagTableInfo`, `TagMutationResultInfo`,
+  `PlcWriteExecutionTargetInfo` and the preview `PlcTargetIdentity` omit `unitName` at the PLC root
+  (registered in `ConditionalMemberRegisterTests`), so root payloads keep their shape. Keys are
+  scoped in `PlcExecutionLedger` (table key `root`/`unit:<name>`) and `PlcWorkingState`;
+  `PlcVerificationPolicy` derives its keys from the ledger and needed no change.
+- **`TagTableReader.ReadAll` stays root-only.** Its only caller is the Network hardware tag index;
+  IO tag matching inside units is a follow-up.
+- **VCI unit expansion is deferred** (decision taken without a probe of unit-scoped VCI
+  workspaces). Logged as a follow-up rather than shipped untested.
+- **`library_write` unit placement is deferred.** `LibraryWriteTargets`, `LibraryTypeWriter`,
+  `LibraryTypeTargets` and `LibraryWritePlanReader` resolve blocks, types and tag tables at the PLC
+  root only (the plan wrongly assumed blocks and types already resolved units there). Unit support
+  needs a `plcUnitName` selector across master-copy and type operations and a `library_write`
+  contract change, so it is a follow-up for that tool rather than tag-table-only parity here.
+- **Tree: no `unitAccess`.** The tree walker reads typed properties only (source contract), and
+  block unit access is the attribute `Access`; the tree adds `UnitKind`, `Author`,
+  `NamespacePreset` and block `Namespace`. `unitAccess` belongs with `list_software_units` or a
+  follow-up.
+
 ## PR 3b: management
 
 Five `plc_write` operations on the direct-apply pipeline: `create_software_unit`,

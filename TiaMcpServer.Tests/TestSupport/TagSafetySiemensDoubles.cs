@@ -637,6 +637,9 @@ namespace Siemens.Engineering.SW.Units
         public string NamespacePreset { get; set; } = string.Empty;
         public MultilingualText Comment { get; set; } = new();
         public PlcUnitRelationComposition Relations { get; } = new();
+        /// <summary>Units expose compilation as a service, like <c>PlcSoftware</c> (V21.1 probe).</summary>
+        public Compiler.ICompilable? CompilerService { get; set; }
+        public override T? GetService<T>() where T : class => CompilerService as T ?? base.GetService<T>();
     }
     public sealed class PlcUnit : PlcUnitBase { }
     public sealed class PlcSafetyUnit : PlcUnitBase { }

@@ -145,6 +145,13 @@ public class WorkerRequest
     public string? FolderPath { get; set; }
 
     /// <summary>
+    /// Forwarded by: list_tag_tables and every tag-table, tag, and user-constant operation. Selects
+    /// the software unit (standard or safety) whose tag tables are meant; null means the PLC root,
+    /// or for list_tag_tables the PLC root and every unit.
+    /// </summary>
+    public string? UnitName { get; set; }
+
+    /// <summary>
     /// Forwarded by: create_tag, update_tag, delete_tag, create_user_constant,
     /// update_user_constant, delete_user_constant.
     /// </summary>

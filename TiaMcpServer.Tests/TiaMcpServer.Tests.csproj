@@ -29,6 +29,7 @@
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Plc\PlcWriteExecutionScope.cs" Link="Plc\PlcWriteExecutionScope.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Plc\PlcTypeTargetResolver.cs" Link="Plc\PlcTypeTargetResolver.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Plc\SoftwareUnitLocator.cs" Link="Plc\SoftwareUnitLocator.cs" />
+    <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Plc\SoftwareUnitReader.cs" Link="Plc\SoftwareUnitReader.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Worker\WorkerExecution.cs" Link="Worker\WorkerExecution.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Network\NetworkConfigurationTargetBinding.cs" Link="Network\NetworkConfigurationTargetBinding.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Network\NetworkDeviceConfigurator.cs" Link="Network\NetworkDeviceConfigurator.cs" />

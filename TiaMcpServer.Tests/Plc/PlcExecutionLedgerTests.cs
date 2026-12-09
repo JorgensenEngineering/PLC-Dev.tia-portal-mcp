@@ -255,6 +255,51 @@ public sealed class PlcExecutionLedgerTests
         Assert.False(Supersedes(ledger, elsewhere, delete));
     }
 
+    [Theory]
+    [InlineData(null, null, true)]
+    [InlineData("Motion", "Motion", true)]
+    [InlineData(null, "Motion", false)]
+    [InlineData("Motion", null, false)]
+    [InlineData("Motion", "SafetyUnit", false)]
+    public void TableDeletionCoversOnlyMembersOfTheSameSoftwareUnitOrRoot(string? memberUnit, string? tableUnit, bool expected)
+    {
+        var ledger = new PlcExecutionLedger();
+        var member = InUnit(Member("member", "create_tag", "Motor"), memberUnit);
+        var delete = InUnit(Member("delete", "delete_tag_table", null), tableUnit);
+        Record(ledger, member, InUnit(MemberTarget("Motor"), memberUnit));
+        Record(ledger, delete, InUnit(MemberTarget(null, "TagTable"), tableUnit));
+
+        Assert.Equal(expected, Supersedes(ledger, member, delete));
+    }
+
+    [Theory]
+    [InlineData("motion", true)]
+    [InlineData(null, false)]
+    [InlineData("SafetyUnit", false)]
+    public void UncertainTagDispatchReachesOnlyPriorTargetsOfItsRequestedUnit(string? requestedUnit, bool expected)
+    {
+        var ledger = new PlcExecutionLedger();
+        var member = InUnit(Member("member", "create_tag", "Motor"), "Motion");
+        var uncertain = InUnit(Member("uncertain", "delete_tag", "Motor"), requestedUnit);
+        Record(ledger, member, InUnit(MemberTarget("Motor"), "Motion"));
+        ledger.Record(uncertain, uncertain, WorkerCallResult.Fail(WorkerFailureCategories.WorkerTimeout, "Uncertain")
+            with { DispatchState = WorkerDispatchState.Unknown });
+
+        Assert.Equal(expected, Supersedes(ledger, member, uncertain));
+    }
+
+    private static PlcOperationRequest InUnit(PlcOperationRequest item, string? unit)
+    {
+        item.UnitName = unit;
+        return item;
+    }
+
+    private static PlcWriteExecutionTargetInfo InUnit(PlcWriteExecutionTargetInfo target, string? unit)
+    {
+        target.UnitName = unit;
+        return target;
+    }
+
     [Fact]
     public void ResolvedPatchInputIsUsedForVerificationAndClearDropsAllExecutionState()
     {

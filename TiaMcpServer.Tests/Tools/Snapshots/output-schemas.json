@@ -696,6 +696,12 @@
                           "null"
                         ]
                       },
+                      "unitName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "plcs": {
                         "type": "array",
                         "items": {
@@ -1098,6 +1104,12 @@
                     "type": "string"
                   },
                   "blockPath": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "unitName": {
                     "type": [
                       "string",
                       "null"
@@ -3212,6 +3224,12 @@
                           "null"
                         ]
                       },
+                      "unitName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "plcs": {
                         "type": "array",
                         "items": {
@@ -3619,6 +3637,12 @@
                       "null"
                     ]
                   },
+                  "unitName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "plcs": {
                     "type": "array",
                     "items": {
@@ -3760,6 +3784,12 @@
                 "type": "string"
               },
               "blockPath": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unitName": {
                 "type": [
                   "string",
                   "null"
@@ -4585,6 +4615,12 @@
                           "null"
                         ]
                       },
+                      "unitName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "plcs": {
                         "type": "array",
                         "items": {
@@ -4987,6 +5023,12 @@
                     "type": "string"
                   },
                   "blockPath": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "unitName": {
                     "type": [
                       "string",
                       "null"
@@ -5750,6 +5792,12 @@
                                 "null"
                               ]
                             },
+                            "unitName": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "plcs": {
                               "type": "array",
                               "items": {
@@ -6404,6 +6452,12 @@
                                 "null"
                               ]
                             },
+                            "unitName": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "plcs": {
                               "type": "array",
                               "items": {
@@ -6919,6 +6973,12 @@
                               "type": "string"
                             },
                             "blockPath": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "unitName": {
                               "type": [
                                 "string",
                                 "null"
@@ -7836,6 +7896,12 @@
                                 "null"
                               ]
                             },
+                            "unitName": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "plcs": {
                               "type": "array",
                               "items": {
@@ -8349,6 +8415,12 @@
                               "type": "string"
                             },
                             "blockPath": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "unitName": {
                               "type": [
                                 "string",
                                 "null"
@@ -9037,6 +9109,12 @@
                               "type": "string"
                             },
                             "blockPath": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "unitName": {
                               "type": [
                                 "string",
                                 "null"
@@ -10126,6 +10204,12 @@
                           "null"
                         ]
                       },
+                      "unitName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "plcs": {
                         "type": "array",
                         "items": {
@@ -10607,6 +10691,12 @@
                                 "null"
                               ]
                             },
+                            "unitName": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "plcs": {
                               "type": "array",
                               "items": {
@@ -11000,6 +11090,13 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "unitName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
                     }
                   },
                   "required": [
@@ -11409,6 +11506,12 @@
                               "type": "string"
                             },
                             "blockPath": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "unitName": {
                               "type": [
                                 "string",
                                 "null"
@@ -11924,6 +12027,12 @@
                     "null"
                   ]
                 },
+                "unitName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "plcs": {
                   "$ref": "#/properties/batch/properties/operations/items/properties/failure/properties/blockImportOutcome/properties/compileReport/properties/plcs",
                   "items": {}
@@ -12125,6 +12234,12 @@
                     "type": "string"
                   },
                   "blockPath": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "unitName": {
                     "type": [
                       "string",
                       "null"
@@ -13251,6 +13366,12 @@
                           "null"
                         ]
                       },
+                      "unitName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "plcs": {
                         "type": "array",
                         "items": {
@@ -14298,6 +14419,12 @@
                           "null"
                         ]
                       },
+                      "unitName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "plcs": {
                         "type": "array",
                         "items": {
@@ -14776,6 +14903,12 @@
                               "type": "string"
                             },
                             "blockPath": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "unitName": {
                               "type": [
                                 "string",
                                 "null"
@@ -15356,6 +15489,12 @@
                               "type": "string"
                             },
                             "blockPath": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "unitName": {
                               "type": [
                                 "string",
                                 "null"

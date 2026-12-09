@@ -9,21 +9,20 @@ An accepted implementation does not establish unexecuted native or plant accepta
 
 ## Open: software unit support (2026-12-09)
 
-Decided with the V21.1 retarget and deferred (plan in PR #1, commit `b6793446`): full software
-unit parity plus unit management, with safety units readable and writable and Portal deciding what
-it accepts. Blocks and types under `PLC/Units/<Unit>/...`, unit tree nodes, unit cross-references
-and the VCI path segment already work. Open:
+Content parity is delivered ([ADR-0030](adr/0030-software-unit-support.md)): standard and safety
+units resolve through one locator for blocks, types, the tree, cross-references, tag tables
+(`unitName`), `plc_read list_software_units` and a `compile_check` unit scope. Open:
 
-- unit tag tables in `plc_read`/`plc_write` tag operations (a `unitName` selector and key scoping);
-- safety units (`PlcUnitSystemGroup.SafetyUnits`), which no resolver, walker or reader visits;
-- VCI scope expansion into units, unit details in the project tree, `plc_read list_software_units`,
-  unit paths in `LibraryWriteTargets`, and a `compile_check` unit scope if units are compilable;
 - management writes: create, update and delete software units, and create and delete unit
-  relations. `PlcSafetyUnitComposition` exposes only `Find`, so creating or deleting a safety unit
-  needs a native route first.
-
-Probe the setters, relations, uniqueness across unit kinds and `ICompilable` before encoding
-behavior. Additive contract changes take `plc_read` to 1.1 and `plc_write` to 3.1.
+  relations. The safety unit has no native create or delete (V21.1 probe), so those two report the
+  missing native operation rather than a guard. Deleting a unit leaves incoming relations dangling.
+- VCI scope expansion into units: `VciScopeResolver` neither yields units under a PLC nor expands a
+  unit; probe unit-scoped workspaces and the safety-OB `SimaticSD` refusal inside the safety unit first.
+- `library_write` unit placement: master-copy and type operations resolve blocks, types and tag
+  tables at the PLC root only; needs a `plcUnitName` selector and a `library_write` contract change.
+- Network IO tag matching (`TagTableReader.ReadAll`) reads root tag tables only.
+- Block and type unit access (`Published`/`Unpublished`, attribute `Access`) is not reported; the
+  tree walker reads typed properties only.
 
 ## Open: V21.1 retarget follow-ups (2026-12-09)
 

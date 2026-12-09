@@ -209,6 +209,32 @@ public sealed class PlcWriteExecutionContractTests
     }
 
     [Theory]
+    [InlineData("Tag")]
+    [InlineData("UserConstant")]
+    [InlineData("TagTable")]
+    public void TagTargetsRetainTheirOwningSoftwareUnit(string kind)
+    {
+        var execution = Evidence(kind);
+        execution.Target!.UnitName = "SafetyUnit";
+        var result = WorkerCallResult.Ok("retained") with { PlcWriteExecution = execution };
+        Assert.Same(result, PlcWriteExecutionContract.Normalize(result));
+    }
+
+    [Theory]
+    [InlineData("Tag", "")]
+    [InlineData("TagTable", " ")]
+    [InlineData("Block", "Unit")]
+    [InlineData("BlockGroup", "Unit")]
+    [InlineData("Type", "Unit")]
+    public void UnitNameIsNonblankAndOnlyForTagTargets(string kind, string unit)
+    {
+        var execution = Evidence(kind);
+        execution.Target!.UnitName = unit;
+        var result = PlcWriteExecutionContract.Normalize(WorkerCallResult.Ok("unused") with { PlcWriteExecution = execution });
+        Assert.Equal(WorkerFailureCategories.ProtocolError, result.FailureCategory);
+    }
+
+    [Theory]
     [InlineData("Block", "Area/PLC", "Area/PLC/Blocks/Nested/Main")]
     [InlineData("BlockGroup", "PLC", "PLC/Units/Unit/Blocks/Nested/Main")]
     [InlineData("Type", "PLC", "PLC/Units/Unit/Types/Nested/Main")]

@@ -44,6 +44,9 @@ public sealed class StandaloneCompileContractTests
     [InlineData("wrongScope")]
     [InlineData("plcWithBlockPath")]
     [InlineData("blockWithoutPath")]
+    [InlineData("plcWithUnitName")]
+    [InlineData("unitWithoutName")]
+    [InlineData("unitWithBlockPath")]
     public void InvalidCompilePayload_IsFixedProtocolFailure(string variant)
     {
         var node = JsonSerializer.SerializeToNode(Report(), WorkerJson.ExplicitNullPayload)!.AsObject();
@@ -72,6 +75,9 @@ public sealed class StandaloneCompileContractTests
             case "wrongScope": node["scope"] = "PRIVATE_COMPILER_MARKER"; break;
             case "plcWithBlockPath": node["blockPath"] = "Main"; break;
             case "blockWithoutPath": node["scope"] = "block"; break;
+            case "plcWithUnitName": node["unitName"] = "Motion"; break;
+            case "unitWithoutName": node["scope"] = "unit"; break;
+            case "unitWithBlockPath": node["scope"] = "unit"; node["unitName"] = "Motion"; node["blockPath"] = "Main"; break;
         }
         var text = variant switch
         {
@@ -84,6 +90,19 @@ public sealed class StandaloneCompileContractTests
         Assert.Null(outcome.Omission);
         Assert.Equal("protocol_error", outcome.Failure!.Category);
         Assert.Equal("The worker payload did not match the declared standalone result contract.", outcome.Failure.Message);
+    }
+
+    [Fact]
+    public void UnitScopeReport_DecodesWithItsUnitName()
+    {
+        var report = Report();
+        report.Scope = "unit";
+        report.UnitName = "SafetyUnit";
+
+        var outcome = StandalonePayloadContract.DecodeCompile(WorkerCallResult.Ok(WorkerJson.SerializePayload(report)));
+
+        Assert.Equal("succeeded", outcome.Status);
+        Assert.Equal("SafetyUnit", outcome.Value!.UnitName);
     }
 
     [Fact]
