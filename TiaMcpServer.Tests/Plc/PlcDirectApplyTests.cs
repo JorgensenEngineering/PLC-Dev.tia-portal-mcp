@@ -202,6 +202,15 @@ public sealed class PlcDirectApplyTests
             "delete_block" => new() { OperationId = "write", Operation = operation, BlockPath = "Station_1/Blocks/Motors/FB_Motor" },
             "create_block_group" => new() { OperationId = "write", Operation = operation, BlockPath = "PLC_2/FreshGroup" },
             "delete_block_group" => new() { OperationId = "write", Operation = operation, BlockPath = "Station_1/Blocks/Motors" },
+            "create_software_unit" => new() { OperationId = "write", Operation = operation, PlcName = "Station_1", UnitName = "Conveyor",
+                Author = "Line team" },
+            "update_software_unit" => new() { OperationId = "write", Operation = operation, PlcName = "Station_1", UnitName = "Motion",
+                NamespacePreset = "Line.Motion" },
+            "delete_software_unit" => new() { OperationId = "write", Operation = operation, PlcName = "Station_1", UnitName = "Motion" },
+            "create_unit_relation" => new() { OperationId = "write", Operation = operation, PlcName = "Station_1", UnitName = "SafetyUnit",
+                RelatedObject = "Motion", RelationType = "SoftwareUnit" },
+            "delete_unit_relation" => new() { OperationId = "write", Operation = operation, PlcName = "Station_1", UnitName = "Motion",
+                RelatedObject = "SafetyUnit" },
             _ => throw new InvalidOperationException($"Missing direct-apply request for {operation}."),
         };
     }
