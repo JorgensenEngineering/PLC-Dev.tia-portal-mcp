@@ -32,7 +32,17 @@ Findings on the development machine (read-only inspection):
 
 # Milestone 1: `.ap21_1` projects on the V21.1 API (required)
 
-## M1.0 Probes (evidence in `docs/superpowers/evidence/2026-12-xx-v21-1-retarget/`)
+## M1.0 Probes (evidence in `docs/superpowers/evidence/2026-12-09-v21-1-retarget/`)
+
+**Status: run on 2026-12-09.** Probes 1–4 are answered; the local session wasn't probed (no V21.1 Project Server). Outcomes, already reflected below:
+- The V21.1 API does **not** list V21 Portals. Control: the V21 API listed the same Portal.
+- Create gives `.ap21_1`, and `project.Version` is **empty** for a current project.
+- A compressed archive gets no extension from Portal for either projects or libraries.
+- Save-as gives `<dir>\<name>.ap21_1`. The old `*.ap??` pattern only matched through the 8.3 short name.
+- Exports carry `V21.1`. Imports declaring `V21` and `V21.1` are both accepted.
+- `Save(ProjectSaveMode.None)` behaves the same as `Save()` on projects and libraries.
+
+The original questions follow for reference.
 
 Write one small net48 probe against `PublicAPI\V21.1\net48`, in the style of `scripts/probes/plc-native-write-behavior/`. Record each native return or exception separately from postconditions.
 
@@ -64,7 +74,7 @@ This PR accepts both families and doesn't depend on the API version. It can merg
 |---|---|---|
 | Project | `.ap21_1`, `.ap21` | n/a (Portal names projects) |
 | Local session | `.als21_1`, `.als21` | n/a |
-| Local-session engineering | `.amc21` plus the V21.1 form from probe 2 | n/a |
+| Local-session engineering | `.amc21`, `.amc21_1` (the V21.1 form is unconfirmed; narrow it after a local-session probe) | n/a |
 | Project archive (appended name) | `.zap21_1`, `.zap21` | `Current…` constant: `.zap21` in this PR, `.zap21_1` in M1.2 |
 | Global library | `.al21_1`, `.al21` | n/a |
 | Library archive (appended name) | `.zal21_1`, `.zal21` | `Current…` constant: `.zal21` in this PR, `.zal21_1` in M1.2 |
@@ -117,7 +127,7 @@ This PR accepts both families and doesn't depend on the API version. It can merg
 
 **Stubs, including the committed binaries**
 - [reference-stubs/Directory.Build.props](../../../reference-stubs/Directory.Build.props): `AssemblyVersion` and `FileVersion` become `21.1.0.0`. The public-only `.snk` stays, because the key token is unchanged.
-- Add stub surface for `ProjectSaveMode`, `Project.Save(ProjectSaveMode)`, `UserGlobalLibrary.Save(ProjectSaveMode)` and `EngineeringProjectVersionException : EngineeringTargetInvocationException`, plus `TiaPortalProcess.Path` if the stub lacks it. Add matching entries to `TiaMcpServer.OpennessReferenceProbe`.
+- Add stub surface for `ProjectSaveMode`, `Project.Save(ProjectSaveMode)`, `UserGlobalLibrary.Save(ProjectSaveMode)` and `EngineeringProjectVersionException : EngineeringTargetInvocationException`. Add matching entries to `TiaMcpServer.OpennessReferenceProbe`.
 - Change the expected identity to `21.1.0.0` in [verify-reference-stubs.ps1:83](../../../scripts/verify-reference-stubs.ps1#L83) and `ReferenceStubSourceContractTests.cs:58-59`. Update [reference-stubs/README.md](../../../reference-stubs/README.md).
 - **Regenerate and commit `ref/Siemens.Engineering.{Base,Step7,WinCCUnified}.dll`** with `verify-reference-stubs.ps1 -Configuration Release -Update`, following the evidence rules in `docs/development/building.md`. Without this step the NuGet worker still references 21.0.0.0 and fails at runtime: [AssemblyResolver.cs:99](../../../TiaMcpServer.OpennessWorker/Openness/Infrastructure/AssemblyResolver.cs#L99) compares the full assembly name.
 - [scripts/verify-doctor-package.ps1](../../../scripts/verify-doctor-package.ps1): assert that the packaged `TiaMcpServer.OpennessWorker.exe` references `Siemens.Engineering.Base, Version=21.1.0.0`. Extend `DoctorPackageVerificationScriptTests`.
@@ -134,7 +144,7 @@ This PR accepts both families and doesn't depend on the API version. It can merg
 - Resolve **once per process** (cached). Today it runs on every assembly-resolve event ([L89](../../../TiaMcpServer.OpennessWorker/Openness/Infrastructure/AssemblyResolver.cs#L89)).
 - Keep the test seams (`CreateCandidatePaths`, `SelectFirstCompleteCandidate`).
 
-**Portal selection:** if probe 1 lists V21 processes, filter them out in [TiaPortalProcessInventory.cs:21](../../../TiaMcpServer.OpennessWorker/Openness/Project/TiaPortalProcessInventory.cs#L21) by `TiaPortalProcess.Path` before selection. This keeps unattachable Portals from causing `target_ambiguous` or failed attaches. Change the message at `TiaPortalTargetSelector.cs:76` to "No running TIA Portal V21.1 instance". Add selector tests for a mixed process list.
+**Portal selection:** no filter is needed. Probe 1 showed that the V21.1 API never lists V21 Portals, so [TiaPortalProcessInventory.cs:21](../../../TiaMcpServer.OpennessWorker/Openness/Project/TiaPortalProcessInventory.cs#L21) stays as it is. Change the message at `TiaPortalTargetSelector.cs:76` to "No running TIA Portal V21.1 instance". That message, together with the doctor warning below, is what a user with only a V21 Portal open will see.
 
 **Host discovery and doctor**
 - [TiaPortalInstallationLocator.cs](../../../TiaMcpServer/Worker/TiaPortalInstallationLocator.cs): mirror the candidate order and the version check. Add a version-reader seam to `IFileSystemService` so Linux tests can fake it.
@@ -144,7 +154,7 @@ This PR accepts both families and doesn't depend on the API version. It can merg
 
 **Deterministic saves:** `ProjectLifecycleService` (L179, L304, L328) and `LibraryWriter` (L87, L95) call `Save(ProjectSaveMode.None)` instead of the parameterless `Save()`. On `.ap21_1` projects this is identical (probe 4). For legacy projects it guarantees an exception rather than a possible modal dialog, and a refusal surfaces as `engineering_rejected`. The upgrade opt-in is M2.
 
-**SimaticML:** set [BlockSourceGenerator.cs:9](../../../TiaMcpServer.OpennessWorker/Openness/Block/BlockSourceGenerator.cs#L9) from probe 3. Keep `"V21"` if V21.1 accepts it. In this PR the catalog's `Current…` archive constants switch to `.zap21_1` and `.zal21_1`.
+**SimaticML:** keep [BlockSourceGenerator.cs:9](../../../TiaMcpServer.OpennessWorker/Openness/Block/BlockSourceGenerator.cs#L9) at `"V21"`. Probe 3 showed V21.1 accepts it for `.ap21_1` projects, and it is the safer value for legacy projects. In this PR the catalog's `Current…` archive constants switch to `.zap21_1` and `.zal21_1`; probe 2 confirmed that Portal appends no archive extension itself.
 
 **Existing native-behavior guards** (VCI SimaticSD safety-OB refusal, archive-inside-project block, Network subnet-rename postcondition, `update_tag` rename read-back) stay unchanged. Their evidence comes from V21, and their texts keep saying "observed on V21". Re-qualifying them on V21.1 is a follow-up.
 
@@ -192,7 +202,7 @@ This PR accepts both families and doesn't depend on the API version. It can merg
      - `close_project`
    - library: `open_global` on `.al21_1`; `archive_global` gives `.zal21_1`
    - Multiuser: the inspection actions on V21.1, and a local session `.als21_1` bind and save if a server is available
-   - with a V21 and a V21.1 Portal both running: selection picks the V21.1 Portal, or fails clearly
+   - with a V21 and a V21.1 Portal both running: binding sees only the V21.1 Portal; with only a V21 Portal running, the error and the doctor warning are clear
 
    Report to `docs/superpowers/acceptance/reports/2026-12-xx-v21-1-ap21-1-live.md`.
 5. Before merge: prune `docs/superpowers/{plans,specs,evidence}` (`docs: prune working files`).
@@ -216,7 +226,7 @@ M1 already accepts `.ap21` and never risks a modal save. M2 makes the legacy pat
 - Standalone only; a local session gives `validation_error`.
 - Lifecycle contract goes from 2.0 to 2.1. Include the flag in the preview-reference canonical request and in audit `requestedOperations`.
 - Guards: `project_version_upgrade` (Acknowledge) and `project_version_upgrade_may_be_required` (Info, for saves and saves-before-close/archive without the opt-in).
-- Detect a legacy project by `status.Version` (already read at `ProjectLifecycleService.cs:404`), with the `.ap21` extension as fallback.
+- Detect a legacy project by its `.ap21` extension. `project.Version` is empty for current V21.1 projects (M1.0), so it can only add to that signal if the M2 probe shows legacy projects report a value.
 - If the path changes, verify and rebind the way `save_project_as` does (`AcceptCurrentProjectIdentity`, a new `ResolvedProjectPath`, `LifecycleBindingStrategy` publishes the binding).
 - Refusals keep the remediation text "save_project with saveAsNewVersion:true, or close with saveBeforeClose:false".
 

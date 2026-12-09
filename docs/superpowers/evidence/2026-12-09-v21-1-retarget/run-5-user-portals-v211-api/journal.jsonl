@@ -1,0 +1,2 @@
+{"utc":"2026-12-09T08:48:19.6158269+00:00","case":"C0-environment","step":"loaded Openness identity","nativeOk":true,"elapsedMs":0,"result":"Siemens.Engineering.Base, Version=21.1.0.0, Culture=neutral, PublicKeyToken=29bfe5fdf4ba5d3b"}
+{"utc":"2026-12-09T08:48:19.7417465+00:00","case":"C1-processes","step":"GetProcesses","nativeOk":true,"elapsedMs":114,"result":[{"id":18908,"own":false,"path":"C:\\Program Files\\Siemens\\Automation\\Portal V21.1\\bin\\Siemens.Automation.Portal.exe","projectPath":null,"mode":"WithUserInterface"}]}
