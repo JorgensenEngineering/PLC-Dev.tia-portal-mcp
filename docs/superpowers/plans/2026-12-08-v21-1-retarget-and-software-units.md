@@ -56,7 +56,7 @@ Keep the raw call/response files under `docs/superpowers/acceptance/reports/inpu
 
 ## M1.1 PR: version-neutral extension catalog (lands first, safe on V21)
 
-This PR accepts both families and doesn't depend on the API version. It can merge and release while the server still targets V21, so M1.2 is usable the moment it lands. It is also a candidate for upstream.
+This PR accepts both families and doesn't depend on the API version. It can merge and release while the server still targets V21, so M1.2 is usable the moment it lands. After it lands in the fork, it can be offered upstream as a separate PR (see Fork strategy).
 
 **New Siemens-free catalog:** `TiaMcpServer.Contracts/Paths/EngineeringFileExtensions.cs`.
 
@@ -156,16 +156,15 @@ This PR accepts both families and doesn't depend on the API version. It can merg
 ## M1 documentation
 
 - **ADR** `docs/adr/0029-target-tia-portal-v21-1.md`: V21.1 only; resolver identity and version check; the extension catalog; deterministic `Save(ProjectSaveMode.None)`; legacy `.ap21` accepted but untested until M2. Link it from `docs/adr/README.md`.
-- **Requirement statements** move from V21 to V21.1, and the extension sets are listed. **Evidence statements** ("verified/observed on V21") are **not** rewritten. Files:
-  - [AGENTS.md](../../../AGENTS.md): overview and the build command at L89
-  - [README.md](../../../README.md): absolute URLs only
+- **Requirement statements** move from V21 to V21.1, and the extension sets are listed, **only where people install, build or configure**. That keeps the fork's docs close to upstream (see Fork strategy). **Evidence statements** ("verified/observed on V21") are **not** rewritten. Files:
+  - [AGENTS.md](../../../AGENTS.md): overview, the build command at L89, and a short "this fork targets V21.1" note
+  - [README.md](../../../README.md): requirements and quick start, with absolute URLs only
   - the NuGet `Description` in `TiaMcpServer/TiaMcpServer.csproj:8`
-  - `CONTRIBUTING.md`, `SECURITY.md`, `ROADMAP.md`
-  - `docs/ARCHITECTURE.md`
   - `docs/guides/{installation,troubleshooting,mcp-client-configuration}.md`
-  - `docs/development/{building,local-mcp-testing,packaging}.md`
-  - `docs/SupportedOperations/{PROJECT,MULTIUSER,LIBRARY}_OPERATIONS_SUMMARY.md`
-  - `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/*`, `.github/labeler.yml`
+  - `docs/development/{building,local-mcp-testing}.md`, including the upstream merge routine
+  - `docs/SupportedOperations/PROJECT_OPERATIONS_SUMMARY.md`: the accepted extensions
+  - `.github/pull_request_template.md`
+- Other files that mention V21 stay unchanged, in particular `ARCHITECTURE.md`, `ROADMAP.md`, `SECURITY.md`, `CONTRIBUTING.md`, the other operation summaries and the issue templates. The ADR states once that the fork's requirement is V21.1.
 - State plainly that legacy `.ap21` projects are accepted but their V21.1 behavior is unqualified until M2.
 - The archive tag lives on `upstream`. Before `python -I scripts/verify-docs.py --archive-tag docs-archive-2026-10-30`, run `git fetch upstream tag docs-archive-2026-10-30`.
 
@@ -283,6 +282,26 @@ Details:
 - Refresh the SimaticML test fixtures (byte-identical to V21 exports, per `.gitattributes:10`) if the V21.1 header differs.
 - The old probe projects under `scripts/probes/` still reference V21 paths. Retarget them only when they are re-run.
 
-## Fork strategy
+## Fork strategy (decided: the API switch never goes upstream)
 
-`origin` is the Jorgensen fork of `Czarnak/tia-portal-mcp`. M1.1 doesn't depend on the API version and could be offered upstream. M1.2 (V21.1 only) diverges from upstream. Before starting, decide whether M1.2 goes upstream or stays in the fork. Leaving the existing fixtures untouched keeps future merge conflicts small.
+`origin` (`JorgensenEngineering/PLC-Dev.tia-portal-mcp`) is a fork of `upstream` (`Czarnak/tia-portal-mcp`). **M1.2, and M2 because it needs the 21.1 API, stay in the fork permanently.** Their PRs target `origin/develop`, never `upstream`.
+
+- **Possible upstream contributions:** M1.1 (the version-neutral extension catalog) can be offered upstream as a separate PR after it lands in the fork. M3 doesn't need the 21.1 API, so it can go upstream as long as it uses no V21.1-only members.
+- **Keep the V21.1 difference in a few files:**
+  - `Directory.Build.props`
+  - `reference-stubs/Directory.Build.props` and the regenerated `ref/*.dll`
+  - `AssemblyResolver.cs` and `TiaPortalInstallationLocator.cs`
+  - the catalog's `Current…` constants
+  - the expected identity in `verify-reference-stubs.ps1` and `verify-doctor-package.ps1`
+  - `install-local-tool.ps1`
+
+  Everything else should merge cleanly.
+- **Guard tests against upstream regressions,** so a merge that reintroduces V21-only code fails CI:
+  - a source scan that fails on a project/session/archive/library extension literal outside `EngineeringFileExtensions` (M1.1)
+  - a scan that fails on a parameterless `Save()` call on a project or global library in the worker (M1.2)
+- **Upstream merge routine** (document it in `docs/development/building.md` in the fork):
+  1. Merge `upstream/main` into a branch from `develop`.
+  2. If `ref/*.dll` conflicts, take either side, then regenerate with `verify-reference-stubs.ps1 -Configuration Release -Update` from the merged sources. The fork's props keep the identity at 21.1.0.0.
+  3. Run the stub build, the default tests and `Category=Packaging`.
+  4. Review upstream changes that touch Openness behavior for V21-only evidence before relying on them on V21.1.
+- **Docs stay close to upstream:** see M1 documentation. Leaving the existing fixtures untouched also keeps merge conflicts small.
