@@ -22,5 +22,20 @@ namespace TiaMcpServer.OpennessReferenceProbe
             UnitRelationType relationType = relation.RelationType;
             UnitRelationType[] relationTypes = { UnitRelationType.SoftwareUnit, UnitRelationType.NonUnitDB, UnitRelationType.TODB };
         }
+
+        // Management surface used by SoftwareUnitWriter (PR 3b).
+        private static void Management(PlcUnitSystemGroup group, PlcUnitBase unit, PlcUnitRelation relation, MultilingualTextItem item)
+        {
+            PlcUnit created = group.Units.Create("Unit");
+            PlcUnit found = group.Units.Find("Unit");
+            created.Delete();
+            unit.Name = "Renamed";
+            unit.Author = "Author";
+            unit.NamespacePreset = "Namespace";
+            item.Text = "Comment";
+            PlcUnitRelation createdRelation = unit.Relations.Create("Other", UnitRelationType.SoftwareUnit);
+            PlcUnitRelation foundRelation = unit.Relations.Find("Other");
+            relation.Delete();
+        }
     }
 }

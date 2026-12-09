@@ -110,6 +110,18 @@ postconditions.
 
 ## PR 3b: management
 
+### PR 3b deviations (as implemented)
+
+- `plcName` is optional, as for the tag operations (an omitted name that matches several PLCs is
+  `target_ambiguous`), rather than required.
+- The relation target field is `relatedObject` (the native property name), not `relatedName`;
+  `comment` is `[{culture, text}]` and is checked against project languages (create) or the unit's
+  comment (update) before any setter.
+- A second preview guard, `plc_unit_has_incoming_relations`, describes relations other units keep to
+  a deleted unit (Portal leaves them dangling; probe U9).
+- `create_software_unit` creates standard units only; there is no kind input, because a PLC has at
+  most its one built-in safety unit and Openness offers no create for it.
+
 Five `plc_write` operations on the direct-apply pipeline: `create_software_unit`,
 `update_software_unit` (rename, comment, author, namespacePreset), `delete_software_unit`,
 `create_unit_relation`, `delete_unit_relation`. Safety units are allowed in all five; without a

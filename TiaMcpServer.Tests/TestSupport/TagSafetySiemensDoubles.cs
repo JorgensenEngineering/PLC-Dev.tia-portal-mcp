@@ -623,8 +623,20 @@ namespace Siemens.Engineering.SW.Units
     }
     public sealed class PlcUnitGroup
     {
-        public Composition<PlcUnit> Units { get; } = new();
+        public PlcUnitComposition Units { get; } = new();
         public Composition<PlcSafetyUnit> SafetyUnits { get; } = new();
+    }
+    /// <summary>Standard units: native create returns the created unit; <see cref="CreateAction"/> scripts a refusal or a renamed result.</summary>
+    public sealed class PlcUnitComposition : Composition<PlcUnit>
+    {
+        public Func<string, PlcUnit>? CreateAction { get; set; }
+        public PlcUnit Create(string name)
+        {
+            var unit = CreateAction?.Invoke(name) ?? new PlcUnit { Name = name };
+            unit.Owner = this;
+            Items.Add(unit);
+            return unit;
+        }
     }
     /// <summary>Members shared by standard and safety units, as on the real <c>PlcUnitBase</c>.</summary>
     public abstract class PlcUnitBase : NamedObject
@@ -641,18 +653,39 @@ namespace Siemens.Engineering.SW.Units
         public Compiler.ICompilable? CompilerService { get; set; }
         public override T? GetService<T>() where T : class => CompilerService as T ?? base.GetService<T>();
     }
-    public sealed class PlcUnit : PlcUnitBase { }
+    public sealed class PlcUnit : PlcUnitBase
+    {
+        internal PlcUnitComposition? Owner { get; set; }
+        public Exception? DeleteFailure { get; set; }
+        public void Delete()
+        {
+            if (DeleteFailure is not null) throw DeleteFailure;
+            Owner?.Items.Remove(this);
+        }
+    }
     public sealed class PlcSafetyUnit : PlcUnitBase { }
     public enum UnitRelationType { SoftwareUnit = 0, NonUnitDB = 1, TODB = 2 }
     public sealed class PlcUnitRelation
     {
+        internal PlcUnitRelationComposition? Owner { get; set; }
         public string RelatedObject { get; set; } = string.Empty;
         public UnitRelationType RelationType { get; set; }
+        public void Delete() => Owner?.Items.Remove(this);
     }
     public sealed class PlcUnitRelationComposition : IEnumerable<PlcUnitRelation>
     {
         public List<PlcUnitRelation> Items { get; } = new();
         public int Count => Items.Count;
+        /// <summary>Models Portal refusing a duplicate relation (V21.1 probe).</summary>
+        public PlcUnitRelation Create(string relatedObject, UnitRelationType relationType)
+        {
+            if (Items.Any(r => string.Equals(r.RelatedObject, relatedObject, StringComparison.OrdinalIgnoreCase)))
+                throw new EngineeringTargetInvocationException($"A relation to '{relatedObject}' already exists.");
+            var relation = new PlcUnitRelation { RelatedObject = relatedObject, RelationType = relationType, Owner = this };
+            Items.Add(relation);
+            return relation;
+        }
+        public PlcUnitRelation? Find(string relatedObject) => Items.FirstOrDefault(r => r.RelatedObject == relatedObject);
         public IEnumerator<PlcUnitRelation> GetEnumerator() => Items.GetEnumerator();
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }

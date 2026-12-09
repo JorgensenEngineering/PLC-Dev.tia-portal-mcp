@@ -13,7 +13,8 @@ and the cross-reference reader carried its own loop over `PlcUnitSystemGroup.Uni
 unit, a separate `SafetyUnits` composition that every F-CPU has, was invisible, and tag tables were
 read and written only under the PLC root. Native probes on V21.1 (commit `68f136f2`) showed
 that unit names are unique across both kinds, tag-table names are unique across the root and all
-units, and the safety unit exposes the same content groups and settable properties as a standard unit.
+units, and the safety unit exposes the same content groups and settable properties as a standard unit
+but has no native create or delete.
 
 ## Decision
 
@@ -26,6 +27,11 @@ units, and the safety unit exposes the same content groups and settable properti
 - A unit owner is part of tag-table identity everywhere identity is compared: preview state,
   execution evidence and verification keys. It is absent at the root, so root payloads keep their
   shape.
+- Units are managed by five `plc_write` operations on the existing direct-apply pipeline, not a new
+  tool. The safety unit's missing native create and delete is reported as `target_kind_unsupported`
+  before any native call; it is an absent API, not a guard.
+- A unit delete or rename keys the unit's own content roots, so it supersedes earlier items inside
+  the unit; relations are keyed under their unit.
 
 ## Rejected alternatives
 
@@ -37,6 +43,8 @@ units, and the safety unit exposes the same content groups and settable properti
   rest on an unverified Portal invariant; owner-scoped keys cost nothing and survive a rename race.
 - **Separate code paths for safety units.** They share the native surface; a second path would
   drift and need its own tests.
+- **A preview guard refusing to delete a unit that others relate to.** Portal deletes it and leaves
+  the relations dangling without failing; ADR-0021 allows only an informational preview guard.
 
 ## Consequences
 

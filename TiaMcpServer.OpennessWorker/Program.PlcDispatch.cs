@@ -283,6 +283,25 @@ internal static partial class Program
                 BlockMutationService.DeleteBlockGroup(project, request.BlockPath!)));
         }
 
+        public static WorkerResponse CreateSoftwareUnit(WorkerRequest request)
+            => WithEngineeringRoot(request, project => Success(SoftwareUnitWriter.CreateUnit(
+                project, request.PlcName, request.UnitName!, request.Author, request.NamespacePreset, request.UnitComment)));
+
+        public static WorkerResponse UpdateSoftwareUnit(WorkerRequest request)
+            => WithEngineeringRoot(request, project => Success(SoftwareUnitWriter.UpdateUnit(
+                project, request.PlcName, request.UnitName!, request.NewName, request.Author, request.NamespacePreset, request.UnitComment)));
+
+        public static WorkerResponse DeleteSoftwareUnit(WorkerRequest request)
+            => WithEngineeringRoot(request, project => Success(SoftwareUnitWriter.DeleteUnit(project, request.PlcName, request.UnitName!)));
+
+        public static WorkerResponse CreateUnitRelation(WorkerRequest request)
+            => WithEngineeringRoot(request, project => Success(SoftwareUnitWriter.CreateRelation(
+                project, request.PlcName, request.UnitName!, request.RelatedObject!, request.RelationType!)));
+
+        public static WorkerResponse DeleteUnitRelation(WorkerRequest request)
+            => WithEngineeringRoot(request, project => Success(SoftwareUnitWriter.DeleteRelation(
+                project, request.PlcName, request.UnitName!, request.RelatedObject!)));
+
         private static WorkerResponse TagMutation(WorkerRequest request, Func<ProjectBase, TagMutationResultInfo> mutate)
         {
             return WithEngineeringRoot(request, project => Success(mutate(project)));

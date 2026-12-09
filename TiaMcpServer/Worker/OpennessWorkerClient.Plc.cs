@@ -379,6 +379,53 @@ public partial class OpennessWorkerClient
             "{}");
     }
 
+    public Task<WorkerCallResult> CreateSoftwareUnitAsync(
+        string? plcName, string unitName, string? author, string? namespacePreset, List<SoftwareUnitTextInfo>? comment)
+        => SendBoundProjectRequestAsync("create_software_unit", null, request =>
+        {
+            request.PlcName = plcName;
+            request.UnitName = unitName;
+            request.Author = author;
+            request.NamespacePreset = namespacePreset;
+            request.UnitComment = comment;
+        }, "{}");
+
+    public Task<WorkerCallResult> UpdateSoftwareUnitAsync(
+        string? plcName, string unitName, string? newName, string? author, string? namespacePreset, List<SoftwareUnitTextInfo>? comment)
+        => SendBoundProjectRequestAsync("update_software_unit", null, request =>
+        {
+            request.PlcName = plcName;
+            request.UnitName = unitName;
+            request.NewName = newName;
+            request.Author = author;
+            request.NamespacePreset = namespacePreset;
+            request.UnitComment = comment;
+        }, "{}");
+
+    public Task<WorkerCallResult> DeleteSoftwareUnitAsync(string? plcName, string unitName)
+        => SendBoundProjectRequestAsync("delete_software_unit", null, request =>
+        {
+            request.PlcName = plcName;
+            request.UnitName = unitName;
+        }, "{}");
+
+    public Task<WorkerCallResult> CreateUnitRelationAsync(string? plcName, string unitName, string relatedObject, string relationType)
+        => SendBoundProjectRequestAsync("create_unit_relation", null, request =>
+        {
+            request.PlcName = plcName;
+            request.UnitName = unitName;
+            request.RelatedObject = relatedObject;
+            request.RelationType = relationType;
+        }, "{}");
+
+    public Task<WorkerCallResult> DeleteUnitRelationAsync(string? plcName, string unitName, string relatedObject)
+        => SendBoundProjectRequestAsync("delete_unit_relation", null, request =>
+        {
+            request.PlcName = plcName;
+            request.UnitName = unitName;
+            request.RelatedObject = relatedObject;
+        }, "{}");
+
     public Task<WorkerCallResult> CreateBlockAsync(
         string blockPath,
         string blockType,

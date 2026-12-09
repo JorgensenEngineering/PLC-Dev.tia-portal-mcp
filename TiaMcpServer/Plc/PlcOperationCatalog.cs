@@ -46,7 +46,15 @@ public static class PlcOperationCatalog
         ["delete_block"] = Write(new[] { "blockPath" }, Array.Empty<string>()),
         ["create_block_group"] = Write(new[] { "blockPath" }, Array.Empty<string>()),
         ["delete_block_group"] = Write(new[] { "blockPath" }, Array.Empty<string>()),
+        ["create_software_unit"] = Write(new[] { "unitName" }, new[] { "plcName", "author", "namespacePreset", "comment" }),
+        ["update_software_unit"] = Write(new[] { "unitName" }, new[] { "plcName", "newName", "author", "namespacePreset", "comment" }),
+        ["delete_software_unit"] = Write(new[] { "unitName" }, new[] { "plcName" }),
+        ["create_unit_relation"] = Write(new[] { "unitName", "relatedObject", "relationType" }, new[] { "plcName" }),
+        ["delete_unit_relation"] = Write(new[] { "unitName", "relatedObject" }, new[] { "plcName" }),
     };
+
+    /// <summary>The native unit relation types, by their exact Openness names.</summary>
+    public static IReadOnlyList<string> UnitRelationTypes { get; } = new[] { "SoftwareUnit", "NonUnitDB", "TODB" };
 
     /// <summary>Wire name, getter and "is a nonblank value required when listed as required" for every string field.</summary>
     private static readonly (string Name, Func<PlcOperationRequest, string?> Get)[] StringFields =
@@ -68,6 +76,10 @@ public static class PlcOperationCatalog
         ("blockType", op => op.BlockType),
         ("language", op => op.Language),
         ("obEventClass", op => op.ObEventClass),
+        ("author", op => op.Author),
+        ("namespacePreset", op => op.NamespacePreset),
+        ("relatedObject", op => op.RelatedObject),
+        ("relationType", op => op.RelationType),
     };
 
     private static readonly (string Name, Func<PlcOperationRequest, bool> IsSet)[] OperationFields =
@@ -77,6 +89,7 @@ public static class PlcOperationCatalog
             {
                 ("withDependencies", op => op.WithDependencies is not null),
                 ("edits", op => op.Edits is not null),
+                ("comment", op => op.Comment is not null),
                 ("externalAccessible", op => op.ExternalAccessible is not null),
                 ("externalVisible", op => op.ExternalVisible is not null),
                 ("externalWritable", op => op.ExternalWritable is not null),
@@ -288,6 +301,49 @@ public static class PlcOperationCatalog
         if (!string.IsNullOrWhiteSpace(operation.ExpectedContentHash) && formatIsValid)
         {
             ValidateHash(operation, prefix, errors);
+        }
+
+        ValidateSoftwareUnitFields(operation, prefix, errors);
+    }
+
+    private static void ValidateSoftwareUnitFields(PlcOperationRequest operation, string prefix, List<string> errors)
+    {
+        if (operation.RelationType is { } relationType && !UnitRelationTypes.Contains(relationType, StringComparer.Ordinal))
+        {
+            errors.Add($"{prefix}: relationType '{relationType}' is not valid. Valid values: {string.Join(", ", UnitRelationTypes)}.");
+        }
+
+        if (operation.RelatedObject is not null && string.IsNullOrWhiteSpace(operation.RelatedObject))
+        {
+            errors.Add($"{prefix}: 'relatedObject' must be nonblank when supplied.");
+        }
+
+        if (operation.Operation == "update_software_unit" && operation.NewName is not null && string.IsNullOrWhiteSpace(operation.NewName))
+        {
+            errors.Add($"{prefix}: 'newName' must be nonblank when supplied.");
+        }
+
+        if (operation.Comment is not { } comment)
+        {
+            return;
+        }
+
+        if (comment.Length == 0)
+        {
+            errors.Add($"{prefix}: comment must contain at least one culture text when supplied.");
+        }
+
+        var cultures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var index = 0; index < comment.Length; index++)
+        {
+            if (string.IsNullOrWhiteSpace(comment[index].Culture))
+            {
+                errors.Add($"{prefix}: comment[{index}].culture must be nonblank.");
+            }
+            else if (!cultures.Add(comment[index].Culture))
+            {
+                errors.Add($"{prefix}: comment culture '{comment[index].Culture}' appears more than once.");
+            }
         }
     }
 

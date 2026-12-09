@@ -9,13 +9,12 @@ An accepted implementation does not establish unexecuted native or plant accepta
 
 ## Open: software unit support (2026-12-09)
 
-Content parity is delivered ([ADR-0030](adr/0030-software-unit-support.md)): standard and safety
-units resolve through one locator for blocks, types, the tree, cross-references, tag tables
-(`unitName`), `plc_read list_software_units` and a `compile_check` unit scope. Open:
+Content parity and management are delivered ([ADR-0030](adr/0030-software-unit-support.md)):
+standard and safety units resolve through one locator for blocks, types, the tree,
+cross-references, tag tables (`unitName`), `plc_read list_software_units`, a `compile_check` unit
+scope and five `plc_write` unit and relation operations. Open:
 
-- management writes: create, update and delete software units, and create and delete unit
-  relations. The safety unit has no native create or delete (V21.1 probe), so those two report the
-  missing native operation rather than a guard. Deleting a unit leaves incoming relations dangling.
+- creating a unit from a master copy (`PlcUnitComposition.CreateFrom`) through `library_write`.
 - VCI scope expansion into units: `VciScopeResolver` neither yields units under a PLC nor expands a
   unit; probe unit-scoped workspaces and the safety-OB `SimaticSD` refusal inside the safety unit first.
 - `library_write` unit placement: master-copy and type operations resolve blocks, types and tag

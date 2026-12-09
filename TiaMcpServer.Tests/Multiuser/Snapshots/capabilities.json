@@ -185,6 +185,26 @@
       "applicability": "projectContent"
     },
     {
+      "operation": "create_software_unit",
+      "applicability": "projectContent"
+    },
+    {
+      "operation": "update_software_unit",
+      "applicability": "projectContent"
+    },
+    {
+      "operation": "delete_software_unit",
+      "applicability": "projectContent"
+    },
+    {
+      "operation": "create_unit_relation",
+      "applicability": "projectContent"
+    },
+    {
+      "operation": "delete_unit_relation",
+      "applicability": "projectContent"
+    },
+    {
       "operation": "add_network_device",
       "applicability": "projectContent"
     },
@@ -423,6 +443,26 @@
       "applicability": "projectContent"
     },
     {
+      "operation": "create_software_unit",
+      "applicability": "projectContent"
+    },
+    {
+      "operation": "update_software_unit",
+      "applicability": "projectContent"
+    },
+    {
+      "operation": "delete_software_unit",
+      "applicability": "projectContent"
+    },
+    {
+      "operation": "create_unit_relation",
+      "applicability": "projectContent"
+    },
+    {
+      "operation": "delete_unit_relation",
+      "applicability": "projectContent"
+    },
+    {
       "operation": "add_network_device",
       "applicability": "projectContent"
     },
@@ -658,6 +698,26 @@
     },
     {
       "operation": "delete_block_group",
+      "applicability": "notYetDelivered"
+    },
+    {
+      "operation": "create_software_unit",
+      "applicability": "notYetDelivered"
+    },
+    {
+      "operation": "update_software_unit",
+      "applicability": "notYetDelivered"
+    },
+    {
+      "operation": "delete_software_unit",
+      "applicability": "notYetDelivered"
+    },
+    {
+      "operation": "create_unit_relation",
+      "applicability": "notYetDelivered"
+    },
+    {
+      "operation": "delete_unit_relation",
       "applicability": "notYetDelivered"
     },
     {

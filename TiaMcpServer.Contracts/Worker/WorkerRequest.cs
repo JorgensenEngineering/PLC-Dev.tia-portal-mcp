@@ -2,6 +2,7 @@ using TiaMcpServer.Contracts.CrossReferences;
 using TiaMcpServer.Contracts.Hmi;
 using TiaMcpServer.Contracts.Library;
 using TiaMcpServer.Contracts.Network;
+using TiaMcpServer.Contracts.Plc;
 using TiaMcpServer.Contracts.Project;
 using TiaMcpServer.Contracts.Vci;
 
@@ -389,8 +390,20 @@ public class WorkerRequest
     /// <summary>Forwarded by: create_project.</summary>
     public string? ProjectName { get; set; }
 
-    /// <summary>Forwarded by: create_project.</summary>
+    /// <summary>Forwarded by: create_project, create_software_unit, update_software_unit.</summary>
     public string? Author { get; set; }
+
+    /// <summary>Forwarded by: create_software_unit, update_software_unit.</summary>
+    public string? NamespacePreset { get; set; }
+
+    /// <summary>Forwarded by: create_software_unit, update_software_unit; per-culture comment texts to set.</summary>
+    public List<SoftwareUnitTextInfo>? UnitComment { get; set; }
+
+    /// <summary>Forwarded by: create_unit_relation, delete_unit_relation.</summary>
+    public string? RelatedObject { get; set; }
+
+    /// <summary>Forwarded by: create_unit_relation (SoftwareUnit, NonUnitDB or TODB).</summary>
+    public string? RelationType { get; set; }
 
     /// <summary>Forwarded by: create_project.</summary>
     public string? Comment { get; set; }

@@ -96,6 +96,12 @@ public static class PlcPayloadContract
         "create_block", "delete_block", "create_block_group", "delete_block_group",
     };
 
+    private static readonly IReadOnlySet<string> UnitOperations = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "create_software_unit", "update_software_unit", "delete_software_unit",
+        "create_unit_relation", "delete_unit_relation",
+    };
+
     /// <exception cref="JsonException">The payload does not decode as the operation's one declared type.</exception>
     private static JsonElement DecodeWrite(
         PlcOperationRequest operation,
@@ -112,6 +118,18 @@ public static class PlcPayloadContract
         if (BlockOperations.Contains(name))
         {
             return CanonicalJson.NormalizeWorkerPayload<BlockMutationResultInfo>(payload).Element;
+        }
+
+        if (UnitOperations.Contains(name))
+        {
+            var (unit, _, element) = CanonicalJson.NormalizeWorkerPayload<SoftwareUnitMutationResultInfo>(payload);
+            var relation = name.EndsWith("_unit_relation", StringComparison.Ordinal);
+            if (unit.Operation != name || string.IsNullOrWhiteSpace(unit.PlcName) || string.IsNullOrWhiteSpace(unit.UnitName)
+                || unit.UnitKind is not (SoftwareUnitKinds.Standard or SoftwareUnitKinds.Safety) || unit.AppliedProperties is null
+                || relation != (unit.RelatedObject is not null) || relation != (unit.RelationType is not null))
+                throw new JsonException();
+            StandalonePayloadContract.RejectNullElements(unit.AppliedProperties);
+            return element;
         }
 
         switch (name)

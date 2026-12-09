@@ -176,8 +176,8 @@ owners themselves; they only enumerate the owners beneath them. See Appendix B o
 
 `plc_write(operations, dryRun=false)` runs up to 50 PLC software writes in caller order against one
 verified, already-open project, using write contract `3.1` (`plc_read` is `1.1`). Contract `3.1` added the
-`unitName` selector on the tag operations and the conditional `unitName` in effect targets. Its 15 operations
-are listed below. Omitted `dryRun` or `dryRun:false` executes; `dryRun:true` returns
+`unitName` selector on the tag operations, the conditional `unitName` in effect targets and the five
+software-unit management operations. Its 20 operations are listed below. Omitted `dryRun` or `dryRun:false` executes; `dryRun:true` returns
 `phase:preview` with effects, `dependsOn` and guards, without mutation. Actual apply prepares each current
 item directly, without descriptive planning or replanning, and returns `effects:[]`. No confirmation prompt is sent
 in any mode. Each item has a unique, non-blank `operationId` of at most 256 characters; the tool acts on the
@@ -204,12 +204,41 @@ at the item's execution turn.
 | `create_user_constant` | `tableName`, `name`, `dataType`, `value` | `plcName`, `unitName`, `folderPath` |
 | `update_user_constant` | `tableName`, `name` | `plcName`, `unitName`, `folderPath`, `dataType`, `value` |
 | `delete_user_constant` | `tableName`, `name` | `plcName`, `unitName`, `folderPath` |
+| `create_software_unit` | `unitName` | `plcName`, `author`, `namespacePreset`, `comment` |
+| `update_software_unit` | `unitName` | `plcName`, `newName`, `author`, `namespacePreset`, `comment` |
+| `delete_software_unit` | `unitName` | `plcName` |
+| `create_unit_relation` | `unitName`, `relatedObject`, `relationType` | `plcName` |
+| `delete_unit_relation` | `unitName`, `relatedObject` | `plcName` |
 
 The tag, tag-table and user-constant operations act on the PLC root's tag tables unless `unitName`
 names a software unit, standard or safety; `folderPath` is then relative to that unit. Portal decides
 what it accepts in a safety unit. A missing unit fails the item with `target_not_found` before any
 native call. Effects, results and execution identity carry `unitName` for a unit table and omit it at
 the root, so a unit table never supersedes a root table of the same folder and name in verification.
+
+### Software-unit management
+
+- `create_software_unit` creates a standard unit (`PlcUnitComposition.Create`) and then sets the
+  optional properties. A PLC has at most its one built-in safety unit; Openness offers no create for
+  it. Name collisions across both unit kinds are Portal's decision. A property failure after the
+  native create leaves the new unit in place, as for user constants.
+- `update_software_unit` works on standard units and the safety unit. A rename comes first and is
+  read back; a silently ignored rename fails `postcondition_failed` before any other property, as
+  for `update_tag`. `author` and `namespacePreset` accept an empty string to clear them.
+- `comment` is `[{culture, text}]`, one entry per culture to set; cultures not listed keep their
+  text. Every culture is checked before the first setter: against the project languages for a
+  create and against the unit's comment for an update. A missing culture fails `target_not_found`
+  without changes.
+- `delete_software_unit` deletes a standard unit with its blocks, types, tag tables and relations.
+  The safety unit has no native delete and fails `target_kind_unsupported` before any native call,
+  in preview and apply. Portal leaves other units' relations to the deleted unit in place.
+- `create_unit_relation` takes `relationType` `SoftwareUnit`, `NonUnitDB` or `TODB`. Portal refuses
+  a duplicate relation (a failed applied item) and accepts a target that does not exist.
+  `delete_unit_relation` matches `relatedObject` case-insensitively.
+- Results are `{ operation, projectPath, plcName, unitName, unitKind, relatedObject, relationType,
+  appliedProperties }` with the actual names Portal returned. Verification is `trusted`. A unit
+  delete or rename supersedes earlier items inside that unit (blocks, types, tag tables, relations);
+  a property-only update supersedes only earlier updates of the unit itself.
 
 `create_block` accepts `FB`, `FC`, `OB`, or `GlobalDB`. Applicable block types support `LAD`, `FBD`, `STL`, `SCL`, and `GRAPH`. `GRAPH` is not supported for `OB`. `STL` FB, FC and OB creation works.
 
@@ -391,6 +420,8 @@ selected-target uniqueness still fails; an unrelated descriptive getter does not
 | `plc_deletes_table_contents` | info | `delete_tag_table` removes its tags and user constants. |
 | `plc_address_overlap` | info | The requested logical address is already used by another tag; TIA Portal allows the overlap. |
 | `plc_ob_singleton_number_held` | info | `create_block` targets a singleton OB event class whose number an existing or earlier in-call OB holds. Portal accepts the creation; only a whole-PLC `compile_check` reports the multiplicity error. |
+| `plc_deletes_unit_contents` | info | `delete_software_unit` removes the unit's blocks, block groups, types, tag tables and relations; the effect lists the blocks and counts the tags. |
+| `plc_unit_has_incoming_relations` | info | Other software units relate to the unit being deleted; Portal deletes it and leaves those relations in place. |
 
 These descriptive guards do not appear on actual apply. The shared partial-write warning remains
 when an ordered call stops after possible mutation. The worker no longer requires a readable old

@@ -221,6 +221,40 @@ public sealed class PlcWriteExecutionContractTests
     }
 
     [Theory]
+    [InlineData("create_software_unit", "SoftwareUnit", null)]
+    [InlineData("update_software_unit", "SoftwareUnit", null)]
+    [InlineData("delete_software_unit", "SoftwareUnit", null)]
+    [InlineData("create_unit_relation", "UnitRelation", "Motion")]
+    [InlineData("delete_unit_relation", "UnitRelation", "Motion")]
+    public void UnitOperationsCarryTheirOwnTargetKind(string operation, string kind, string? unit)
+    {
+        var execution = Evidence(kind);
+        execution.Target!.UnitName = unit;
+        var result = WorkerCallResult.Ok("retained") with { PlcWriteExecution = execution };
+        Assert.Same(result, PlcWriteExecutionContract.Normalize(new PlcOperationRequest { OperationId = "a", Operation = operation }, result));
+    }
+
+    [Theory]
+    [InlineData("SoftwareUnit", "unit")]
+    [InlineData("UnitRelation", "no-unit")]
+    [InlineData("SoftwareUnit", "table")]
+    [InlineData("UnitRelation", "no-name")]
+    public void UnitTargetsRejectMisplacedIdentity(string kind, string fault)
+    {
+        var execution = Evidence(kind);
+        execution.Target!.UnitName = kind == "UnitRelation" ? "Motion" : null;
+        switch (fault)
+        {
+            case "unit": execution.Target.UnitName = "Motion"; break;
+            case "no-unit": execution.Target.UnitName = null; break;
+            case "table": execution.Target.TableName = "Signals"; break;
+            case "no-name": execution.Target.Name = null; break;
+        }
+        var result = PlcWriteExecutionContract.Normalize(WorkerCallResult.Ok("unused") with { PlcWriteExecution = execution });
+        Assert.Equal(WorkerFailureCategories.ProtocolError, result.FailureCategory);
+    }
+
+    [Theory]
     [InlineData("Tag", "")]
     [InlineData("TagTable", " ")]
     [InlineData("Block", "Unit")]

@@ -30,6 +30,7 @@
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Plc\PlcTypeTargetResolver.cs" Link="Plc\PlcTypeTargetResolver.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Plc\SoftwareUnitLocator.cs" Link="Plc\SoftwareUnitLocator.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Plc\SoftwareUnitReader.cs" Link="Plc\SoftwareUnitReader.cs" />
+    <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Plc\SoftwareUnitWriter.cs" Link="Plc\SoftwareUnitWriter.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Worker\WorkerExecution.cs" Link="Worker\WorkerExecution.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Network\NetworkConfigurationTargetBinding.cs" Link="Network\NetworkConfigurationTargetBinding.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Network\NetworkDeviceConfigurator.cs" Link="Network\NetworkDeviceConfigurator.cs" />
@@ -238,6 +239,7 @@
     <Compile Include="..\TiaMcpServer\Plc\PlcOperationCatalog.cs" Link="Host\Plc\PlcOperationCatalog.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcOperationRequest.cs" Link="Host\Plc\PlcOperationRequest.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcTextEdit.cs" Link="Host\Plc\PlcTextEdit.cs" />
+    <Compile Include="..\TiaMcpServer\Plc\PlcUnitText.cs" Link="Host\Plc\PlcUnitText.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcPayloadContract.cs" Link="Host\Plc\PlcPayloadContract.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcReadTools.cs" Link="Host\Plc\PlcReadTools.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcToolResponses.cs" Link="Host\Plc\PlcToolResponses.cs" />

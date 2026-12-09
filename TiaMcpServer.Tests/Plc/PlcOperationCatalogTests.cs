@@ -527,12 +527,17 @@ public class PlcOperationCatalogTests
         ("create_block_group", new[] { "blockPath" }, Array.Empty<string>()),
         ("delete_block_group", new[] { "blockPath" }, Array.Empty<string>()),
         ("update_type_content", new[] { "typePath", "content", "expectedContentHash" }, new[] { "format" }),
+        ("create_software_unit", new[] { "unitName" }, new[] { "plcName", "author", "namespacePreset", "comment" }),
+        ("update_software_unit", new[] { "unitName" }, new[] { "plcName", "newName", "author", "namespacePreset", "comment" }),
+        ("delete_software_unit", new[] { "unitName" }, new[] { "plcName" }),
+        ("create_unit_relation", new[] { "unitName", "relatedObject", "relationType" }, new[] { "plcName" }),
+        ("delete_unit_relation", new[] { "unitName", "relatedObject" }, new[] { "plcName" }),
     };
 
     [Fact]
     public void WriteSpecsMatchTheDedicatedCatalogFieldSets()
     {
-        Assert.Equal(15, ExpectedWriteFields.Length);
+        Assert.Equal(20, ExpectedWriteFields.Length);
         foreach (var (name, expectedRequired, expectedOptional) in ExpectedWriteFields)
         {
             Assert.True(PlcOperationCatalog.TryGetWriteFields(name, out var required, out var optional), name);
@@ -540,8 +545,53 @@ public class PlcOperationCatalogTests
             Assert.Equal(expectedOptional.OrderBy(x => x), optional.OrderBy(x => x));
         }
 
-        Assert.Equal(15, PlcOperationCatalog.WriteOperationNames.Count);
+        Assert.Equal(20, PlcOperationCatalog.WriteOperationNames.Count);
         Assert.Equal(ExpectedWriteFields.Select(e => e.Name).OrderBy(x => x), PlcOperationCatalog.WriteOperationNames.OrderBy(x => x));
+    }
+
+    [Fact]
+    public void SoftwareUnitWritesAcceptTheirFields()
+    {
+        var items = new[]
+        {
+            new PlcOperationRequest { OperationId = "a", Operation = "create_software_unit", UnitName = "Conveyor", Author = "",
+                Comment = new[] { new PlcUnitText { Culture = "en-US", Text = "" } } },
+            new PlcOperationRequest { OperationId = "b", Operation = "update_software_unit", UnitName = "Conveyor", NewName = "Belt" },
+            new PlcOperationRequest { OperationId = "c", Operation = "create_unit_relation", UnitName = "Belt", RelatedObject = "Motion", RelationType = "TODB" },
+            new PlcOperationRequest { OperationId = "d", Operation = "delete_unit_relation", UnitName = "Belt", RelatedObject = "Motion" },
+            new PlcOperationRequest { OperationId = "e", Operation = "delete_software_unit", UnitName = "Belt", PlcName = "PLC_1" },
+        };
+
+        var result = PlcOperationCatalog.ValidateWrite(items);
+
+        Assert.True(result.IsValid, result.Error);
+    }
+
+    [Theory]
+    [InlineData("relationType", "relationType 'Unit' is not valid")]
+    [InlineData("duplicateCulture", "comment culture 'EN-US' appears more than once")]
+    [InlineData("emptyComment", "comment must contain at least one culture text")]
+    [InlineData("blankNewName", "'newName' must be nonblank")]
+    [InlineData("authorOnDelete", "'author' is not valid for delete_software_unit")]
+    [InlineData("missingUnit", "missing required field(s): unitName")]
+    public void SoftwareUnitWritesRejectInvalidFields(string variant, string expected)
+    {
+        var item = variant switch
+        {
+            "relationType" => new PlcOperationRequest { Operation = "create_unit_relation", UnitName = "U", RelatedObject = "R", RelationType = "Unit" },
+            "duplicateCulture" => new PlcOperationRequest { Operation = "update_software_unit", UnitName = "U",
+                Comment = new[] { new PlcUnitText { Culture = "en-US", Text = "a" }, new PlcUnitText { Culture = "EN-US", Text = "b" } } },
+            "emptyComment" => new PlcOperationRequest { Operation = "update_software_unit", UnitName = "U", Comment = Array.Empty<PlcUnitText>() },
+            "blankNewName" => new PlcOperationRequest { Operation = "update_software_unit", UnitName = "U", NewName = " " },
+            "authorOnDelete" => new PlcOperationRequest { Operation = "delete_software_unit", UnitName = "U", Author = "x" },
+            _ => new PlcOperationRequest { Operation = "delete_software_unit" },
+        };
+        item.OperationId = "a";
+
+        var result = PlcOperationCatalog.ValidateWrite(new[] { item });
+
+        Assert.False(result.IsValid);
+        Assert.Contains(expected, result.Error);
     }
 
     [Theory]

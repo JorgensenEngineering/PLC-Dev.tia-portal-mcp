@@ -29,6 +29,7 @@ public sealed class PlcWriteInvokerTests
         ["language"] = "SCL",
         ["obEventClass"] = "CyclicInterrupt",
         ["dataType"] = "Bool",
+        ["comment"] = new[] { new PlcUnitText { Culture = "en-US", Text = "__sentinel_comment__" } },
     };
 
     private static object SentinelFor(PropertyInfo property, string fieldName, string operation)
@@ -77,6 +78,7 @@ public sealed class PlcWriteInvokerTests
     private static string Render(object value) => value switch
     {
         bool b => b ? "true" : "false",
+        PlcUnitText[] texts => texts[0].Text,
         _ => JsonSerializer.Serialize(value).Trim('"'),
     };
 

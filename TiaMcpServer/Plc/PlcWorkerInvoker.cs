@@ -1,3 +1,4 @@
+using TiaMcpServer.Contracts.Plc;
 using TiaMcpServer.Worker;
 using TiaMcpServer.Contracts.Worker;
 
@@ -59,6 +60,11 @@ public static class PlcWorkerInvoker
             "create_block" => client.CreateBlockAsync(op.BlockPath!, op.BlockType!, op.Language, op.ObEventClass),
             "delete_block" => client.DeleteBlockAsync(op.BlockPath!),
             "create_block_group" => client.CreateBlockGroupAsync(op.BlockPath!),
+            "create_software_unit" => client.CreateSoftwareUnitAsync(op.PlcName, op.UnitName!, op.Author, op.NamespacePreset, UnitComment(op)),
+            "update_software_unit" => client.UpdateSoftwareUnitAsync(op.PlcName, op.UnitName!, op.NewName, op.Author, op.NamespacePreset, UnitComment(op)),
+            "delete_software_unit" => client.DeleteSoftwareUnitAsync(op.PlcName, op.UnitName!),
+            "create_unit_relation" => client.CreateUnitRelationAsync(op.PlcName, op.UnitName!, op.RelatedObject!, op.RelationType!),
+            "delete_unit_relation" => client.DeleteUnitRelationAsync(op.PlcName, op.UnitName!, op.RelatedObject!),
             "delete_block_group" => client.DeleteBlockGroupAsync(op.BlockPath!),
             _ => Task.FromResult(WorkerCallResult.Fail(
                 WorkerFailureCategories.ValidationError,
@@ -88,4 +94,7 @@ public static class PlcWorkerInvoker
         => PlcFormatNames.TryNormalize(op.Operation, op.Format, out var format, out var error)
             ? client.UpdateTypeContentAsync(op.TypePath!, op.Content!, format: format, expectedContentHash: op.ExpectedContentHash)
             : Task.FromResult(WorkerCallResult.Fail(WorkerFailureCategories.ValidationError, error!));
+
+    private static List<SoftwareUnitTextInfo>? UnitComment(PlcOperationRequest op)
+        => op.Comment?.Select(text => new SoftwareUnitTextInfo { Culture = text.Culture, Text = text.Text }).ToList();
 }

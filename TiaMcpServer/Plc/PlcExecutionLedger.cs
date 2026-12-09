@@ -71,9 +71,55 @@ public sealed class PlcExecutionLedger
             PlcNameRules.Tag or PlcNameRules.UserConstant => MemberNames(entry)
                 .Select(name => $"{table}\n{target.Kind}:{name}"),
             "Type" => new[] { PathKey(scope, "type", target, target.TypePath!, group: false) },
+            PlcNameRules.SoftwareUnit => UnitKeys(scope, entry),
+            PlcNameRules.UnitRelation => new[] { $"{scope}unit\n{target.UnitName}\nrelation:{target.Name}" },
             _ => new[] { PathKey(scope, "block", target, target.BlockPath!, target.Kind == PlcNameRules.BlockGroup) },
         };
         return keys.Select(key => key.ToUpperInvariant()).Distinct(StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>
+    /// A property-only update keys the unit itself. A create, delete or rename keys the whole unit,
+    /// under every name it had in the item, together with the block, type and tag-table roots it owns,
+    /// so a later delete or rename supersedes earlier items inside the unit.
+    /// </summary>
+    private static IEnumerable<string> UnitKeys(string scope, Entry entry)
+    {
+        var names = new[] { entry.Target!.Name, entry.Requested.UnitName }.OfType<string>()
+            .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(Names).ToArray();
+        if (entry.Requested.Operation == "update_software_unit" && entry.Requested.NewName is null)
+            return names.Select(name => $"{scope}unit\n{name}\nself");
+        return names.SelectMany(name => new[]
+        {
+            $"{scope}unit\n{name}", $"{scope}block\nunit:{name}", $"{scope}type\nunit:{name}", $"{scope}table\nunit:{name}",
+        });
+    }
+
+    private static bool IsUnitOperation(string operation)
+        => operation is "create_software_unit" or "update_software_unit" or "delete_software_unit"
+            or "create_unit_relation" or "delete_unit_relation";
+
+    /// <summary>Whether an uncertain unit item could have reached a prior target: a conservative owner match.</summary>
+    private static bool MatchesUnit(PlcOperationRequest requested, PlcWriteExecutionTargetInfo target)
+    {
+        var unit = requested.UnitName;
+        var renamed = requested.NewName;
+        bool IsUnit(string? name) => Names.Equals(name, unit) || renamed is not null && Names.Equals(name, renamed);
+        switch (requested.Operation)
+        {
+            case "create_unit_relation" or "delete_unit_relation":
+                return target.Kind == PlcNameRules.UnitRelation && IsUnit(target.UnitName) && Names.Equals(target.Name, requested.RelatedObject);
+            case "update_software_unit" when renamed is null:
+                return target.Kind == PlcNameRules.SoftwareUnit && IsUnit(target.Name);
+        }
+
+        return target.Kind switch
+        {
+            PlcNameRules.SoftwareUnit => IsUnit(target.Name),
+            PlcNameRules.UnitRelation or PlcNameRules.TagTable or PlcNameRules.Tag or PlcNameRules.UserConstant => IsUnit(target.UnitName),
+            "Type" => IsUnit(Location(target, target.TypePath!).Unit),
+            _ => target.BlockPath is not null && IsUnit(Location(target, target.BlockPath).Unit),
+        };
     }
 
     private static IEnumerable<string> MemberNames(Entry entry)
@@ -103,6 +149,7 @@ public sealed class PlcExecutionLedger
     {
         var target = prior.Target!;
         if (!MatchesOwner(requested, target)) return false;
+        if (IsUnitOperation(requested.Operation)) return MatchesUnit(requested, target);
         if (requested.BlockPath is not null) return MatchesBlock(requested, target);
         if (requested.TypePath is not null)
         {

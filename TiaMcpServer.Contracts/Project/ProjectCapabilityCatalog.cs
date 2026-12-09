@@ -56,6 +56,8 @@ public static class ProjectCapabilityCatalog
         "create_tag", "update_tag", "delete_tag", "create_user_constant",
         "update_user_constant", "delete_user_constant", "create_block", "delete_block",
         "create_block_group", "delete_block_group",
+        "create_software_unit", "update_software_unit", "delete_software_unit",
+        "create_unit_relation", "delete_unit_relation",
         "add_network_device", "configure_network_device", "create_subnet", "update_subnet",
         "delete_subnet"
     })
