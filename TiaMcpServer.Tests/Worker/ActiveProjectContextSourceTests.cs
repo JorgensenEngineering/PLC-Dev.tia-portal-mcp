@@ -37,7 +37,7 @@ public sealed class ActiveProjectContextSourceTests
         var body = Method(Read("Openness/Project/ProjectLifecycleService.cs"), "public static ProjectLifecycleResultInfo SaveProject(");
         AssertOrdered(body, "EnsureRequestedContext(session, projectPath)", "Owner: LocalSessionOwner",
             "ValidateExpectedImmediatelyBeforeMutation(", "LocalSession.Save()", "LocalResult(\"save_project\"",
-            "RequireStandaloneOwner().Project", "ValidateExpectedImmediatelyBeforeMutation(", "project.Save(ProjectSaveMode.None)");
+            "RequireStandaloneOwner().Project", "ValidateExpectedImmediatelyBeforeMutation(", "project.Save(saveAsNewVersion ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None)");
         Assert.DoesNotContain(".Close(", body);
         Assert.DoesNotContain(".CloseAndCommit(", body);
     }

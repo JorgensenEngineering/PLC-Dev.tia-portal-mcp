@@ -53,7 +53,7 @@ public sealed class LifecycleSecondIdentityValidationContractTests
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity)",
             "local.LocalSession.Save();",
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity)",
-            "project.Save(ProjectSaveMode.None);");
+            "project.Save(saveAsNewVersion ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None);");
         AssertAdjacent(
             body,
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);",
@@ -61,7 +61,7 @@ public sealed class LifecycleSecondIdentityValidationContractTests
         AssertAdjacent(
             body[body.IndexOf("RequireStandaloneOwner", StringComparison.Ordinal)..],
             "ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);",
-            "project.Save(ProjectSaveMode.None);");
+            "project.Save(saveAsNewVersion ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None);");
     }
 
     [Fact]

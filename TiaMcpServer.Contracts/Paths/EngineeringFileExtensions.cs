@@ -51,6 +51,7 @@ public static class EngineeringFileExtensions
     public const string LibraryArchiveText = LibraryArchive + "/" + LegacyLibraryArchive;
 
     public static IReadOnlyList<string> ProjectExtensions { get; } = new[] { Project, LegacyProject };
+    private static IReadOnlyList<string> LegacyProjectExtensions { get; } = new[] { LegacyProject };
     public static IReadOnlyList<string> LocalSessionExtensions { get; } = new[] { LocalSession, LegacyLocalSession };
     public static IReadOnlyList<string> LocalEngineeringExtensions { get; } = new[] { LocalEngineering, LegacyLocalEngineering };
     public static IReadOnlyList<string> GlobalLibraryExtensions { get; } = new[] { GlobalLibrary, LegacyGlobalLibrary };
@@ -59,6 +60,19 @@ public static class EngineeringFileExtensions
 
     /// <summary>A standalone project file (<c>.ap21_1</c> or <c>.ap21</c>).</summary>
     public static bool IsProject(string? path) => HasExtension(path, ProjectExtensions);
+
+    /// <summary>
+    /// A V21 project file (<c>.ap21</c>). Portal V21.1 opens it directly but refuses to save a change
+    /// without upgrading it to the V21.1 format (M2.0 probe, ADR-0031).
+    /// </summary>
+    public static bool IsLegacyProject(string? path) => HasExtension(path, LegacyProjectExtensions);
+
+    /// <summary>
+    /// The path Portal gives a V21 project after <c>Save(ProjectSaveMode.SaveAsNewVersion)</c>: the same
+    /// folder and name with <see cref="Project"/>, replacing the <c>.ap21</c> file. Null for any other path.
+    /// </summary>
+    public static string? UpgradedProjectPath(string? legacyPath)
+        => IsLegacyProject(legacyPath) ? legacyPath!.Substring(0, legacyPath.Length - LegacyProject.Length) + Project : null;
 
     /// <summary>A Multiuser local-session file a caller opens (<c>.als21_1</c> or <c>.als21</c>).</summary>
     public static bool IsLocalSession(string? path) => HasExtension(path, LocalSessionExtensions);
@@ -75,6 +89,20 @@ public static class EngineeringFileExtensions
     /// <summary>Appends <see cref="CurrentProjectArchive"/> unless the name already ends with an accepted archive extension.</summary>
     public static string EnsureProjectArchiveExtension(string name)
         => EnsureExtension(name, ProjectArchiveExtensions, CurrentProjectArchive);
+
+    /// <summary>
+    /// The compressed archive name Portal writes for a project of the given family. For a V21 source
+    /// Portal writes <see cref="LegacyProjectArchive"/> even when <see cref="ProjectArchive"/> is
+    /// requested (M2.0 probe), so the legacy extension is appended or substituted; a current source
+    /// keeps <see cref="EnsureProjectArchiveExtension(string)"/>.
+    /// </summary>
+    public static string EnsureProjectArchiveExtension(string name, bool legacySource)
+    {
+        if (!legacySource) return EnsureProjectArchiveExtension(name);
+        return name.EndsWith(ProjectArchive, StringComparison.OrdinalIgnoreCase)
+            ? name.Substring(0, name.Length - ProjectArchive.Length) + LegacyProjectArchive
+            : EnsureExtension(name, ProjectArchiveExtensions, LegacyProjectArchive);
+    }
 
     /// <summary>Appends <see cref="CurrentLibraryArchive"/> unless the name already ends with an accepted archive extension.</summary>
     public static string EnsureLibraryArchiveExtension(string name)

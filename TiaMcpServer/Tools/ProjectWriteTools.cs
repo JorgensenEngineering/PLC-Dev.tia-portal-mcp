@@ -46,12 +46,16 @@ public class ProjectWriteTools
 
     [McpServerTool(Name = "save_project", ReadOnly = false, Destructive = true, OpenWorld = false,
         UseStructuredContent = true, OutputSchemaType = typeof(LifecycleWriteResponse))]
-    [Description("Save the active verified TIA Portal project." + Flow)]
+    [Description("Save the active verified TIA Portal project. TIA Portal V21.1 refuses to save changes to a V21 ("
+        + EngineeringFileExtensions.LegacyProject + ") project unless saveAsNewVersion is true." + Flow)]
     public static Task<CallToolResult> SaveProject(
         OpennessWorkerClient workerClient, WriteExecution execution,
+        [Description("Upgrade a modified V21 (" + EngineeringFileExtensions.LegacyProject + ") project to the V21.1 format while saving. "
+            + "Portal replaces the file with " + EngineeringFileExtensions.Project + " in the same folder, the session binding follows it, "
+            + "and V21 can no longer open the project. Standalone projects only; an unmodified project is not upgraded.")] bool saveAsNewVersion = false,
         [Description("Inspect effects and guards without mutation or confirmation.")] bool dryRun = false,
         McpServer? server = null, CancellationToken cancellationToken = default)
-        => ExecuteAsync(workerClient, execution, new("save_project"),
+        => ExecuteAsync(workerClient, execution, new("save_project") { SaveAsNewVersion = saveAsNewVersion },
             Confirmation(server), dryRun, cancellationToken);
 
     [McpServerTool(Name = "save_project_as", ReadOnly = false, Destructive = true, OpenWorld = false,
@@ -75,7 +79,8 @@ public class ProjectWriteTools
         OpennessWorkerClient workerClient, WriteExecution execution,
         [Description("Existing absolute archive directory outside the project folder.")] string archiveDirectory,
         [Description("Archive name; compressed modes append " + EngineeringFileExtensions.CurrentProjectArchive
-            + " unless it already ends with an archive extension.")] string archiveName,
+            + " unless it already ends with an archive extension. For a V21 (" + EngineeringFileExtensions.LegacyProject
+            + ") project the archive is named " + EngineeringFileExtensions.LegacyProjectArchive + ", which TIA Portal writes for it.")] string archiveName,
         [Description("None, DiscardRestorableData, Compressed, or DiscardRestorableDataAndCompressed.")] string? mode = null,
         [Description("Save before archiving.")] bool saveBeforeArchive = true,
         [Description("Inspect effects and guards without mutation or confirmation.")] bool dryRun = false,

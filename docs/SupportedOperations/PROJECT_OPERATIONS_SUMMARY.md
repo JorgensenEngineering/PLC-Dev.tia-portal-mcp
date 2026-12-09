@@ -3,7 +3,9 @@
 Engineering-file extensions: every input accepts the V21 and the V21.1 family. A project is
 `.ap21` or `.ap21_1`, a local-session file `.als21` or `.als21_1`, and a local-session engineering
 path `.amc21` or `.amc21_1`; where this page names the V21 form it means the family. A compressed
-`archive_project` name gets `.zap21_1` appended unless it already ends with `.zap21_1` or `.zap21`.
+`archive_project` name gets `.zap21_1` appended unless it already ends with `.zap21_1` or `.zap21`;
+for a V21 (`.ap21`) project it gets `.zap21`, which Portal writes for such a project even when
+`.zap21_1` is requested. See [V21 projects in TIA Portal V21.1](#v21-projects-in-tia-portal-v211).
 
 ## Read operations
 
@@ -280,12 +282,36 @@ switch or open; use `bind_project` for already-open projects and open/create for
 |---|---|---|
 | `open_project` | Opens a standalone project or existing local session and binds its verified engineering identity. | Absolute `.ap21`/`.ap21_1` or existing file-only `.als21`/`.als21_1` `projectPath`; optional `forceRebind`. |
 | `create_project` | Creates a project and binds the session to it. | Absolute `projectDirectory`, `projectName`; optional `author`, `comment`. |
-| `save_project` | Saves the active project. | No operation inputs (acts on the bound project). |
+| `save_project` | Saves the active project. | Optional `saveAsNewVersion` (upgrade a modified V21 project to the V21.1 format; standalone projects only). |
 | `save_project_as` | Saves a copy and rebinds the session to the copy. | `targetDirectory`, `targetName`; `rebind` must remain `true`. |
 | `archive_project` | Archives a project. | `archiveDirectory`, `archiveName`; optional `mode`, `saveBeforeArchive`. |
 | `close_project` | Closes the project and clears the session binding. | Optional `saveBeforeClose`. |
 
 Supported archive modes are `None`, `DiscardRestorableData`, `Compressed`, and `DiscardRestorableDataAndCompressed`. Lifecycle tools are single-tool operations and cannot be included in a batch.
+
+### V21 projects in TIA Portal V21.1
+
+TIA Portal V21.1 opens a V21 project (`.ap21`) and retrieves a V21 archive (`.zap21`) directly;
+nothing is upgraded until a save. Saving a **changed** V21 project needs the V21.1 format. The server
+saves with `ProjectSaveMode.None`, so Portal refuses: `save_project`, `close_project` with
+`saveBeforeClose` and `archive_project` with `saveBeforeArchive` fail as `worker_operation_failed`
+(lifecycle methods are not ProjectMutation, so the shared classifier does not report
+`engineering_rejected`) with `engineeringError.type` `Siemens.Engineering.EngineeringProjectVersionException`,
+write nothing and leave the project modified. The failure message adds the way out per operation:
+upgrade with `save_project` `saveAsNewVersion:true`, or discard the changes. Portal also refuses to
+archive any project with unsaved changes, so a changed V21 project cannot be archived until it is
+upgraded or its changes are discarded. Saving an unchanged V21 project is a no-op.
+
+`save_project` with `saveAsNewVersion:true` saves with `ProjectSaveMode.SaveAsNewVersion`. Portal
+upgrades the project in place: `X.ap21` is replaced by `X.ap21_1` in the same folder and V21 can no
+longer open it. The worker accepts only exactly that sibling, and the session binding follows it as
+for `save_project_as`. On an unchanged or already current project the flag changes nothing. A local
+session rejects the flag with `validation_error` before any worker request.
+
+`save_project_as` of a V21 project writes a V21.1 (`.ap21_1`) copy; the source file stays V21.
+Global libraries behave the same way (`.al21` is refused after a change); `close_global` with save of
+a changed `.al21` library fails, and an upgrade option for libraries is not offered yet. The evidence
+is the M2.0 native probe ([ADR-0031](../adr/0031-explicit-v21-project-upgrade.md)).
 
 ### Argument strictness
 
@@ -382,6 +408,9 @@ possible mutation before deciding whether to request another preview or submit a
 | `target_exists` | A file or directory already exists at the create or save-as destination. | `block` |
 | `local_session_requires_terminal_operation` | A different open would replace a worker-owned local session, including a clean one. | `block` |
 | `local_session_source_preservation_unproved` | A borrowed local source or duplicate destination cannot be proved preserved. | `block` |
+| `project_version_upgrade` | `save_project` with `saveAsNewVersion:true` on a changed (or unknown-state) V21 project: Portal replaces `.ap21` with `.ap21_1` and V21 can no longer open it. | `acknowledge` |
+| `project_save_requires_upgrade` | Save, close-with-save or archive-with-save of a changed V21 project without the opt-in: Portal will refuse. | `info` |
+| `save_as_creates_v21_1_copy` | `save_project_as` of a V21 project writes a V21.1 copy. | `info` |
 
 Info guards appear in warnings; block guards cannot be overridden in any mode. Every actual
 read-write lifecycle call asks once, including info-only calls and calls with no guards. The reply
@@ -408,7 +437,8 @@ elicitation; full policy confirmation does not establish absence of vendor UI.
 
 ### Structured lifecycle response
 
-All six tools declare a concrete output schema with `tool`, `contractVersion:"2.0"`, `success`,
+All six tools declare a concrete output schema with `tool`, `contractVersion:"2.1"` (2.1 added
+`saveAsNewVersion` and the V21-project guards), `success`,
 `error`, `warnings`, `phase`, `guards`, `effects`, `result`, and `verification`. A qualifying preview
 adds `previewId`. One canonical
 serialization supplies both MCP text and `structuredContent`. Read objects directly; the old

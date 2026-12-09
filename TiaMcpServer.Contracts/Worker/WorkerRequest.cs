@@ -393,6 +393,12 @@ public class WorkerRequest
     /// <summary>Forwarded by: create_project, create_software_unit, update_software_unit.</summary>
     public string? Author { get; set; }
 
+    /// <summary>
+    /// Forwarded by: save_project. True saves with <c>ProjectSaveMode.SaveAsNewVersion</c>, which upgrades a
+    /// modified V21 project to the V21.1 format and moves it from <c>.ap21</c> to <c>.ap21_1</c>.
+    /// </summary>
+    public bool SaveAsNewVersion { get; set; }
+
     /// <summary>Forwarded by: create_software_unit, update_software_unit.</summary>
     public string? NamespacePreset { get; set; }
 

@@ -329,7 +329,7 @@ public sealed class LocalSessionLifecycleProtocolTests
         var document = result.StructuredContent!.Value;
         Assert.True(document.GetProperty("success").GetBoolean(), document.GetRawText());
         Assert.Equal("applied", document.GetProperty("phase").GetString());
-        Assert.Equal("2.0", document.GetProperty("contractVersion").GetString());
+        Assert.Equal("2.1", document.GetProperty("contractVersion").GetString());
         Assert.Equal(JsonValueKind.Null, document.GetProperty("effects").ValueKind);
         var project = document.GetProperty("result").GetProperty("value").GetProperty("project");
         Assert.Equal(ProjectPathNormalization.Canonicalize(Amc), project.GetProperty("path").GetString());

@@ -137,7 +137,7 @@ public class McpToolSchemaTests
     [Theory]
     [InlineData(nameof(ProjectWriteTools.OpenProject), "dryRun,forceRebind,projectPath")]
     [InlineData(nameof(ProjectWriteTools.CreateProject), "author,comment,dryRun,projectDirectory,projectName")]
-    [InlineData(nameof(ProjectWriteTools.SaveProject), "dryRun")]
+    [InlineData(nameof(ProjectWriteTools.SaveProject), "dryRun,saveAsNewVersion")]
     [InlineData(nameof(ProjectWriteTools.SaveProjectAs), "dryRun,rebind,targetDirectory,targetName")]
     [InlineData(nameof(ProjectWriteTools.ArchiveProject), "archiveDirectory,archiveName,dryRun,mode,saveBeforeArchive")]
     [InlineData(nameof(ProjectWriteTools.CloseProject), "dryRun,saveBeforeClose")]

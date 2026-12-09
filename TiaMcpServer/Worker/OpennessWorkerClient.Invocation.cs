@@ -159,8 +159,9 @@ public partial class OpennessWorkerClient
         var result = await InvokeWorkerAsync(request).ConfigureAwait(false);
         if (result.Success)
         {
-            // The only helper caller that binds is save_project_as(rebind:true), which force-rebinds
-            // onto the copy by design; None/Clear ignore bindForceRebind.
+            // The helper callers that bind are save_project_as(rebind:true), which force-rebinds onto the
+            // copy by design, and save_project(saveAsNewVersion:true), whose V21 project Portal moves to
+            // its .ap21_1 sibling; None/Clear ignore bindForceRebind.
             result = ApplyBindingTransition(
                 transition,
                 result,

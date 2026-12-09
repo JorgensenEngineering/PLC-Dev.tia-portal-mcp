@@ -108,4 +108,32 @@ public class EngineeringFileExtensionsTests
             Directory.Delete(directory, recursive: true);
         }
     }
+
+    [Theory]
+    [InlineData(@"C:\Projects\Line\Line.ap21", true)]
+    [InlineData(@"C:\Projects\Line\Line.AP21", true)]
+    [InlineData(@"C:\Projects\Line\Line.ap21_1", false)]
+    [InlineData(@"C:\Projects\Line\Line.als21", false)]
+    [InlineData(null, false)]
+    public void IsLegacyProject_IsOnlyTheV21ProjectExtension(string? path, bool expected)
+        => Assert.Equal(expected, EngineeringFileExtensions.IsLegacyProject(path));
+
+    [Theory]
+    [InlineData(@"C:\Projects\Line\Line.ap21", @"C:\Projects\Line\Line.ap21_1")]
+    [InlineData(@"C:\Projects\Line\Line.AP21", @"C:\Projects\Line\Line.ap21_1")]
+    [InlineData(@"C:\Projects\Line\Line.ap21_1", null)]
+    [InlineData(null, null)]
+    public void UpgradedProjectPath_IsTheV211SiblingOfAV21Project(string? path, string? expected)
+        => Assert.Equal(expected, EngineeringFileExtensions.UpgradedProjectPath(path));
+
+    [Theory]
+    [InlineData("Line", false, "Line.zap21_1")]
+    [InlineData("Line.zap21_1", false, "Line.zap21_1")]
+    [InlineData("Line.zap21", false, "Line.zap21")]
+    [InlineData("Line", true, "Line.zap21")]
+    [InlineData("Line.zap21_1", true, "Line.zap21")]
+    [InlineData("Line.ZAP21_1", true, "Line.zap21")]
+    [InlineData("Line.zap21", true, "Line.zap21")]
+    public void ProjectArchiveExtension_FollowsTheSourceFamily(string name, bool legacySource, string expected)
+        => Assert.Equal(expected, EngineeringFileExtensions.EnsureProjectArchiveExtension(name, legacySource));
 }

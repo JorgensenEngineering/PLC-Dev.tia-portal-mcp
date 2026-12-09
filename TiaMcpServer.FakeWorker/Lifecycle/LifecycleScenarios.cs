@@ -221,7 +221,8 @@ internal sealed class LifecycleScenarios
         {
             var directory = WindowsPath.Combine(ReadField(requestLine, "projectDirectory")!, ReadField(requestLine, "projectName")!);
             Directory.CreateDirectory(directory);
-            path = WindowsPath.Combine(directory, ReadField(requestLine, "projectName")! + ".ap21");
+            // TIA Portal V21.1 creates V21.1 projects.
+            path = WindowsPath.Combine(directory, ReadField(requestLine, "projectName")! + EngineeringFileExtensions.Project);
             File.WriteAllText(path, "FakeWorker lifecycle artifact");
         }
         if (method == "save_project_as")
@@ -231,11 +232,35 @@ internal sealed class LifecycleScenarios
             path = WindowsPath.Combine(directory, WindowsPath.GetFileName(fakeProjectPath ?? "Project.ap21"));
             File.WriteAllText(path, "FakeWorker copied lifecycle artifact");
         }
+        // "-legacy" fixtures model TIA Portal V21.1 with a V21 project (M2.0 probe): saving changes needs the
+        // upgrade, which moves X.ap21 to X.ap21_1; anything else Portal refuses with EngineeringProjectVersionException.
+        if (fixture.Contains("-legacy", StringComparison.OrdinalIgnoreCase) && guardedLifecycleModified
+            && EngineeringFileExtensions.IsLegacyProject(path) && SavesSource(requestLine, method))
+        {
+            if (method != "save_project" || !ReadBool(requestLine, "saveAsNewVersion"))
+                return JsonSerializer.Serialize(new WorkerResponse
+                {
+                    // Lifecycle methods are not ProjectMutation, so the shared classifier reports worker_operation_failed (live 2026-12-09).
+                    Success = false, FailureCategory = WorkerFailureCategories.WorkerOperationFailed,
+                    Error = "TIA Portal operation failed: Saving the project/library would change the minimum required version from TIA Portal V21 to TIA Portal V21.1.",
+                    EngineeringError = new EngineeringErrorInfo
+                    {
+                        Type = "Siemens.Engineering.EngineeringProjectVersionException",
+                        Message = "Saving the project/library would change the minimum required version from TIA Portal V21 to TIA Portal V21.1. Use ProjectSaveMode.SaveAsNewVersion to save as new version.",
+                    },
+                }, WorkerJson.Envelope);
+            var upgraded = EngineeringFileExtensions.UpgradedProjectPath(path)!;
+            if (File.Exists(path)) File.Move(path!, upgraded, overwrite: true);
+            else File.WriteAllText(upgraded, "FakeWorker upgraded lifecycle artifact");
+            path = upgraded;
+            // The moved project is the same scenario: later requests on the new path keep its state.
+            guardedLifecycleScenario = upgraded;
+        }
         if (method is "save_project" or "save_project_as" or "create_project") guardedLifecycleModified = false;
         if (method == "archive_project")
         {
             ArchiveModeNames.TryNormalize(ReadField(requestLine, "archiveMode"), out var archiveMode, out _);
-            var name = ArchiveModeNames.EnsureArchiveExtension(ReadField(requestLine, "archiveName")!, archiveMode);
+            var name = ArchiveModeNames.EnsureArchiveExtension(ReadField(requestLine, "archiveName")!, archiveMode, path);
             var target = WindowsPath.Combine(ReadField(requestLine, "archiveDirectory")!, name);
             if (archiveMode is ArchiveModeNames.Compressed or ArchiveModeNames.DiscardRestorableDataAndCompressed)
                 File.WriteAllText(target, "FakeWorker archived lifecycle artifact");
@@ -280,6 +305,16 @@ internal sealed class LifecycleScenarios
             ResolvedProjectPath = method == "close_project" || noProject ? null : path,
             Warnings = mutation && fixture.Contains("-oversized", StringComparison.OrdinalIgnoreCase)
                 ? new List<string> { new string('w', 190_000), "retained mutation warning" } : new List<string>() }, WorkerJson.Envelope);
+    }
+
+    private static bool SavesSource(string requestLine, string? method)
+        => method == "save_project" || method == "close_project" && ReadBool(requestLine, "saveBeforeClose")
+            || method == "archive_project" && ReadBool(requestLine, "saveBeforeArchive");
+
+    private static bool ReadBool(string requestLine, string field)
+    {
+        using var request = JsonDocument.Parse(requestLine);
+        return request.RootElement.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.True;
     }
 
     string RebindProbeResponse(string requestLine, string sourcePath)

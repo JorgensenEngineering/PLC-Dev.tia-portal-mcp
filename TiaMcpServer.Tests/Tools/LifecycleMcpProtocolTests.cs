@@ -88,7 +88,7 @@ public sealed class LifecycleMcpProtocolTests
         Assert.Equal(applies, document.GetProperty("success").GetBoolean());
         Assert.Equal(!applies, result.IsError == true);
         Assert.Equal(applies ? "applied" : "blocked", document.GetProperty("phase").GetString());
-        Assert.Equal("2.0", document.GetProperty("contractVersion").GetString());
+        Assert.Equal("2.1", document.GetProperty("contractVersion").GetString());
         Assert.Empty(StructuredContractInspector.FindViolations(result));
         var trace = requests.Methods();
         var methods = trace.Skip(traceStart).Where(method => method != "hello").ToArray();

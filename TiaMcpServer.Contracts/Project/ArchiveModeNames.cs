@@ -54,11 +54,15 @@ public static class ArchiveModeNames
     /// V21 or V21.1 form) is left alone. Callers must pass a non-blank <paramref name="archiveName"/>
     /// - this method does not validate it.
     /// </summary>
-    public static string EnsureArchiveExtension(string archiveName, string normalizedMode)
+    /// <param name="sourceProjectPath">The archived project's path; a V21 (<c>.ap21</c>) source gets the
+    /// archive extension Portal writes for it (see <see cref="EngineeringFileExtensions.EnsureProjectArchiveExtension(string, bool)"/>).</param>
+    public static string EnsureArchiveExtension(string archiveName, string normalizedMode, string? sourceProjectPath = null)
     {
         var isCompressedMode = string.Equals(normalizedMode, Compressed, StringComparison.OrdinalIgnoreCase)
             || string.Equals(normalizedMode, DiscardRestorableDataAndCompressed, StringComparison.OrdinalIgnoreCase);
 
-        return isCompressedMode ? EngineeringFileExtensions.EnsureProjectArchiveExtension(archiveName) : archiveName;
+        return isCompressedMode
+            ? EngineeringFileExtensions.EnsureProjectArchiveExtension(archiveName, EngineeringFileExtensions.IsLegacyProject(sourceProjectPath))
+            : archiveName;
     }
 }

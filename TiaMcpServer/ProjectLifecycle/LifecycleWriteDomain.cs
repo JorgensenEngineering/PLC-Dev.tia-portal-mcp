@@ -16,7 +16,8 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
     : IWriteDomain<LifecycleWriteItem, LifecycleEffects, StandaloneToolOutcome<ProjectStatusInfo>, LifecycleWriteResponse>
 {
     public string ToolName => item.Operation;
-    public string ContractVersion => "2.0";
+    /// <summary>2.1 adds save_project saveAsNewVersion and the V21-project guards (ADR-0031).</summary>
+    public string ContractVersion => "2.1";
     public bool ConfirmsEveryCall => true;
     public bool PlansBeforeApply(IReadOnlyList<LifecycleWriteItem> items) => false;
 
@@ -30,6 +31,9 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
             "create_project" => $"Confirm create_project: create '{effect.DestinationDirectory}' and bind this session to it.",
             "save_project" when effect.SourceContext?.ContainerKind == ProjectContainerKinds.LocalSession
                 => $"Confirm save_project: save local session '{effect.SourceProjectPath}'. This does not check in to the Project Server.",
+            "save_project" when effect.DestinationProjectPath is not null
+                => $"Confirm save_project: save '{effect.SourceProjectPath}' as a TIA Portal V21.1 project. Portal replaces it with "
+                    + $"'{effect.DestinationProjectPath}' and the session binding follows; V21 can no longer open it.",
             "save_project" => $"Confirm save_project: save '{effect.SourceProjectPath}'.",
             "save_project_as" => $"Confirm save_project_as: save '{effect.SourceProjectPath}' to '{effect.DestinationDirectory}' and bind this session to the copy.",
             "archive_project" => $"Confirm archive_project: archive '{effect.SourceProjectPath}' to '{effect.ArchivePath}' with mode '{effect.ArchiveMode}'"
@@ -50,8 +54,23 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
         new WriteGuardDefinition("archive_without_save", WriteGuardSeverities.Info, "The modified project will be archived without saving."),
         new WriteGuardDefinition("archive_discards_restorable_data", WriteGuardSeverities.Info, "The archive omits restorable data."),
         new WriteGuardDefinition("archive_inside_project_folder", WriteGuardSeverities.Block, "An archive cannot be written inside the project folder."),
-        new WriteGuardDefinition("target_exists", WriteGuardSeverities.Block, "The destination directory already exists.")
+        new WriteGuardDefinition("target_exists", WriteGuardSeverities.Block, "The destination directory already exists."),
+        new WriteGuardDefinition("project_version_upgrade", WriteGuardSeverities.Acknowledge, "Saving upgrades the V21 project to the TIA Portal V21.1 format; Portal replaces the " + EngineeringFileExtensions.LegacyProject + " file with " + EngineeringFileExtensions.Project + " and V21 can no longer open it."),
+        new WriteGuardDefinition("project_save_requires_upgrade", WriteGuardSeverities.Info, "TIA Portal V21.1 refuses to save changes to a V21 project unless save_project upgrades it with saveAsNewVersion:true."),
+        new WriteGuardDefinition("save_as_creates_v21_1_copy", WriteGuardSeverities.Info, "The copy of a V21 project is written in the TIA Portal V21.1 format; the source stays a V21 project.")
     });
+
+    private const string UpgradeRemediationPrefix = "TIA Portal V21.1 saves changes to a V21 project only in the V21.1 format: ";
+
+    /// <summary>The way out of Portal's refusal, per operation (ADR-0031). Portal also refuses to archive a project with unsaved changes.</summary>
+    private string UpgradeRemediation => UpgradeRemediationPrefix + item.Operation switch
+    {
+        "close_project" => "call save_project with saveAsNewVersion:true first, or close with saveBeforeClose:false to discard the changes.",
+        "archive_project" => "call save_project with saveAsNewVersion:true first. Portal does not archive a project with unsaved changes, "
+            + "so archiving without saving fails too; discard the changes (close without saving and reopen) to archive the V21 project.",
+        _ => "call save_project with saveAsNewVersion:true to upgrade it (V21 can no longer open it afterwards), "
+            + "or close_project with saveBeforeClose:false to discard the changes.",
+    };
 
     public static WriteGuardCatalog Catalog { get; } = new(GuardDefinitions);
 
@@ -77,6 +96,8 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
             return WriteValidation.Invalid(WorkerFailureCategories.AccessDenied, "Lifecycle writes require read-write or full access mode.");
         if (items.Count != 1 || items[0].Operation != ToolName)
             return Invalid("Exactly one host-supplied lifecycle operation is required.");
+        if (item.SaveAsNewVersion && item.Operation != "save_project")
+            return Invalid("saveAsNewVersion applies only to save_project.");
         try
         {
             switch (ToolName)
@@ -128,11 +149,16 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
             "save_project_as" => (item.TargetDirectory, item.TargetName),
             _ => (null, null)
         };
+        if (UpgradeRequested && binding.Context?.ContainerKind == ProjectContainerKinds.LocalSession)
+            return new(WorkerFailureCategories.ValidationError,
+                "saveAsNewVersion applies only to a standalone project; a local session is saved without a version upgrade.");
         var destinationParent = parent is null ? null : WindowsPath.GetFullPath(parent);
         ArchiveModeNames.TryNormalize(item.Mode, out var archiveMode, out _);
+        var sourcePath = ProjectPathNormalization.Canonicalize(binding.ProjectPath);
         _execution = new(binding,
-            ProjectPathNormalization.Canonicalize(binding.ProjectPath),
-            item.Operation == "open_project" ? ProjectPathNormalization.Canonicalize(item.ProjectPath) : null,
+            sourcePath,
+            item.Operation == "open_project" ? ProjectPathNormalization.Canonicalize(item.ProjectPath)
+                : UpgradeRequested ? EngineeringFileExtensions.UpgradedProjectPath(sourcePath) : null,
             destinationParent,
             destinationParent is null ? null : WindowsPath.GetFullPath(WindowsPath.Combine(destinationParent, name!)),
             item.Operation == "archive_project" ? archiveMode : null);
@@ -141,6 +167,11 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
 
     private bool RequiresDirtyState => item.Operation == "close_project" && !item.SaveBeforeClose
         || item.Operation == "archive_project" && !item.SaveBeforeArchive;
+
+    private bool UpgradeRequested => item.Operation == "save_project" && item.SaveAsNewVersion;
+
+    private bool SavesSource => item.Operation == "save_project" || item.Operation == "close_project" && item.SaveBeforeClose
+        || item.Operation == "archive_project" && item.SaveBeforeArchive;
 
     private async Task<(SourceObservation Source, WriteToolError? Error)> ObserveSourceAsync(bool describesConsequences)
     {
@@ -195,15 +226,17 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
         var (source, error) = await ObserveSourceAsync(describesConsequences: true).ConfigureAwait(false);
         if (error is not null) return WritePlan<LifecycleEffects>.Fail(error.Category, error.Message);
 
-        var effect = new LifecycleEffects(expected.SourcePath, expected.DestinationPath, expected.DestinationDirectory,
+        // An upgrade moves only a V21 project that has something to save; an unmodified one stays in place.
+        var upgradedPath = UpgradeRequested && source.Status?.IsModified != false ? expected.DestinationPath : null;
+        var effect = new LifecycleEffects(expected.SourcePath, upgradedPath ?? (UpgradeRequested ? null : expected.DestinationPath),
+            expected.DestinationDirectory,
             source.Status, source.OpenedByWorker, source.WillClose,
-            item.Operation == "save_project" || item.Operation == "close_project" && item.SaveBeforeClose
-                || item.Operation == "archive_project" && item.SaveBeforeArchive,
-            item.Operation is "open_project" or "create_project" or "save_project_as",
+            SavesSource,
+            item.Operation is "open_project" or "create_project" or "save_project_as" || upgradedPath is not null,
             TargetExists(expected.DestinationDirectory),
             expected.ArchiveMode,
             item.Operation == "archive_project" ? WindowsPath.GetFullPath(WindowsPath.Combine(item.ArchiveDirectory!,
-                ArchiveModeNames.EnsureArchiveExtension(item.ArchiveName!, expected.ArchiveMode!))) : null,
+                ArchiveModeNames.EnsureArchiveExtension(item.ArchiveName!, expected.ArchiveMode!, expected.SourcePath))) : null,
             source.Status is null ? expected.Source.Context : source.Status.Context);
         return WritePlan<LifecycleEffects>.Ok(new[] { ItemPlan<LifecycleEffects>.Resolved(effect) });
     }
@@ -224,7 +257,35 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
                     $"Archive '{effect.ArchivePath}' omits restorable data."));
         }
         AddDestinationGuards(guards, effect.SourceProjectPath, effect.DestinationDirectory, effect.TargetExists);
+        AddVersionGuards(guards, effect);
         return guards;
+    }
+
+    /// <summary>V21 (.ap21) sources: Portal V21.1 refuses to save their changes without an upgrade (ADR-0031).</summary>
+    private void AddVersionGuards(List<FiredGuard> guards, LifecycleEffects effect)
+    {
+        if (!EngineeringFileExtensions.IsLegacyProject(effect.SourceProjectPath)) return;
+        if (item.Operation == "save_project_as")
+        {
+            guards.Add(new("save_as_creates_v21_1_copy", item.OperationId,
+                $"The copy of V21 project '{effect.SourceProjectPath}' is written in the TIA Portal V21.1 format ({EngineeringFileExtensions.Project}); the source file stays a V21 project."));
+            return;
+        }
+
+        var modified = effect.SourceStatus?.IsModified;
+        if (UpgradeRequested)
+        {
+            if (modified != false)
+                guards.Add(new("project_version_upgrade", item.OperationId,
+                    $"Saving upgrades V21 project '{effect.SourceProjectPath}' to the TIA Portal V21.1 format: Portal replaces it with "
+                    + $"'{effect.DestinationProjectPath}', the session binding follows, and V21 can no longer open the project."));
+            return;
+        }
+
+        if (SavesSource && modified == true)
+            guards.Add(new("project_save_requires_upgrade", item.OperationId,
+                $"V21 project '{effect.SourceProjectPath}' has unsaved changes, which TIA Portal V21.1 refuses to save without an upgrade. "
+                + UpgradeRemediation));
     }
 
     private void AddSourceGuards(List<FiredGuard> guards, string? sourcePath, string? destinationPath,
@@ -275,7 +336,7 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
     {
         "open_project" => workerClient.OpenProjectAsync(Execution.DestinationPath!, item.ForceRebind),
         "create_project" => workerClient.CreateProjectAsync(Execution.DestinationParent!, item.ProjectName!, item.Author, item.Comment),
-        "save_project" => workerClient.SaveProjectAsync(),
+        "save_project" => workerClient.SaveProjectAsync(item.SaveAsNewVersion),
         "save_project_as" => workerClient.SaveProjectAsAsync(Execution.DestinationParent!, item.TargetName!, item.Rebind),
         "archive_project" => workerClient.ArchiveProjectAsync(item.ArchiveDirectory!, item.ArchiveName!, Execution.ArchiveMode, item.SaveBeforeArchive),
         "close_project" => workerClient.CloseProjectAsync(saveBeforeClose: item.SaveBeforeClose),
@@ -284,17 +345,21 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
 
     public StructuredOperationItem Project(LifecycleWriteItem requestedItem, WorkerCallResult result)
     {
-        if (!result.Success) _mutation = LifecyclePayloadContract.Failed<ProjectLifecycleResultInfo>(result);
+        if (!result.Success) _mutation = WithUpgradeRemediation(LifecyclePayloadContract.Failed<ProjectLifecycleResultInfo>(result), result);
         else
         {
             try
             {
                 var expected = Execution;
                 ProjectLifecycleResultInfo payload;
-                if (item.Operation is "open_project" or "create_project" or "save_project_as")
+                if (item.Operation is "open_project" or "create_project" or "save_project_as" || UpgradeRequested)
                 {
                     payload = LifecyclePayloadContract.DecodeDestination(result, item.Operation,
-                        expected.DestinationPath, expected.DestinationDirectory);
+                        UpgradeRequested ? null : expected.DestinationPath, expected.DestinationDirectory);
+                    // An upgrading save stays in place or moves to exactly the .ap21_1 sibling (M2.0 probe).
+                    if (UpgradeRequested && !LifecyclePayloadContract.SamePath(payload.ProjectPath, expected.SourcePath)
+                        && !LifecyclePayloadContract.SamePath(payload.ProjectPath, expected.DestinationPath))
+                        throw new JsonException(LifecyclePayloadContract.ProtocolFailureMessage);
                     var adopted = workerClient.BindingSnapshot;
                     if (!adopted.IsVerified || !LifecyclePayloadContract.SamePath(adopted.ProjectPath, payload.ProjectPath)
                         || result.SessionIdentity is not { } identity || adopted.WorkerSessionId != identity.WorkerSessionId
@@ -445,6 +510,19 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
         return sourceStatusPresent && response.Effects?.SourceStatus is null
             ? response with { PreviewId = null }
             : response;
+    }
+
+    /// <summary>
+    /// Adds the save/upgrade choice to Portal's refusal to save a modified V21 project. The category is the
+    /// shared classifier's (worker_operation_failed for these lifecycle methods); the typed engineeringError decides.
+    /// </summary>
+    private StandaloneToolOutcome<ProjectLifecycleResultInfo> WithUpgradeRemediation(
+        StandaloneToolOutcome<ProjectLifecycleResultInfo> outcome, WorkerCallResult result)
+    {
+        if (outcome.Failure is not { } failure
+            || result.EngineeringError?.Type?.EndsWith("EngineeringProjectVersionException", StringComparison.Ordinal) != true)
+            return outcome;
+        return outcome with { Failure = failure with { Message = failure.Message + " " + UpgradeRemediation } };
     }
 
     private StandaloneToolOutcome<T>? BoundOutcome<T>(StandaloneToolOutcome<T>? outcome) where T : class
