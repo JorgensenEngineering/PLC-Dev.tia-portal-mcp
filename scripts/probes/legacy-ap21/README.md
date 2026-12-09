@@ -2,7 +2,9 @@
 
 This standalone probe answers how TIA Portal V21.1 treats V21 projects (`.ap21`), archives (`.zap21`)
 and global libraries (`.al21`), before the server decides whether to offer an explicit upgrade on save.
-It references neither the MCP host nor the worker.
+It references neither the MCP host nor the worker. Its journals are kept in
+[inputs/2026-12-09-legacy-ap21-probe](../../../docs/superpowers/acceptance/reports/inputs/2026-12-09-legacy-ap21-probe/README.md);
+the decision they informed is [ADR-0031](../../../docs/adr/0031-explicit-v21-project-upgrade.md).
 
 The same `Program.cs` builds twice:
 
@@ -24,7 +26,7 @@ The same `Program.cs` builds twice:
 
 | Case | Question |
 | --- | --- |
-| F1–F3 | V21 fixture: project `LegacyV21.ap21` with one S7-1500 and a tag table, compressed archive `LegacyArchive.zap21`, global library `LegacyLibV21.al21` with one folder. |
+| F1–F3 | V21 fixture: project `LegacyV21.ap21` with one S7-1513 (latest revision `6ES7 513-1AM03-0AB0` at the newest firmware the V21 catalog offers, else the older revision) and a tag table, compressed archive `LegacyArchive.zap21`, global library `LegacyLibV21.al21` with one folder. The V21 catalog versions are recorded. |
 | L1 | Does V21.1 `Projects.Open` open an `.ap21` directly? Path, `Version`, `IsModified`, files written on open. |
 | L2 | `Save(ProjectSaveMode.None)` on an unmodified legacy project. |
 | L3 | `Save(ProjectSaveMode.None)` after a V21-compatible change (a new tag table). |
@@ -36,6 +38,8 @@ The same `Program.cs` builds twice:
 | L9 | Compressed `Project.Archive` of a legacy project, with a bare name and a `.zap21_1` name. |
 | L10 | `Projects.Retrieve` and `RetrieveWithUpgrade` of the V21 `.zap21`. |
 | L11 | `GlobalLibraries.Open` of an `.al21`, `Save(None)` after a change, then `Save(SaveAsNewVersion)`. |
+| X0 | The fixture CPU's type identifier and the firmware versions the V21.1 catalog offers for it. |
+| X1–X5 | One change per fresh copy, then `Save(ProjectSaveMode.None)`: edit a tag address, rename a tag table, create an SCL FB, add a CPU with the fixture's firmware, add a CPU with the newest V21.1 firmware. |
 | V1 | V21 re-opens the V21.1 results (`--open-check`): does a `Save(None)` result stay V21-readable, and is an upgraded project refused? |
 
 ## Evidence rules
