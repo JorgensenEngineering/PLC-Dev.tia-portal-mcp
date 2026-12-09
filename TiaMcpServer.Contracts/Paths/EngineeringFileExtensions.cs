@@ -28,12 +28,13 @@ public static class EngineeringFileExtensions
 
     /// <summary>
     /// Appended to a compressed project archive name that lacks an accepted archive extension;
-    /// Portal appends none itself. It matches the Portal version the worker targets.
+    /// Portal appends none itself (observed on V21 and V21.1). It matches the Portal version the
+    /// worker targets, V21.1.
     /// </summary>
-    public const string CurrentProjectArchive = LegacyProjectArchive;
+    public const string CurrentProjectArchive = ProjectArchive;
 
     /// <summary>Appended to a compressed global-library archive name; see <see cref="CurrentProjectArchive"/>.</summary>
-    public const string CurrentLibraryArchive = LegacyLibraryArchive;
+    public const string CurrentLibraryArchive = LibraryArchive;
 
     /// <summary>
     /// A directory search pattern that finds files of every project extension. It is wider than

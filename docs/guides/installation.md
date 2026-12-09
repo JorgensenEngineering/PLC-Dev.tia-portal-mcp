@@ -6,7 +6,7 @@ For a condensed quick start, see the [README](../../README.md).
 ## Requirements
 
 - Windows
-- Siemens TIA Portal V21 installed
+- Siemens TIA Portal V21.1 installed
 - TIA Portal Openness installed and enabled
 - Current Windows user is a member of the `Siemens TIA Openness` user group
 - Stable .NET 10 SDK (`10.0.400` or newer in the .NET 10 feature bands) for `dotnet tool install`
@@ -21,12 +21,12 @@ Source builds additionally need:
 By default, source builds expect Openness DLLs here:
 
 ```text
-C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48
+C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48
 ```
 
-Local developer builds prefer real TIA Portal V21 assemblies from `TiaPortalV21Dir`. You can override that path with the `TiaPortalV21Dir` MSBuild property or environment variable. It must point to the folder containing `Siemens.Engineering.Base.dll` and `Siemens.Engineering.Step7.dll`.
+Local developer builds prefer real TIA Portal V21.1 assemblies from `TiaPortalOpennessDir`. You can override that path with the `TiaPortalOpennessDir` MSBuild property or environment variable. The former `TiaPortalV21Dir` is ignored by the build (with a warning); at runtime a folder qualifies only when its `Siemens.Engineering.Base` is version 21.1.0.0. It must point to the folder containing `Siemens.Engineering.Base.dll` and `Siemens.Engineering.Step7.dll`.
 
-The repo contains source-owned, generated compile-time reference stubs in `ref/`, declared under `reference-stubs/`, so CI can build and package the MCP server without installing TIA Portal. They preserve the V21 assembly identity using a public-only key and are never runtime substitutes. See [building from source](../development/building.md#generated-openness-references) for default verification and explicit artifact regeneration. Stub and installed-reference builds are compile evidence; live TIA behavior requires separate acceptance. Those stubs are fallback-only when a local TIA install is not found. To force stub references for CI/package builds:
+The repo contains source-owned, generated compile-time reference stubs in `ref/`, declared under `reference-stubs/`, so CI can build and package the MCP server without installing TIA Portal. They preserve the V21.1 assembly identity (21.1.0.0) using a public-only key and are never runtime substitutes. See [building from source](../development/building.md#generated-openness-references) for default verification and explicit artifact regeneration. Stub and installed-reference builds are compile evidence; live TIA behavior requires separate acceptance. Those stubs are fallback-only when a local TIA install is not found. To force stub references for CI/package builds:
 
 ```powershell
 dotnet build TiaMcpServer.slnx -m:1 /p:UseTiaPortalReferenceStubs=true
@@ -35,13 +35,13 @@ dotnet build TiaMcpServer.slnx -m:1 /p:UseTiaPortalReferenceStubs=true
 To force local TIA references:
 
 ```powershell
-dotnet build TiaMcpServer.slnx -m:1 /p:UseTiaPortalReferenceStubs=false /p:TiaPortalV21Dir="C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48"
+dotnet build TiaMcpServer.slnx -m:1 /p:UseTiaPortalReferenceStubs=false /p:TiaPortalOpennessDir="C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48"
 ```
 
 During build, the worker prints the selected reference directory:
 
 ```text
-TIA Openness compile references: C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48 (UseTiaPortalReferenceStubs=false)
+TIA Openness compile references: C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48 (UseTiaPortalReferenceStubs=false)
 ```
 
 Local sessions support exact observed `.amc21` adoption, already-open startup assertions and

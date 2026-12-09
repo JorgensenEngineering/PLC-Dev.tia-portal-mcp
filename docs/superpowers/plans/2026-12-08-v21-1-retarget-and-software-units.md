@@ -294,7 +294,7 @@ Details:
 
 ## Fork strategy (decided: the API switch never goes upstream)
 
-`origin` (`JorgensenEngineering/PLC-Dev.tia-portal-mcp`) is a fork of `upstream` (`Czarnak/tia-portal-mcp`). **M1.2, and M2 because it needs the 21.1 API, stay in the fork permanently.** Their PRs target `origin/develop`, never `upstream`.
+`origin` (`JorgensenEngineering/PLC-Dev.tia-portal-mcp`) is a fork of `upstream` (`Czarnak/tia-portal-mcp`). **M1.2, and M2 because it needs the 21.1 API, stay in the fork permanently.** Their PRs target `origin/main` (the fork has no `develop`), never `upstream`.
 
 - **Possible upstream contributions:** M1.1 (the version-neutral extension catalog) can be offered upstream as a separate PR after it lands in the fork. M3 doesn't need the 21.1 API, so it can go upstream as long as it uses no V21.1-only members.
 - **Keep the V21.1 difference in a few files:**

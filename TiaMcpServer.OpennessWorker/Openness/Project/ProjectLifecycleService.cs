@@ -176,7 +176,7 @@ public static partial class ProjectLifecycleService
 
         var project = session.RequireStandaloneOwner().Project;
         ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);
-        project.Save();
+        project.Save(ProjectSaveMode.None);
         return Result("save_project", project);
     }
 
@@ -303,7 +303,7 @@ public static partial class ProjectLifecycleService
         if (saveBeforeArchive)
         {
             ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);
-            project.Save();
+            project.Save(ProjectSaveMode.None);
         }
 
         // Saving is itself a Siemens mutation and the TIA UI remains independently interactive.
@@ -327,7 +327,7 @@ public static partial class ProjectLifecycleService
         if (saveBeforeClose)
         {
             ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);
-            project.Save();
+            project.Save(ProjectSaveMode.None);
         }
 
         // ReadStatus/Save may take long enough for the independently operated TIA UI to change

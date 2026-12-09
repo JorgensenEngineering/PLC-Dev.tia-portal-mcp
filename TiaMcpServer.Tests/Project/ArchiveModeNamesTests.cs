@@ -7,10 +7,10 @@ namespace TiaMcpServer.Tests.Project;
 public class ArchiveModeNamesTests
 {
     [Theory]
-    [InlineData("Backup", "Backup.zal21")]
+    [InlineData("Backup", "Backup.zal21_1")]
     [InlineData("Backup.zal21", "Backup.zal21")]
     [InlineData("Backup.zal21_1", "Backup.zal21_1")]
-    [InlineData("Backup.zal21x", "Backup.zal21x.zal21")]
+    [InlineData("Backup.zal21x", "Backup.zal21x.zal21_1")]
     public void LibraryArchiveExtension_AppendsCurrentExtension_CaseInsensitive(string name, string expected)
         => Assert.Equal(expected, EngineeringFileExtensions.EnsureLibraryArchiveExtension(name));
 
@@ -51,11 +51,11 @@ public class ArchiveModeNamesTests
     [Theory]
     [InlineData(ArchiveModeNames.Compressed)]
     [InlineData(ArchiveModeNames.DiscardRestorableDataAndCompressed)]
-    public void EnsureArchiveExtension_AppendsZap21ForCompressedModes(string mode)
+    public void EnsureArchiveExtension_AppendsTheV211ExtensionForCompressedModes(string mode)
     {
         var result = ArchiveModeNames.EnsureArchiveExtension("MyBackup", mode);
 
-        Assert.Equal("MyBackup.zap21", result);
+        Assert.Equal("MyBackup.zap21_1", result);
     }
 
     [Theory]
@@ -100,7 +100,7 @@ public class ArchiveModeNamesTests
     {
         var result = ArchiveModeNames.EnsureArchiveExtension(string.Empty, ArchiveModeNames.Compressed);
 
-        Assert.Equal(".zap21", result);
+        Assert.Equal(".zap21_1", result);
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public class ArchiveModeNamesTests
         // unusual input RequireName does not reject upstream, and this method does no trimming.
         var result = ArchiveModeNames.EnsureArchiveExtension("MyBackup.", ArchiveModeNames.Compressed);
 
-        Assert.Equal("MyBackup..zap21", result);
+        Assert.Equal("MyBackup..zap21_1", result);
     }
 
     [Fact]
@@ -120,6 +120,6 @@ public class ArchiveModeNamesTests
 
         var result = ArchiveModeNames.EnsureArchiveExtension("MyBackup", normalizedMode);
 
-        Assert.Equal("MyBackup.zap21", result);
+        Assert.Equal("MyBackup.zap21_1", result);
     }
 }

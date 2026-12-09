@@ -330,7 +330,7 @@ Type results include type/version GUIDs, native version number/state, instance p
 
 - `close_global` requires `closeAction`; `save` calls `Save()` only when modified, so a clean read-only library closes with `saved:false`. A `Close` failure after a save retains `libraryWriteOutcome.saved:true`.
 - `save_global`, `close_global` and `archive_global` require a user global library (`target_kind_unsupported` otherwise).
-- `archive_global` appends `.zal21` unless the name already ends with `.zal21` or `.zal21_1` (case-insensitively) and reports `archivePath`.
+- `archive_global` appends `.zal21_1` unless the name already ends with `.zal21_1` or `.zal21` (case-insensitively) and reports `archivePath`.
 - A created/copied master copy renamed by Portal fails `postcondition_failed` with `actualName`; master-copy placement uses `ThrowIfExists`. Creating a global master copy of a linked PLC instance can import that instance's type version into the global library even when the global type already has other versions/defaults.
 - Name-only global selectors over duplicate open names fail `target_ambiguous`; use a path. `open_global` always calls `Open`; `alreadyOpen` is plan-time information when planned. Create/open/retrieve report Portal's returned `Path.FullName`.
 - Library writes do not drop library-read snapshots. No `UpdateProject`, automatic dependency release, type-instance editing through `plc_write`, batch rollback, or default restoration is provided.

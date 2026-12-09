@@ -7,11 +7,24 @@ History lives in the ADRs, the acceptance reports and the archive tag; see
 are recorded in the [orchestration ledger](https://github.com/Czarnak/tia-portal-mcp/blob/docs-archive-2026-10-30/docs/superpowers/plans/2026-10-24-workstream-c-followups-orchestration.md).
 An accepted implementation does not establish unexecuted native or plant acceptance.
 
-## Open: V21.1 local-session engineering extension (2026-12-09)
+## Open: V21.1 retarget follow-ups (2026-12-09)
 
-`EngineeringFileExtensions` accepts `.amc21_1` as the V21.1 local-session engineering path, but no
-V21.1 local session has been observed; that needs a V21.1-compatible Project Server and server
-project. Confirm the form Portal reports and narrow `LocalEngineering` if it differs.
+From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
+
+- **Re-qualify V21-evidence guards on V21.1.** The VCI SimaticSD safety-OB refusal, the
+  archive-inside-project block, the Network subnet-rename read-back and the `update_tag` rename
+  read-back rest on V21 observations. They stay in place until probed on V21.1.
+- **Legacy `.ap21` projects in V21.1.** Whether V21.1 opens them directly, whether a save needs
+  `ProjectSaveMode.SaveAsNewVersion`, and what happens to the path after an upgrade are unprobed;
+  an explicit upgrade option would follow from that evidence. The same applies to `.al21`
+  libraries.
+- **V21.1 features not yet used:** `UserGlobalLibrary` Author/Copyright/Family/Version,
+  `PlcTagValidationInfo`, `ValidateAndRepairService`, block protection providers, the OPC UA
+  client and HMI parameter sets.
+- **Local-session engineering extension.** `EngineeringFileExtensions` accepts `.amc21_1` as the
+  V21.1 local-session engineering path, but no V21.1 local session has been observed; that needs a
+  V21.1-compatible Project Server and server project. Confirm the form Portal reports and narrow
+  `LocalEngineering` if it differs.
 
 ## Open: PR6 lifecycle native follow-ups (2026-12-05)
 

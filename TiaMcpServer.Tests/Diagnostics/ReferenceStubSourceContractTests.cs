@@ -42,6 +42,7 @@ public class ReferenceStubSourceContractTests
         if (name == "Siemens.Engineering.Base") Assert.Empty(references);
         else Assert.Equal("..\\Siemens.Engineering.Base\\Siemens.Engineering.Base.csproj", Assert.Single(references).Attribute("Include")!.Value);
         Assert.DoesNotContain("TiaPortalV21Dir", project.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("TiaPortalOpennessDir", project.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("TiaMcpServer", project.ToString(), StringComparison.Ordinal);
     }
 
@@ -55,8 +56,8 @@ public class ReferenceStubSourceContractTests
         Assert.Equal("net48", Property("TargetFramework"));
         Assert.Equal("enable", Property("Nullable"));
         Assert.Equal("latest", Property("LangVersion"));
-        Assert.Equal("21.0.0.0", Property("AssemblyVersion"));
-        Assert.Equal("21.0.0.0", Property("FileVersion"));
+        Assert.Equal("21.1.0.0", Property("AssemblyVersion"));
+        Assert.Equal("21.1.0.0", Property("FileVersion"));
         foreach (var name in new[] { "Deterministic", "ProduceReferenceAssembly", "SignAssembly", "DelaySign" }) Assert.Equal("true", Property(name));
         Assert.Contains("$(MSBuildThisFileDirectory)", Property("PathMap"));
         Assert.EndsWith("Siemens.Engineering.PublicKey.snk", Property("AssemblyOriginatorKeyFile"), StringComparison.Ordinal);

@@ -178,7 +178,7 @@ namespace Siemens.Engineering
     public abstract class Project : global::Siemens.Engineering.ProjectBase, global::Siemens.Engineering.IEngineeringObject, global::Siemens.Engineering.IEngineeringInstance
     {
         public global::Siemens.Engineering.Library.ProjectLibrary ProjectLibrary { get => throw new global::System.NotSupportedException(); }
-        public void Save() => throw new global::System.NotSupportedException();
+        public void Save(global::Siemens.Engineering.ProjectSaveMode saveMode) => throw new global::System.NotSupportedException();
         public void SaveAs(global::System.IO.DirectoryInfo targetFolderPath) => throw new global::System.NotSupportedException();
         public void Archive(global::System.IO.DirectoryInfo targetDirectory, string targetName, global::Siemens.Engineering.ProjectArchivationMode archivationMode) => throw new global::System.NotSupportedException();
         public void Close() => throw new global::System.NotSupportedException();
@@ -189,6 +189,10 @@ namespace Siemens.Engineering
     }
     public enum ProjectArchivationMode : int
     {
+    }
+    public enum ProjectSaveMode : int
+    {
+        None = 0
     }
     public abstract class ProjectBase : global::Siemens.Engineering.IEngineeringObject, global::Siemens.Engineering.IEngineeringInstance, global::Siemens.Engineering.ITransactionSupport, global::Siemens.Engineering.IEngineeringServiceProvider
     {

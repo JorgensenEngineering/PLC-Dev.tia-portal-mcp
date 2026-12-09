@@ -1,3 +1,4 @@
+using TiaMcpServer.Contracts.Diagnostics;
 using TiaMcpServer.Contracts.Safety;
 
 namespace TiaMcpServer.Diagnostics.Checks;
@@ -11,6 +12,12 @@ public sealed class TiaPortalProcessCheck : IDiagnosticCheck
         "Portal.V21",
         "Siemens.Simulation.Portal"
     };
+
+    /// <summary>The TIA Portal engineering process; only it is classified by version.</summary>
+    private const string EngineeringProcessName = "Siemens.Automation.Portal";
+
+    private static readonly string StartTarget =
+        $"Start TIA Portal {OpennessApiTarget.PortalVersion} before operations that attach to an open project.";
 
     private readonly IProcessEnumerationService _processes;
     private readonly IApplicationInfoService _appInfo;
@@ -45,7 +52,7 @@ public sealed class TiaPortalProcessCheck : IDiagnosticCheck
                 Name,
                 DiagnosticStatus.Warning,
                 "Not running on Windows; TIA Portal process detection was skipped.",
-                "Start TIA Portal V21 before operations that attach to an open project.",
+                StartTarget,
                 evidence);
         }
 
@@ -56,10 +63,31 @@ public sealed class TiaPortalProcessCheck : IDiagnosticCheck
 
         if (matches.Count > 0)
         {
+            var engineeringVersions = new List<string>();
             for (int i = 0; i < matches.Count; i++)
             {
                 evidence[$"process[{i}].name"] = matches[i].Name;
                 evidence[$"process[{i}].id"] = matches[i].Id.ToString();
+                if (!string.Equals(matches[i].Name, EngineeringProcessName, StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(matches[i].Name, EngineeringProcessName + ".exe", StringComparison.OrdinalIgnoreCase)) continue;
+
+                var path = _processes.GetExecutablePath(matches[i].Id);
+                var version = path is null ? "unknown" : OpennessApiTarget.IsTargetPortalExecutable(path) ? OpennessApiTarget.PortalVersion : "other";
+                evidence[$"process[{i}].path"] = path;
+                evidence[$"process[{i}].portalVersion"] = version;
+                engineeringVersions.Add(version);
+            }
+
+            // The target API attaches only to its own Portal version (V21.1 lists no V21 process).
+            if (engineeringVersions.Count > 0 && engineeringVersions.All(version => version == "other"))
+            {
+                return new DiagnosticCheckResult(
+                    Id,
+                    Name,
+                    DiagnosticStatus.Warning,
+                    $"Only TIA Portal processes of another version are running; this server attaches only to TIA Portal {OpennessApiTarget.PortalVersion}.",
+                    StartTarget,
+                    evidence);
             }
 
             if (matches.Count == 1)
@@ -95,7 +123,7 @@ public sealed class TiaPortalProcessCheck : IDiagnosticCheck
             Name,
             DiagnosticStatus.Warning,
             "No running TIA Portal instance was detected.",
-            "Start TIA Portal V21 before operations that attach to an open project. This is informational; the installation can still be valid.",
+            StartTarget + " This is informational; the installation can still be valid.",
             evidence);
     }
 }

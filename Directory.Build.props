@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
-    <TiaPortalV21Dir Condition="'$(TiaPortalV21Dir)' == ''">C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48</TiaPortalV21Dir>
+    <!-- This fork targets the TIA Portal V21.1 Openness API (assembly 21.1.0.0); see OpennessApiTarget. -->
+    <TiaPortalOpennessDir Condition="'$(TiaPortalOpennessDir)' == ''">C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48</TiaPortalOpennessDir>
   </PropertyGroup>
 </Project>

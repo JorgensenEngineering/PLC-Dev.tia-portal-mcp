@@ -84,7 +84,7 @@ internal static class LibraryWriter
         switch (item.Operation)
         {
             case "save_global":
-                ((UserGlobalLibrary)library).Save();
+                ((UserGlobalLibrary)library).Save(ProjectSaveMode.None);
                 result.Saved = true;
                 return result;
             case "close_global":
@@ -92,7 +92,7 @@ internal static class LibraryWriter
                 var user = (UserGlobalLibrary)library;
                 if (item.CloseAction == "save" && user.IsModified)
                 {
-                    user.Save();
+                    user.Save(ProjectSaveMode.None);
                     result.Saved = true;
                 }
                 try { user.Close(); }

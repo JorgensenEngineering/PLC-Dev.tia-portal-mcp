@@ -3,7 +3,7 @@
 Engineering-file extensions: every input accepts the V21 and the V21.1 family. A project is
 `.ap21` or `.ap21_1`, a local-session file `.als21` or `.als21_1`, and a local-session engineering
 path `.amc21` or `.amc21_1`; where this page names the V21 form it means the family. A compressed
-`archive_project` name gets `.zap21` appended unless it already ends with `.zap21` or `.zap21_1`.
+`archive_project` name gets `.zap21_1` appended unless it already ends with `.zap21_1` or `.zap21`.
 
 ## Read operations
 

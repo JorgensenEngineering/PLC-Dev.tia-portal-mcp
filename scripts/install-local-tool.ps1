@@ -8,7 +8,8 @@ param(
     [string] $OutputDirectory = 'artifacts/local-install',
 
     [ValidateNotNullOrEmpty()]
-    [string] $TiaPortalV21Dir = 'C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48',
+    # The TIA Portal V21.1 Openness API folder (assembly 21.1.0.0); see OpennessApiTarget.
+    [string] $TiaPortalOpennessDir = 'C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48',
 
     # Stops running tia-mcp processes, which drops any live MCP session and project binding.
     [switch] $StopRunningServer,
@@ -40,8 +41,8 @@ try {
         throw 'Working tree is not clean. Commit or stash changes, or pass -AllowDirty.'
     }
 
-    if (-not (Test-Path -LiteralPath $TiaPortalV21Dir)) {
-        throw "TIA Portal V21 Openness assemblies not found at '$TiaPortalV21Dir'. Pass -TiaPortalV21Dir."
+    if (-not (Test-Path -LiteralPath $TiaPortalOpennessDir)) {
+        throw "TIA Portal V21.1 Openness assemblies not found at '$TiaPortalOpennessDir'. Pass -TiaPortalOpennessDir."
     }
 
     if (-not $Version) {
@@ -68,7 +69,7 @@ try {
         "/p:Version=$Version", "/p:PackageVersion=$Version", "/p:InformationalVersion=$Version",
         '/p:IncludeSourceRevisionInInformationalVersion=false',
         '/p:UseTiaPortalReferenceStubs=false',
-        "/p:TiaPortalV21Dir=$TiaPortalV21Dir")
+        "/p:TiaPortalOpennessDir=$TiaPortalOpennessDir")
 
     $package = Join-Path $OutputDirectory "TiaMcpServer.$Version.nupkg"
     if (-not $SkipPackageVerification) {

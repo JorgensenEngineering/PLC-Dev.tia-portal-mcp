@@ -1,3 +1,4 @@
+using TiaMcpServer.Contracts.Diagnostics;
 namespace TiaMcpServer.Diagnostics.Checks;
 
 public sealed class OpennessGroupCheck : IDiagnosticCheck
@@ -62,7 +63,7 @@ public sealed class OpennessGroupCheck : IDiagnosticCheck
                 Name,
                 DiagnosticStatus.Failed,
                 $"The local group \"{OpennessGroupName}\" does not exist.",
-                "Install TIA Portal V21 with the Openness option to create the group, then add the current user to it and sign out and sign in again.",
+                $"Install TIA Portal {OpennessApiTarget.PortalVersion} with the Openness option to create the group, then add the current user to it and sign out and sign in again.",
                 evidence);
         }
 

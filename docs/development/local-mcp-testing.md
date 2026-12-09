@@ -7,7 +7,7 @@ disposable copy of a TIA project, without registering it with a daily-use AI cli
 
 For the safest local MCP test loop, use the official MCP Inspector against a disposable copy of a TIA project. The Inspector runs your server as a child stdio process and lets you list/call tools without adding the server to a daily-use AI client.
 
-1. Start TIA Portal V21.
+1. Start TIA Portal V21.1.
 2. Open a test project, preferably a copied `.ap21` project, not a production project.
 3. Build the repo:
 

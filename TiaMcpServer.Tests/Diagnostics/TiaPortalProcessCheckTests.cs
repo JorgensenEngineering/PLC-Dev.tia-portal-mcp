@@ -169,3 +169,58 @@ public class TiaPortalProcessCheckTests
         Assert.Equal(DiagnosticStatus.Passed, result.Status);
     }
 }
+
+public class TiaPortalProcessVersionTests
+{
+    private static DiagnosticCheckResult Run(params (int Id, string? Path)[] portals)
+    {
+        var processes = new FakeProcessEnumerationService();
+        foreach (var (id, path) in portals)
+        {
+            processes.Processes.Add(new("Siemens.Automation.Portal", id));
+            processes.ExecutablePaths[id] = path;
+        }
+
+        return new TiaPortalProcessCheck(processes, new FakeApplicationInfoService { IsWindows = true },
+            McpAccessMode.ReadOnly, hasConfiguredProjectBinding: false).Run();
+    }
+
+    [Fact]
+    public void OnlyAnotherPortalVersion_ReturnsWarningNamingTheTarget()
+    {
+        var result = Run((10, @"C:\Program Files\Siemens\Automation\Portal V21\bin\Siemens.Automation.Portal.exe"));
+
+        Assert.Equal(DiagnosticStatus.Warning, result.Status);
+        Assert.Contains("another version", result.Message);
+        Assert.Contains("V21.1", result.Message);
+        Assert.Equal("other", result.Evidence!["process[0].portalVersion"]);
+    }
+
+    [Fact]
+    public void TargetPortalVersion_ReturnsPassed()
+    {
+        var result = Run((11, @"C:\Program Files\Siemens\Automation\Portal V21.1\bin\Siemens.Automation.Portal.exe"));
+
+        Assert.Equal(DiagnosticStatus.Passed, result.Status);
+        Assert.Equal("V21.1", result.Evidence!["process[0].portalVersion"]);
+    }
+
+    [Fact]
+    public void MixedVersions_AreNotTreatedAsOnlyAnotherVersion()
+    {
+        var result = Run(
+            (12, @"C:\Program Files\Siemens\Automation\Portal V21\bin\Siemens.Automation.Portal.exe"),
+            (13, @"C:\Program Files\Siemens\Automation\Portal V21.1\bin\Siemens.Automation.Portal.exe"));
+
+        Assert.DoesNotContain("another version", result.Message);
+    }
+
+    [Fact]
+    public void UnreadablePath_IsUnknownAndRaisesNoVersionWarning()
+    {
+        var result = Run((14, null));
+
+        Assert.Equal(DiagnosticStatus.Passed, result.Status);
+        Assert.Equal("unknown", result.Evidence!["process[0].portalVersion"]);
+    }
+}
