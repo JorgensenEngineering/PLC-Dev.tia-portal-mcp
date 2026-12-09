@@ -1,4 +1,9 @@
-# M1.0 probe evidence: V21.1 retarget (2026-12-09)
+# Native probe evidence: V21.1 retarget (2026-12-09)
+
+Backs the [V21.1 retarget live acceptance](../../2026-12-09-v21-1-ap21-1-live.md) and
+[ADR-0029](../../../../../adr/0029-target-tia-portal-v21-1.md). Each `journal.jsonl` records every
+direct Openness step (native return or exception, separate from postconditions); `summary.json` holds
+the answers per case. There are no MCP envelopes.
 
 Probe: `scripts/probes/v21-1-retarget/` (standalone, no MCP host or worker). Openness API
 `Siemens.Engineering.Base, Version=21.1.0.0` from `Portal V21.1\PublicAPI\V21.1\net48`; English UI.
@@ -30,12 +35,12 @@ All native steps returned, except one expected refusal (C4 below).
 | 4 | `Save(ProjectSaveMode.None)` vs `Save()` on `.ap21_1` | Both returned. | Identical: `IsModified` true → false, path unchanged, `Version` still `""`. The same holds for `UserGlobalLibrary` saves. |
 | — | Local session (`.als21_1`, engineering extension) | Not probed. | Needs a V21.1-compatible Project Server and server project. `.amc21_1` remains unconfirmed. |
 
-## Consequences for the plan
+## How the retarget used these results (PR #1)
 
-- **M1.2 Portal selection:** no V21-process filter is needed, because the V21.1 API never lists V21 Portals. Keep the doctor warning for "only non-V21.1 Portals running": the server would otherwise only report "no running TIA Portal V21.1 instance".
-- **M1.2 SimaticML:** keep `BlockSourceGenerator.EngineeringVersion = "V21"`; V21.1 accepts it for `.ap21_1` projects. Exports now carry `V21.1`.
-- **M1.2 saves:** the switch to `Save(ProjectSaveMode.None)` is behavior-neutral on `.ap21_1` projects and libraries.
-- **M1.1 / M1.2 archives:** appending `.zap21_1` / `.zal21_1` is required. Portal adds no extension itself.
-- **M1.1 save-as fix:** still required. The old pattern only works where 8.3 names exist, so the regression test must use a path without short names.
-- **M1.1 local-session engineering extension:** unresolved. Accept `.amc21` and `.amc21_1` until a local-session probe confirms the form.
-- **M2 legacy detection:** `project.Version` is empty for a current project, so it can't be the main legacy signal unless M2 shows that legacy projects report a non-empty value. The `.ap21` extension stays the primary signal.
+- **Portal selection:** no V21-process filter was added, because the V21.1 API never lists V21 Portals. The doctor warns when only Portals of another version are running.
+- **SimaticML:** `BlockSourceGenerator.EngineeringVersion` stays `"V21"`; V21.1 accepts it for `.ap21_1` projects. Exports carry `V21.1`.
+- **Saves:** the switch to `Save(ProjectSaveMode.None)` is behavior-neutral on `.ap21_1` projects and libraries.
+- **Archives:** the server appends `.zap21_1` / `.zal21_1`, because Portal adds no extension itself.
+- **Save-as discovery:** fixed, because the old `*.ap??` pattern only works where 8.3 names exist.
+- **Local-session engineering extension:** unresolved; `.amc21` and `.amc21_1` are both accepted until a local-session probe confirms the form.
+- **Legacy detection:** `project.Version` is empty for a current project, so the `.ap21` extension stays the primary signal for a legacy project.
