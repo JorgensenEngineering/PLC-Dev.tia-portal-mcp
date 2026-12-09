@@ -13,8 +13,8 @@ internal static class ConfiguredProjectPath
     public static string? Validate(string? path) =>
         !string.IsNullOrWhiteSpace(path)
         && WindowsPath.IsPathFullyQualified(path)
-        && (string.Equals(WindowsPath.GetExtension(path), ".ap21", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(WindowsPath.GetExtension(path), ".amc21", StringComparison.OrdinalIgnoreCase))
+        && (EngineeringFileExtensions.IsProject(path) || EngineeringFileExtensions.IsLocalEngineering(path))
             ? null
-            : "must be an absolute .ap21 or .amc21 engineering path.";
+            : "must be an absolute " + EngineeringFileExtensions.ProjectText + " or "
+                + EngineeringFileExtensions.LocalEngineeringText + " engineering path.";
 }

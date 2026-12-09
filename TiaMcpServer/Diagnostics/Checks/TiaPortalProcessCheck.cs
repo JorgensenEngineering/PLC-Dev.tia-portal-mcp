@@ -85,7 +85,7 @@ public sealed class TiaPortalProcessCheck : IDiagnosticCheck
                 DiagnosticStatus.Warning,
                 message,
                 _hasConfiguredProjectBinding
-                    ? "Call bind_project with the configured .ap21 project's path after confirming it is open in exactly one TIA Portal process."
+                    ? "Call bind_project with the configured project's path after confirming it is open in exactly one TIA Portal process."
                     : "Call bind_project with the intended already-open project's exact projectPath, or configure --project, before using project tools.",
                 evidence);
         }

@@ -46,7 +46,7 @@ internal static class TiaPortalTargetSelector
             // Process metadata advertises only one open project. A sole Portal is safe to
             // inspect for an exact typed local-owner path after attachment.
             if (candidates.Count == 1
-                && string.Equals(WindowsPath.GetExtension(projectPath), ".amc21", StringComparison.OrdinalIgnoreCase))
+                && EngineeringFileExtensions.IsLocalEngineering(projectPath))
                 return candidates[0].Id;
             throw new WorkerOperationException(
                 WorkerFailureCategories.TargetNotFound,

@@ -110,7 +110,7 @@ internal static class LibraryWriter
                 }
                 return result;
             case "archive_global":
-                var name = ArchiveModeNames.EnsureExtension(item.Name!, LibraryWriteMethods.ArchiveExtension);
+                var name = EngineeringFileExtensions.EnsureLibraryArchiveExtension(item.Name!);
                 ((UserGlobalLibrary)library).Archive(new DirectoryInfo(item.Directory!), name, LibraryArchivationMode.Compressed);
                 result.ArchivePath = WindowsPath.Combine(item.Directory!, name);
                 return result;

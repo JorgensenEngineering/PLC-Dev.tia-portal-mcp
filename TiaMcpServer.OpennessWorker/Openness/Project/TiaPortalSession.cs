@@ -428,12 +428,13 @@ public class TiaPortalSession : IDisposable
                 "A server-project owner cannot be replaced through open_project.");
         if (string.IsNullOrWhiteSpace(projectPath) || !WindowsPath.IsPathRooted(projectPath))
             throw new WorkerOperationException(WorkerFailureCategories.ValidationError,
-                "ProjectPath must be an absolute .ap21 or .als21 file path.");
-        var extension = WindowsPath.GetExtension(projectPath);
-        var isLocal = string.Equals(extension, ".als21", StringComparison.OrdinalIgnoreCase);
-        if (!isLocal && !string.Equals(extension, ".ap21", StringComparison.OrdinalIgnoreCase))
+                "ProjectPath must be an absolute " + EngineeringFileExtensions.ProjectText + " or "
+                + EngineeringFileExtensions.LocalSessionText + " file path.");
+        var isLocal = EngineeringFileExtensions.IsLocalSession(projectPath);
+        if (!isLocal && !EngineeringFileExtensions.IsProject(projectPath))
             throw new WorkerOperationException(WorkerFailureCategories.ValidationError,
-                "Only .ap21 and .als21 files can be opened.");
+                "Only " + EngineeringFileExtensions.ProjectText + " project and "
+                + EngineeringFileExtensions.LocalSessionText + " local-session files can be opened.");
         if (!File.Exists(projectPath))
             throw new FileNotFoundException("TIA Portal project file was not found.", projectPath);
         var requestedPath = WindowsPath.GetFullPath(projectPath);

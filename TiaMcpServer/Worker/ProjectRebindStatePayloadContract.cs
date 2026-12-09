@@ -17,7 +17,7 @@ internal static class ProjectRebindStatePayloadContract
         var state = CanonicalJson.DeserializeWorkerPayload<ProjectRebindStateInfo>(payload);
         ProjectContextPayloadContract.Validate(state.SourceContext, source);
         var willCloseSource = state.SourceOpenedByWorker && state.SourceContext is null
-            && string.Equals(WindowsPath.GetExtension(source), ".ap21", StringComparison.OrdinalIgnoreCase)
+            && EngineeringFileExtensions.IsProject(source)
             && !SamePath(source, destination);
         if (state.SourceProjectPath is null
             || state.SourceIsModified is null

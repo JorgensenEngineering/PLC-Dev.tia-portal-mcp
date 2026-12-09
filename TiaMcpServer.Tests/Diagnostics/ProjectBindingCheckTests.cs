@@ -160,7 +160,34 @@ public class ProjectBindingCheckTests
         var result = check.Run();
 
         Assert.Equal(DiagnosticStatus.Failed, result.Status);
-        Assert.Contains("not a TIA Portal V21 .ap21 file", result.Message);
+        Assert.Contains("is not a TIA Portal project file (.ap21_1/.ap21)", result.Message);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Projects\Line.ap21_1")]
+    [InlineData(@"C:\Projects\Line.AP21_1")]
+    public void ExistingV211ProjectPath_ReturnsWarningUntilLiveBindingIsVerified(string projectPath)
+    {
+        var fileSystem = new FakeFileSystemService();
+        fileSystem.AddFile(projectPath);
+        var check = new ProjectBindingCheck(new FakeEnvironmentVariableService(), fileSystem, projectPath, McpAccessMode.ReadOnly);
+
+        var result = check.Run();
+
+        Assert.Equal(DiagnosticStatus.Warning, result.Status);
+        Assert.Contains("points to an existing project file", result.Message);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Projects\Line.zap21_1")]
+    [InlineData(@"C:\Projects\Line.als21_1")]
+    public void NonProjectV211File_ReturnsFailed(string projectPath)
+    {
+        var result = new ProjectBindingCheck(
+            new FakeEnvironmentVariableService(), new FakeFileSystemService(), projectPath, McpAccessMode.ReadOnly).Run();
+
+        Assert.Equal(DiagnosticStatus.Failed, result.Status);
+        Assert.Contains("is not a TIA Portal project file", result.Message);
     }
 
     [Fact]

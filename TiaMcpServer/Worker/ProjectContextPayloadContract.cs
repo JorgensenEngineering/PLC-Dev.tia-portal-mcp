@@ -13,7 +13,7 @@ internal static class ProjectContextPayloadContract
     internal static void Validate(ProjectContextInfo? context, string bindingPath)
     {
         var path = ProjectPathNormalization.Canonicalize(bindingPath);
-        var localPath = string.Equals(WindowsPath.GetExtension(path), ".amc21", StringComparison.OrdinalIgnoreCase);
+        var localPath = EngineeringFileExtensions.IsLocalEngineering(path);
         if (!localPath && context is null) return;
         if (!localPath || context is null
             || context.ContainerKind != ProjectContainerKinds.LocalSession
@@ -34,7 +34,7 @@ internal static class ProjectContextPayloadContract
         var provenance = context.SessionContainerPath;
         if (context.OpenedByWorker != (provenance is not null)
             || provenance is not null && (!WindowsPath.IsPathFullyQualified(provenance)
-                || !string.Equals(WindowsPath.GetExtension(provenance), ".als21", StringComparison.OrdinalIgnoreCase)))
+                || !EngineeringFileExtensions.IsLocalSession(provenance)))
             throw new JsonException("The local-session opener provenance is inconsistent.");
 
         var observation = context.ConnectionObservation;
@@ -100,15 +100,14 @@ internal static class ProjectContextPayloadContract
     internal static void ValidateEnvelopeIdentity(string responseLine, WorkerResponse response)
     {
         var identity = response.SessionIdentity;
-        var localResolved = string.Equals(WindowsPath.GetExtension(response.ResolvedProjectPath), ".amc21",
-            StringComparison.OrdinalIgnoreCase);
+        var localResolved = EngineeringFileExtensions.IsLocalEngineering(response.ResolvedProjectPath);
         if (identity is null)
         {
             if (localResolved) throw new JsonException("The local-session worker identity is missing.");
             return;
         }
-        if (!localResolved && !string.Equals(WindowsPath.GetExtension(identity.ProjectPath), ".amc21",
-                StringComparison.OrdinalIgnoreCase) && identity.Context is null) return;
+        if (!localResolved && !EngineeringFileExtensions.IsLocalEngineering(identity.ProjectPath)
+            && identity.Context is null) return;
         using var document = JsonDocument.Parse(responseLine);
         if (!document.RootElement.TryGetProperty("sessionIdentity", out var rawIdentity))
             throw new JsonException("The local-session worker identity is missing.");
