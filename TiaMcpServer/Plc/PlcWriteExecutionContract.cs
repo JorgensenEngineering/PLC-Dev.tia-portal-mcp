@@ -33,6 +33,8 @@ public static class PlcWriteExecutionContract
             "create_block" or "delete_block" or "update_block_logic" or "patch_block_logic" => "Block",
             "create_block_group" or "delete_block_group" => "BlockGroup",
             "update_type_content" => "Type",
+            "create_software_unit" or "update_software_unit" or "delete_software_unit" => PlcNameRules.SoftwareUnit,
+            "create_unit_relation" or "delete_unit_relation" => PlcNameRules.UnitRelation,
             _ => null,
         });
 
@@ -128,6 +130,7 @@ public static class PlcWriteExecutionContract
                     if (target.Name is not null) throw new JsonException();
                 }
                 else RequireText(target.Name);
+                if (target.UnitName is not null) RequireText(target.UnitName);
                 RequireText(target.TableName);
                 ValidateFolder(target.FolderPath);
                 if (target.BlockPath is not null || target.TypePath is not null) throw new JsonException();
@@ -135,12 +138,24 @@ public static class PlcWriteExecutionContract
             case "Block":
             case "BlockGroup":
                 ValidatePath(target, target.BlockPath, "Blocks");
-                if (target.TypePath is not null || target.FolderPath is not null || target.TableName is not null)
+                if (target.TypePath is not null || target.FolderPath is not null || target.TableName is not null
+                    || target.UnitName is not null)
                     throw new JsonException();
                 break;
             case "Type":
                 ValidatePath(target, target.TypePath, "Types");
-                if (target.BlockPath is not null || target.FolderPath is not null || target.TableName is not null)
+                if (target.BlockPath is not null || target.FolderPath is not null || target.TableName is not null
+                    || target.UnitName is not null)
+                    throw new JsonException();
+                break;
+            case PlcNameRules.SoftwareUnit:
+            case PlcNameRules.UnitRelation:
+                // A unit names itself in Name; a relation names its owning unit in UnitName and its target in Name.
+                RequireText(target.Name);
+                if (target.Kind == PlcNameRules.UnitRelation) RequireText(target.UnitName);
+                else if (target.UnitName is not null) throw new JsonException();
+                if (target.FolderPath is not null || target.TableName is not null || target.BlockPath is not null
+                    || target.TypePath is not null)
                     throw new JsonException();
                 break;
             default:

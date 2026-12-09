@@ -152,7 +152,8 @@ public partial class OpennessWorkerClient
     public Task<WorkerCallResult> ListTagTablesAsync(
         string? plcName,
         string? tableName = null,
-        string? folderPath = null)
+        string? folderPath = null,
+        string? unitName = null)
     {
         return SendBoundProjectRequestAsync(
             "list_tag_tables",
@@ -162,11 +163,21 @@ public partial class OpennessWorkerClient
                 request.PlcName = plcName;
                 request.TableName = tableName;
                 request.FolderPath = folderPath;
+                request.UnitName = unitName;
             },
             "[]");
     }
 
-    public Task<WorkerCallResult> CompileCheckAsync(string? blockPath, string? plcName)
+    public Task<WorkerCallResult> ListSoftwareUnitsAsync(string? plcName)
+    {
+        return SendBoundProjectRequestAsync(
+            "list_software_units",
+            null,
+            request => request.PlcName = plcName,
+            "{}");
+    }
+
+    public Task<WorkerCallResult> CompileCheckAsync(string? blockPath, string? plcName, string? unitName = null)
     {
         return SendBoundProjectRequestAsync(
             "compile_check",
@@ -175,6 +186,7 @@ public partial class OpennessWorkerClient
             {
                 request.BlockPath = blockPath;
                 request.PlcName = plcName;
+                request.UnitName = unitName;
             },
             "{}");
     }
@@ -182,7 +194,8 @@ public partial class OpennessWorkerClient
     public Task<WorkerCallResult> CreateTagTableAsync(
         string? plcName,
         string tableName,
-        string? folderPath)
+        string? folderPath,
+        string? unitName = null)
     {
         return SendBoundProjectRequestAsync(
             "create_tag_table",
@@ -192,6 +205,7 @@ public partial class OpennessWorkerClient
                 request.PlcName = plcName;
                 request.TableName = tableName;
                 request.FolderPath = folderPath;
+                request.UnitName = unitName;
             },
             "{}");
     }
@@ -199,7 +213,8 @@ public partial class OpennessWorkerClient
     public Task<WorkerCallResult> DeleteTagTableAsync(
         string? plcName,
         string tableName,
-        string? folderPath)
+        string? folderPath,
+        string? unitName = null)
     {
         return SendBoundProjectRequestAsync(
             "delete_tag_table",
@@ -209,6 +224,7 @@ public partial class OpennessWorkerClient
                 request.PlcName = plcName;
                 request.TableName = tableName;
                 request.FolderPath = folderPath;
+                request.UnitName = unitName;
             },
             "{}");
     }
@@ -219,7 +235,8 @@ public partial class OpennessWorkerClient
         string? folderPath,
         string name,
         string dataType,
-        string? logicalAddress)
+        string? logicalAddress,
+        string? unitName = null)
     {
         return SendBoundProjectRequestAsync(
             "create_tag",
@@ -229,6 +246,7 @@ public partial class OpennessWorkerClient
                 request.PlcName = plcName;
                 request.TableName = tableName;
                 request.FolderPath = folderPath;
+                request.UnitName = unitName;
                 request.Name = name;
                 request.DataType = dataType;
                 request.LogicalAddress = logicalAddress;
@@ -246,7 +264,8 @@ public partial class OpennessWorkerClient
         string? logicalAddress,
         bool? externalAccessible,
         bool? externalVisible,
-        bool? externalWritable)
+        bool? externalWritable,
+        string? unitName = null)
     {
         return SendBoundProjectRequestAsync(
             "update_tag",
@@ -256,6 +275,7 @@ public partial class OpennessWorkerClient
                 request.PlcName = plcName;
                 request.TableName = tableName;
                 request.FolderPath = folderPath;
+                request.UnitName = unitName;
                 request.Name = name;
                 request.NewName = newName;
                 request.DataType = dataType;
@@ -271,7 +291,8 @@ public partial class OpennessWorkerClient
         string? plcName,
         string tableName,
         string? folderPath,
-        string name)
+        string name,
+        string? unitName = null)
     {
         return SendBoundProjectRequestAsync(
             "delete_tag",
@@ -281,6 +302,7 @@ public partial class OpennessWorkerClient
                 request.PlcName = plcName;
                 request.TableName = tableName;
                 request.FolderPath = folderPath;
+                request.UnitName = unitName;
                 request.Name = name;
             },
             "{}");
@@ -292,7 +314,8 @@ public partial class OpennessWorkerClient
         string? folderPath,
         string name,
         string dataType,
-        string value)
+        string value,
+        string? unitName = null)
     {
         return SendBoundProjectRequestAsync(
             "create_user_constant",
@@ -302,6 +325,7 @@ public partial class OpennessWorkerClient
                 request.PlcName = plcName;
                 request.TableName = tableName;
                 request.FolderPath = folderPath;
+                request.UnitName = unitName;
                 request.Name = name;
                 request.DataType = dataType;
                 request.Value = value;
@@ -315,7 +339,8 @@ public partial class OpennessWorkerClient
         string? folderPath,
         string name,
         string? dataType,
-        string? value)
+        string? value,
+        string? unitName = null)
     {
         return SendBoundProjectRequestAsync(
             "update_user_constant",
@@ -325,6 +350,7 @@ public partial class OpennessWorkerClient
                 request.PlcName = plcName;
                 request.TableName = tableName;
                 request.FolderPath = folderPath;
+                request.UnitName = unitName;
                 request.Name = name;
                 request.DataType = dataType;
                 request.Value = value;
@@ -336,7 +362,8 @@ public partial class OpennessWorkerClient
         string? plcName,
         string tableName,
         string? folderPath,
-        string name)
+        string name,
+        string? unitName = null)
     {
         return SendBoundProjectRequestAsync(
             "delete_user_constant",
@@ -346,10 +373,58 @@ public partial class OpennessWorkerClient
                 request.PlcName = plcName;
                 request.TableName = tableName;
                 request.FolderPath = folderPath;
+                request.UnitName = unitName;
                 request.Name = name;
             },
             "{}");
     }
+
+    public Task<WorkerCallResult> CreateSoftwareUnitAsync(
+        string? plcName, string unitName, string? author, string? namespacePreset, List<SoftwareUnitTextInfo>? comment)
+        => SendBoundProjectRequestAsync("create_software_unit", null, request =>
+        {
+            request.PlcName = plcName;
+            request.UnitName = unitName;
+            request.Author = author;
+            request.NamespacePreset = namespacePreset;
+            request.UnitComment = comment;
+        }, "{}");
+
+    public Task<WorkerCallResult> UpdateSoftwareUnitAsync(
+        string? plcName, string unitName, string? newName, string? author, string? namespacePreset, List<SoftwareUnitTextInfo>? comment)
+        => SendBoundProjectRequestAsync("update_software_unit", null, request =>
+        {
+            request.PlcName = plcName;
+            request.UnitName = unitName;
+            request.NewName = newName;
+            request.Author = author;
+            request.NamespacePreset = namespacePreset;
+            request.UnitComment = comment;
+        }, "{}");
+
+    public Task<WorkerCallResult> DeleteSoftwareUnitAsync(string? plcName, string unitName)
+        => SendBoundProjectRequestAsync("delete_software_unit", null, request =>
+        {
+            request.PlcName = plcName;
+            request.UnitName = unitName;
+        }, "{}");
+
+    public Task<WorkerCallResult> CreateUnitRelationAsync(string? plcName, string unitName, string relatedObject, string relationType)
+        => SendBoundProjectRequestAsync("create_unit_relation", null, request =>
+        {
+            request.PlcName = plcName;
+            request.UnitName = unitName;
+            request.RelatedObject = relatedObject;
+            request.RelationType = relationType;
+        }, "{}");
+
+    public Task<WorkerCallResult> DeleteUnitRelationAsync(string? plcName, string unitName, string relatedObject)
+        => SendBoundProjectRequestAsync("delete_unit_relation", null, request =>
+        {
+            request.PlcName = plcName;
+            request.UnitName = unitName;
+            request.RelatedObject = relatedObject;
+        }, "{}");
 
     public Task<WorkerCallResult> CreateBlockAsync(
         string blockPath,

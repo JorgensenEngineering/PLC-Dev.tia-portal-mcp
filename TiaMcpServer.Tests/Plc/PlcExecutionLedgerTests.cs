@@ -255,6 +255,130 @@ public sealed class PlcExecutionLedgerTests
         Assert.False(Supersedes(ledger, elsewhere, delete));
     }
 
+    [Theory]
+    [InlineData(null, null, true)]
+    [InlineData("Motion", "Motion", true)]
+    [InlineData(null, "Motion", false)]
+    [InlineData("Motion", null, false)]
+    [InlineData("Motion", "SafetyUnit", false)]
+    public void TableDeletionCoversOnlyMembersOfTheSameSoftwareUnitOrRoot(string? memberUnit, string? tableUnit, bool expected)
+    {
+        var ledger = new PlcExecutionLedger();
+        var member = InUnit(Member("member", "create_tag", "Motor"), memberUnit);
+        var delete = InUnit(Member("delete", "delete_tag_table", null), tableUnit);
+        Record(ledger, member, InUnit(MemberTarget("Motor"), memberUnit));
+        Record(ledger, delete, InUnit(MemberTarget(null, "TagTable"), tableUnit));
+
+        Assert.Equal(expected, Supersedes(ledger, member, delete));
+    }
+
+    [Theory]
+    [InlineData("motion", true)]
+    [InlineData(null, false)]
+    [InlineData("SafetyUnit", false)]
+    public void UncertainTagDispatchReachesOnlyPriorTargetsOfItsRequestedUnit(string? requestedUnit, bool expected)
+    {
+        var ledger = new PlcExecutionLedger();
+        var member = InUnit(Member("member", "create_tag", "Motor"), "Motion");
+        var uncertain = InUnit(Member("uncertain", "delete_tag", "Motor"), requestedUnit);
+        Record(ledger, member, InUnit(MemberTarget("Motor"), "Motion"));
+        ledger.Record(uncertain, uncertain, WorkerCallResult.Fail(WorkerFailureCategories.WorkerTimeout, "Uncertain")
+            with { DispatchState = WorkerDispatchState.Unknown });
+
+        Assert.Equal(expected, Supersedes(ledger, member, uncertain));
+    }
+
+    [Theory]
+    [InlineData("delete_software_unit", null, true)]
+    [InlineData("update_software_unit", "Axes", true)]
+    [InlineData("update_software_unit", null, false)]
+    public void UnitDeleteOrRenameSupersedesEveryEarlierItemInsideTheUnit(string operation, string? newName, bool expected)
+    {
+        var ledger = new PlcExecutionLedger();
+        var block = Block("block", "update_block_logic", "Station/Units/Motion/Blocks/Axis");
+        var tag = InUnit(Member("tag", "create_tag", "Start"), "Motion");
+        var relation = UnitItem("relation", "create_unit_relation", "Motion", related: "SafetyUnit");
+        var later = UnitItem("later", operation, "motion", newName);
+        Record(ledger, block, BlockTarget("Units/Motion/Blocks/Axis"));
+        Record(ledger, tag, InUnit(MemberTarget("Start"), "Motion"));
+        Record(ledger, relation, RelationTarget("Motion", "SafetyUnit"));
+        Record(ledger, later, UnitTarget(newName ?? "Motion"));
+
+        Assert.Equal(expected, Supersedes(ledger, block, later));
+        Assert.Equal(expected, Supersedes(ledger, tag, later));
+        Assert.Equal(expected, Supersedes(ledger, relation, later));
+    }
+
+    [Fact]
+    public void UnitChangesStayInsideTheirOwnUnit()
+    {
+        var ledger = new PlcExecutionLedger();
+        var block = Block("block", "update_block_logic", "Station/Units/Motion/Blocks/Axis");
+        var rootTag = Member("root", "create_tag", "Start");
+        var delete = UnitItem("delete", "delete_software_unit", "Conveyor");
+        Record(ledger, block, BlockTarget("Units/Motion/Blocks/Axis"));
+        Record(ledger, rootTag, MemberTarget("Start"));
+        Record(ledger, delete, UnitTarget("Conveyor"));
+
+        Assert.False(Supersedes(ledger, block, delete));
+        Assert.False(Supersedes(ledger, rootTag, delete));
+    }
+
+    [Fact]
+    public void RelationDeleteSupersedesOnlyTheSameRelation()
+    {
+        var ledger = new PlcExecutionLedger();
+        var same = UnitItem("same", "create_unit_relation", "Motion", related: "SafetyUnit");
+        var other = UnitItem("other", "create_unit_relation", "Motion", related: "RecipeDb");
+        var unitUpdate = UnitItem("update", "update_software_unit", "Motion");
+        var delete = UnitItem("delete", "delete_unit_relation", "Motion", related: "safetyunit");
+        Record(ledger, same, RelationTarget("Motion", "SafetyUnit"));
+        Record(ledger, other, RelationTarget("Motion", "RecipeDb"));
+        Record(ledger, unitUpdate, UnitTarget("Motion"));
+        Record(ledger, delete, RelationTarget("Motion", "SafetyUnit"));
+
+        Assert.True(Supersedes(ledger, same, delete));
+        Assert.False(Supersedes(ledger, other, delete));
+        Assert.False(Supersedes(ledger, unitUpdate, delete));
+    }
+
+    [Fact]
+    public void UncertainUnitDeleteReachesPriorTargetsInsideThatUnit()
+    {
+        var ledger = new PlcExecutionLedger();
+        var inside = InUnit(Member("inside", "create_tag", "Start"), "Motion");
+        var outside = InUnit(Member("outside", "create_tag", "Start"), "Conveyor");
+        var uncertain = UnitItem("uncertain", "delete_software_unit", "Motion");
+        Record(ledger, inside, InUnit(MemberTarget("Start"), "Motion"));
+        Record(ledger, outside, InUnit(MemberTarget("Start"), "Conveyor"));
+        ledger.Record(uncertain, uncertain, WorkerCallResult.Fail(WorkerFailureCategories.WorkerTimeout, "Uncertain")
+            with { DispatchState = WorkerDispatchState.Unknown });
+
+        Assert.True(Supersedes(ledger, inside, uncertain));
+        Assert.False(Supersedes(ledger, outside, uncertain));
+    }
+
+    private static PlcOperationRequest UnitItem(string id, string operation, string unit, string? newName = null, string? related = null)
+        => new() { OperationId = id, Operation = operation, PlcName = "Station", UnitName = unit, NewName = newName, RelatedObject = related };
+
+    private static PlcWriteExecutionTargetInfo UnitTarget(string name)
+        => new() { Kind = PlcNameRules.SoftwareUnit, DeviceName = "Station", PlcName = "Runtime", Name = name };
+
+    private static PlcWriteExecutionTargetInfo RelationTarget(string unit, string related)
+        => new() { Kind = PlcNameRules.UnitRelation, DeviceName = "Station", PlcName = "Runtime", UnitName = unit, Name = related };
+
+    private static PlcOperationRequest InUnit(PlcOperationRequest item, string? unit)
+    {
+        item.UnitName = unit;
+        return item;
+    }
+
+    private static PlcWriteExecutionTargetInfo InUnit(PlcWriteExecutionTargetInfo target, string? unit)
+    {
+        target.UnitName = unit;
+        return target;
+    }
+
     [Fact]
     public void ResolvedPatchInputIsUsedForVerificationAndClearDropsAllExecutionState()
     {

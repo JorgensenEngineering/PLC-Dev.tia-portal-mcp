@@ -19,6 +19,8 @@ public class PlcGuardDefinitionsTests
             [PlcGuardDefinitions.DeletesTableContents] = WriteGuardSeverities.Info,
             [PlcGuardDefinitions.AddressOverlap] = WriteGuardSeverities.Info,
             [PlcGuardDefinitions.ObSingletonNumberHeld] = WriteGuardSeverities.Info,
+            [PlcGuardDefinitions.DeletesUnitContents] = WriteGuardSeverities.Info,
+            [PlcGuardDefinitions.UnitHasIncomingRelations] = WriteGuardSeverities.Info,
         }, byId);
         Assert.Equal("plc_ob_singleton_number_held", PlcGuardDefinitions.ObSingletonNumberHeld);
         Assert.Equal("plc_state_unverifiable", PlcGuardDefinitions.StateUnverifiable);

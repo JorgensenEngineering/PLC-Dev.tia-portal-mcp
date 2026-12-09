@@ -11,6 +11,8 @@ public static class PlcGuardDefinitions
     public const string DeletesTableContents = "plc_deletes_table_contents";
     public const string AddressOverlap = "plc_address_overlap";
     public const string ObSingletonNumberHeld = "plc_ob_singleton_number_held";
+    public const string DeletesUnitContents = "plc_deletes_unit_contents";
+    public const string UnitHasIncomingRelations = "plc_unit_has_incoming_relations";
 
     public static IReadOnlyList<WriteGuardDefinition> Definitions { get; } = WriteGuardCatalog.NonInteractive(new[]
     {
@@ -20,5 +22,7 @@ public static class PlcGuardDefinitions
         new WriteGuardDefinition(DeletesGroupContents, WriteGuardSeverities.Info, "Deleting the block group removes every block and group inside it."),
         new WriteGuardDefinition(DeletesTableContents, WriteGuardSeverities.Info, "Deleting the tag table removes its tags and user constants."),
         new WriteGuardDefinition(AddressOverlap, WriteGuardSeverities.Info, "The requested logical address is already used by another tag; TIA Portal allows the overlap."),
+        new WriteGuardDefinition(DeletesUnitContents, WriteGuardSeverities.Info, "Deleting the software unit removes its blocks, types, tag tables and relations."),
+        new WriteGuardDefinition(UnitHasIncomingRelations, WriteGuardSeverities.Info, "Other software units have relations to the unit being deleted; TIA Portal deletes the unit and leaves those relations in place."),
     }, "PLC");
 }

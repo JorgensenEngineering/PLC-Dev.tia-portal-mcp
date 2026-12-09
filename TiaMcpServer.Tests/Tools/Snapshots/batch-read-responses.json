@@ -2,7 +2,7 @@
   "plc_read": {
     "empty": {
       "batch": null,
-      "contractVersion": "1.0",
+      "contractVersion": "1.1",
       "error": {
         "category": "validation_error",
         "message": "Batch must contain at least one operation."
@@ -13,10 +13,10 @@
     },
     "invalid": {
       "batch": null,
-      "contractVersion": "1.0",
+      "contractVersion": "1.1",
       "error": {
         "category": "validation_error",
-        "message": "Unknown operation 'unknown' for operationId 'bad'. Valid read operations: get_block_content, get_type_content, list_tag_tables."
+        "message": "Unknown operation 'unknown' for operationId 'bad'. Valid read operations: get_block_content, get_type_content, list_tag_tables, list_software_units."
       },
       "success": false,
       "tool": "plc_read",
@@ -63,7 +63,7 @@
         ],
         "truncation": null
       },
-      "contractVersion": "1.0",
+      "contractVersion": "1.1",
       "error": null,
       "success": false,
       "tool": "plc_read",
@@ -71,7 +71,7 @@
     },
     "null-item": {
       "batch": null,
-      "contractVersion": "1.0",
+      "contractVersion": "1.1",
       "error": {
         "category": "validation_error",
         "message": "Batch contains a null operation."
@@ -108,7 +108,7 @@
         ],
         "truncation": null
       },
-      "contractVersion": "1.0",
+      "contractVersion": "1.1",
       "error": null,
       "success": true,
       "tool": "plc_read",
@@ -116,7 +116,7 @@
     },
     "unbound": {
       "batch": null,
-      "contractVersion": "1.0",
+      "contractVersion": "1.1",
       "error": {
         "category": "binding_conflict",
         "message": "A worker-verified project binding is required. Call bind_project first, or configure --project and verify it. In read-write/full mode, you can also call open_project explicitly."

@@ -1,3 +1,4 @@
+using TiaMcpServer.Contracts.Plc;
 using TiaMcpServer.Worker;
 using TiaMcpServer.Contracts.Worker;
 
@@ -25,7 +26,8 @@ public static class PlcWorkerInvoker
                     format: PlcFormatNames.Normalize(operation.Operation, operation.Format),
                     withDependencies: operation.WithDependencies),
                 "list_tag_tables" => client.ListTagTablesAsync(
-                    operation.PlcName, tableName: operation.TableName, folderPath: operation.FolderPath),
+                    operation.PlcName, tableName: operation.TableName, folderPath: operation.FolderPath, unitName: operation.UnitName),
+                "list_software_units" => client.ListSoftwareUnitsAsync(operation.PlcName),
                 _ => Task.FromResult(WorkerCallResult.Fail(
                     WorkerFailureCategories.ValidationError,
                     $"Unsupported PLC read operation '{operation.Operation}'.")),
@@ -47,17 +49,22 @@ public static class PlcWorkerInvoker
         {
             "update_block_logic" => InvokeUpdateBlockLogic(client, op, deferCompilation),
             "update_type_content" => InvokeUpdateTypeContent(client, op),
-            "create_tag_table" => client.CreateTagTableAsync(op.PlcName, op.TableName!, op.FolderPath),
-            "delete_tag_table" => client.DeleteTagTableAsync(op.PlcName, op.TableName!, op.FolderPath),
-            "create_tag" => client.CreateTagAsync(op.PlcName, op.TableName!, op.FolderPath, op.Name!, op.DataType!, op.LogicalAddress),
-            "update_tag" => client.UpdateTagAsync(op.PlcName, op.TableName!, op.FolderPath, op.Name!, op.NewName, op.DataType, op.LogicalAddress, op.ExternalAccessible, op.ExternalVisible, op.ExternalWritable),
-            "delete_tag" => client.DeleteTagAsync(op.PlcName, op.TableName!, op.FolderPath, op.Name!),
-            "create_user_constant" => client.CreateUserConstantAsync(op.PlcName, op.TableName!, op.FolderPath, op.Name!, op.DataType!, op.Value!),
-            "update_user_constant" => client.UpdateUserConstantAsync(op.PlcName, op.TableName!, op.FolderPath, op.Name!, op.DataType, op.Value),
-            "delete_user_constant" => client.DeleteUserConstantAsync(op.PlcName, op.TableName!, op.FolderPath, op.Name!),
+            "create_tag_table" => client.CreateTagTableAsync(op.PlcName, op.TableName!, op.FolderPath, op.UnitName),
+            "delete_tag_table" => client.DeleteTagTableAsync(op.PlcName, op.TableName!, op.FolderPath, op.UnitName),
+            "create_tag" => client.CreateTagAsync(op.PlcName, op.TableName!, op.FolderPath, op.Name!, op.DataType!, op.LogicalAddress, op.UnitName),
+            "update_tag" => client.UpdateTagAsync(op.PlcName, op.TableName!, op.FolderPath, op.Name!, op.NewName, op.DataType, op.LogicalAddress, op.ExternalAccessible, op.ExternalVisible, op.ExternalWritable, op.UnitName),
+            "delete_tag" => client.DeleteTagAsync(op.PlcName, op.TableName!, op.FolderPath, op.Name!, op.UnitName),
+            "create_user_constant" => client.CreateUserConstantAsync(op.PlcName, op.TableName!, op.FolderPath, op.Name!, op.DataType!, op.Value!, op.UnitName),
+            "update_user_constant" => client.UpdateUserConstantAsync(op.PlcName, op.TableName!, op.FolderPath, op.Name!, op.DataType, op.Value, op.UnitName),
+            "delete_user_constant" => client.DeleteUserConstantAsync(op.PlcName, op.TableName!, op.FolderPath, op.Name!, op.UnitName),
             "create_block" => client.CreateBlockAsync(op.BlockPath!, op.BlockType!, op.Language, op.ObEventClass),
             "delete_block" => client.DeleteBlockAsync(op.BlockPath!),
             "create_block_group" => client.CreateBlockGroupAsync(op.BlockPath!),
+            "create_software_unit" => client.CreateSoftwareUnitAsync(op.PlcName, op.UnitName!, op.Author, op.NamespacePreset, UnitComment(op)),
+            "update_software_unit" => client.UpdateSoftwareUnitAsync(op.PlcName, op.UnitName!, op.NewName, op.Author, op.NamespacePreset, UnitComment(op)),
+            "delete_software_unit" => client.DeleteSoftwareUnitAsync(op.PlcName, op.UnitName!),
+            "create_unit_relation" => client.CreateUnitRelationAsync(op.PlcName, op.UnitName!, op.RelatedObject!, op.RelationType!),
+            "delete_unit_relation" => client.DeleteUnitRelationAsync(op.PlcName, op.UnitName!, op.RelatedObject!),
             "delete_block_group" => client.DeleteBlockGroupAsync(op.BlockPath!),
             _ => Task.FromResult(WorkerCallResult.Fail(
                 WorkerFailureCategories.ValidationError,
@@ -87,4 +94,7 @@ public static class PlcWorkerInvoker
         => PlcFormatNames.TryNormalize(op.Operation, op.Format, out var format, out var error)
             ? client.UpdateTypeContentAsync(op.TypePath!, op.Content!, format: format, expectedContentHash: op.ExpectedContentHash)
             : Task.FromResult(WorkerCallResult.Fail(WorkerFailureCategories.ValidationError, error!));
+
+    private static List<SoftwareUnitTextInfo>? UnitComment(PlcOperationRequest op)
+        => op.Comment?.Select(text => new SoftwareUnitTextInfo { Culture = text.Culture, Text = text.Text }).ToList();
 }

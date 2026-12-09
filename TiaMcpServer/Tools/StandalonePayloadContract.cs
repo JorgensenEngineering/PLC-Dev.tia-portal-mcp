@@ -73,11 +73,12 @@ internal static class StandalonePayloadContract
 
     private static void ValidateCompile(CompileCheckReport report)
     {
-        if (report.Scope is not ("plc" or "block") || report.Plcs is null || report.Plcs.Count == 0
+        if (report.Scope is not ("plc" or "block" or "unit") || report.Plcs is null || report.Plcs.Count == 0
             || string.IsNullOrWhiteSpace(report.OverallState)
             || report.TotalErrorCount < 0 || report.TotalWarningCount < 0
-            || (report.Scope == "plc" && report.BlockPath is not null)
-            || (report.Scope == "block" && (string.IsNullOrWhiteSpace(report.BlockPath) || report.Plcs.Count != 1)))
+            || (report.Scope == "plc" && (report.BlockPath is not null || report.UnitName is not null))
+            || (report.Scope == "block" && (string.IsNullOrWhiteSpace(report.BlockPath) || report.UnitName is not null || report.Plcs.Count != 1))
+            || (report.Scope == "unit" && (string.IsNullOrWhiteSpace(report.UnitName) || report.BlockPath is not null || report.Plcs.Count != 1)))
             throw new JsonException();
 
         long errors = 0, warnings = 0;
@@ -100,7 +101,7 @@ internal static class StandalonePayloadContract
 
         // Mirror only the producer's aggregation, not a guessed enum whitelist. Unknown states
         // remain evidence and are classified as unsuccessful by IsPassed even if aggregation says Success.
-        var expectedState = report.Scope == "block" ? report.Plcs[0].State
+        var expectedState = report.Scope is "block" or "unit" ? report.Plcs[0].State
             : report.Plcs.Any(plc => plc.State == "Error") ? "Error"
             : report.Plcs.Any(plc => plc.State == "Warning") ? "Warning" : "Success";
         if (report.OverallState != expectedState) throw new JsonException();

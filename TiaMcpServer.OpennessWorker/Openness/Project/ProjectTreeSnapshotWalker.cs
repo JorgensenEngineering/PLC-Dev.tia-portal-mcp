@@ -6,6 +6,7 @@ using Siemens.Engineering.SW.Tags;
 using Siemens.Engineering.SW.Types;
 using Siemens.Engineering.SW.Units;
 using TiaMcpServer.Contracts.Project;
+using TiaMcpServer.OpennessWorker.Openness.Infrastructure;
 using TiaMcpServer.OpennessWorker.Openness.Plc;
 
 namespace TiaMcpServer.OpennessWorker.Openness.Project;
@@ -100,14 +101,18 @@ public sealed class ProjectTreeSnapshotWalker
         catch (EngineeringException ex) { Skip(skipped, parent, ProjectTreeNodeTypes.SoftwareUnit, "software units", $"PLC software '{plcSoftware.Name}'", ex); }
         if (unitProvider is null) yield break;
 
-        foreach (PlcUnit unit in unitProvider.UnitGroup.Units)
+        foreach (var entry in SoftwareUnitLocator.Enumerate(unitProvider))
         {
+            var unit = entry.Unit;
             var unitPath = Down(parent, ProjectTreeNodeTypes.SoftwareUnit, unit.Name);
+            var details = new Dictionary<string, string> { ["UnitKind"] = entry.Kind };
+            AddNonBlankDetail(details, "Author", TryRead(() => unit.Author));
+            AddNonBlankDetail(details, "NamespacePreset", TryRead(() => unit.NamespacePreset));
             yield return new ProjectTreeNode
             {
                 Name = unit.Name,
                 NodeType = ProjectTreeNodeTypes.SoftwareUnit,
-                Details = null,
+                Details = details,
                 Children = new List<ProjectTreeNode>
                 {
                     WalkBlockGroup(unit.BlockGroup, unit.Name, unitPath, skipped),
@@ -159,7 +164,11 @@ public sealed class ProjectTreeSnapshotWalker
         AddNonBlankDetail(details, "HeaderVersion", block.HeaderVersion?.ToString());
         AddNonBlankDetail(details, "HeaderFamily", block.HeaderFamily);
         AddNonBlankDetail(details, "HeaderName", block.HeaderName);
-        if (softwareUnitName is not null) details["SoftwareUnit"] = softwareUnitName;
+        if (softwareUnitName is not null)
+        {
+            details["SoftwareUnit"] = softwareUnitName;
+            AddNonBlankDetail(details, "Namespace", TryRead(() => block.Namespace));
+        }
         if (isSystemBlock) details["IsSystemBlock"] = "true";
         return new ProjectTreeNode
         {
@@ -177,6 +186,19 @@ public sealed class ProjectTreeSnapshotWalker
             Details = details,
             Children = new List<ProjectTreeNode>()
         };
+    }
+
+    /// <summary>An optional detail read; a recoverable Openness failure omits the detail instead of the node.</summary>
+    private static string? TryRead(Func<string?> read)
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception ex) when (OpennessExceptions.IsRecoverablePropertyFailure(ex))
+        {
+            return null;
+        }
     }
 
     private static void AddNonBlankDetail(

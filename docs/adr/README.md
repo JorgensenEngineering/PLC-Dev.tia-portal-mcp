@@ -52,6 +52,7 @@ To add one, copy [TEMPLATE.md](TEMPLATE.md) to `NNNN-<slug>.md` with the next fr
 | [0027](0027-direct-project-lifecycle-apply.md) | Full-mode project lifecycle applies directly with execution admission checks | Accepted | write-safety | 2026-12-05 |  |
 | [0028](0028-write-preview-references.md) | Preview references restore exact write requests through normal apply | Accepted | write-safety | 2026-12-05 |  |
 | [0029](0029-target-tia-portal-v21-1.md) | This fork targets the TIA Portal V21.1 Openness API | Accepted | platform | 2026-12-09 |  |
+| [0030](0030-software-unit-support.md) | Standard and safety software units resolve through one locator, with Portal as the authority | Accepted | plc | 2026-12-09 |  |
 
 `Record` links an original plan or spec kept verbatim under `records/` because it holds material no ADR carries.
 

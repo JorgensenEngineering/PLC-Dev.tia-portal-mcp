@@ -755,8 +755,32 @@ while ((line = Console.In.ReadLine()) is not null)
                             DeviceName = "PLC_1_Device",
                             // Echoes the forwarded narrowing so the host test can see it reached the worker.
                             Tables = ReadField(line, "tableName") is { } tableName
-                                ? new List<TagTableInfo> { new() { Name = tableName, FolderPath = ReadField(line, "folderPath") ?? "/" } }
+                                ? new List<TagTableInfo>
+                                {
+                                    new() { Name = tableName, FolderPath = ReadField(line, "folderPath") ?? "/", UnitName = ReadField(line, "unitName") },
+                                }
                                 : new List<TagTableInfo>(),
+                        },
+                    },
+                })),
+                "list_software_units" => Success(WorkerJson.SerializePayload(new PlcSoftwareUnitInventoryInfo
+                {
+                    Plcs =
+                    {
+                        new PlcSoftwareUnitsPlcInfo
+                        {
+                            PlcName = ReadField(line, "plcName") ?? "PLC_1",
+                            DeviceName = "PLC_1_Device",
+                            Units =
+                            {
+                                new SoftwareUnitInfo
+                                {
+                                    Name = "Motion", Kind = SoftwareUnitKinds.Standard, Author = "Line team", NamespacePreset = "Line.Motion",
+                                    Comment = { new SoftwareUnitTextInfo { Culture = "en-US", Text = "Axis control" } },
+                                    Relations = { new SoftwareUnitRelationInfo { RelatedObject = "SafetyUnit", RelationType = "SoftwareUnit" } },
+                                },
+                                new SoftwareUnitInfo { Name = "SafetyUnit", Kind = SoftwareUnitKinds.Safety, Author = "", NamespacePreset = "" },
+                            },
                         },
                     },
                 })),

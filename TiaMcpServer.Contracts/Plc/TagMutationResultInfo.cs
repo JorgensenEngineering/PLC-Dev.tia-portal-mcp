@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace TiaMcpServer.Contracts.Plc;
 
 public class TagMutationResultInfo
@@ -9,6 +11,10 @@ public class TagMutationResultInfo
     public string? ProjectPath { get; set; }
 
     public string PlcName { get; set; } = string.Empty;
+
+    /// <summary>The software unit that owns the table; absent for a table under the PLC root.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? UnitName { get; set; }
 
     public string TableName { get; set; } = string.Empty;
 

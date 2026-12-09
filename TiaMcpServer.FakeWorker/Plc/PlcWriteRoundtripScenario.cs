@@ -24,6 +24,8 @@ namespace TiaMcpServer.FakeWorker.Plc;
 /// Creating the tag <c>RejectedByPortal</c>, or a block, block group or tag table whose name is taken, fails as Portal's own
 /// rejection (<c>engineering_rejected</c> with Siemens evidence): the worker no longer pre-checks those names.
 /// Creating a tag whose name the table already holds returns the live-captured Siemens document verbatim.
+/// PLC_1 has the standard unit <c>Motion</c> (relating to <c>SafetyUnit</c>) and the safety unit <c>SafetyUnit</c>;
+/// the safety unit cannot be deleted, and a taken unit name or a duplicate relation fails as Portal's rejection.
 /// Source comments <c>// fixture: shared-compile-errors</c>, <c>// fixture: shared-compile-worker-failure</c>,
 /// and <c>// fixture: shared-compile-malformed</c> select the corresponding later compile outcome on that PLC.
 /// </summary>
@@ -51,6 +53,7 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
         public List<TagTableInfo> Tables { get; } = new();
         public Group Root { get; } = new("Program blocks");
         public List<string> Types { get; } = new();
+        public List<SoftwareUnitInfo> Units { get; } = new();
     }
 
     private readonly List<Plc> _plcs = Fixture();
@@ -67,7 +70,7 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
         try
         {
             var response = Dispatch(request, fallbackProjectPath);
-            _wrote |= request.Method is not ("list_tag_tables" or "browse_project_tree_v3_snapshot" or "get_block_content" or "get_type_content" or "read_hardware_config" or "compile_check");
+            _wrote |= request.Method is not ("list_tag_tables" or "list_software_units" or "browse_project_tree_v3_snapshot" or "get_block_content" or "get_type_content" or "read_hardware_config" or "compile_check");
             return WithExecution(response);
         }
         catch (WorkerOperationException ex)
@@ -88,7 +91,9 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
         => method is "update_block_logic" or "update_type_content" or "create_block" or "delete_block"
             or "create_block_group" or "delete_block_group" or "create_tag_table" or "delete_tag_table"
             or "create_tag" or "update_tag" or "delete_tag" or "create_user_constant"
-            or "update_user_constant" or "delete_user_constant";
+            or "update_user_constant" or "delete_user_constant"
+            or "create_software_unit" or "update_software_unit" or "delete_software_unit"
+            or "create_unit_relation" or "delete_unit_relation";
 
     private string WithExecution(string document)
     {
@@ -102,13 +107,13 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
         => _execution = new PlcWriteExecutionInfo { Target = _execution?.Target, MutationState = PlcWriteMutationStates.Possible };
 
     private void Target(Plc plc, string kind, string? name = null, string? blockPath = null,
-        string? typePath = null, TagTableInfo? table = null)
+        string? typePath = null, TagTableInfo? table = null, string? unitName = null)
         => _execution = new PlcWriteExecutionInfo
         {
             MutationState = _execution?.MutationState ?? PlcWriteMutationStates.None,
             Target = new PlcWriteExecutionTargetInfo
             {
-                Kind = kind, DeviceName = plc.Device, PlcName = plc.Software,
+                Kind = kind, DeviceName = plc.Device, PlcName = plc.Software, UnitName = unitName ?? table?.UnitName,
                 FolderPath = table?.FolderPath, TableName = table?.Name, Name = name,
                 BlockPath = blockPath, TypePath = typePath,
             },
@@ -128,6 +133,13 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
                         PlcName = p.Software, DeviceName = p.Device, Tables = p.Tables,
                     }).ToList(),
                 }),
+                "list_software_units" => Ok(new PlcSoftwareUnitInventoryInfo
+                {
+                    Plcs = _plcs.Where(p => request.PlcName is null || Matches(p, request.PlcName)).Select(p => new PlcSoftwareUnitsPlcInfo
+                    {
+                        PlcName = p.Software, DeviceName = p.Device, Units = p.Units,
+                    }).ToList(),
+                }),
                 "browse_project_tree_v3_snapshot" => Tree(request, fallbackProjectPath),
                 "get_block_content" => Export(request),
                 "get_type_content" => ExportType(request),
@@ -135,6 +147,8 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
                 "update_type_content" => UpdateType(request),
                 "compile_check" => Compile(request),
                 "create_block" or "delete_block" or "create_block_group" or "delete_block_group" => BlockWrite(request),
+                "create_software_unit" or "update_software_unit" or "delete_software_unit"
+                    or "create_unit_relation" or "delete_unit_relation" => UnitWrite(request),
                 _ => TagWrite(request),
             };
 
@@ -163,6 +177,13 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
         system.Blocks.Add(("TCON", "FB", "STL", 65));
         plc1.Root.Groups.AddRange(new[] { motors, system });
         plc1.Types.Add("UDT_Settings");
+        plc1.Units.Add(new SoftwareUnitInfo
+        {
+            Name = "Motion", Kind = SoftwareUnitKinds.Standard, Author = "Line team", NamespacePreset = "",
+            Comment = { new SoftwareUnitTextInfo { Culture = "en-US", Text = "Axis control" } },
+            Relations = { new SoftwareUnitRelationInfo { RelatedObject = "SafetyUnit", RelationType = "SoftwareUnit" } },
+        });
+        plc1.Units.Add(new SoftwareUnitInfo { Name = "SafetyUnit", Kind = SoftwareUnitKinds.Safety, Author = "", NamespacePreset = "" });
 
         var plc2 = new Plc("PLC_2", "PLC_1");
         plc2.Tables.Add(new TagTableInfo
@@ -204,6 +225,11 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
                     Children = plc.Types.Select(t => new ProjectTreeNode { Name = t, NodeType = ProjectTreeNodeTypes.Type, Children = new() }).ToList() },
             },
         };
+        software.Children.AddRange(plc.Units.Select(unit => new ProjectTreeNode
+        {
+            Name = unit.Name, NodeType = ProjectTreeNodeTypes.SoftwareUnit,
+            Children = new() { new() { Name = "Program blocks", NodeType = ProjectTreeNodeTypes.BlockFolder, Children = new() } },
+        }));
         return JsonSerializer.Serialize(new WorkerResponse
         {
             Success = true,
@@ -515,6 +541,82 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
             TagName = request.Method.EndsWith("_tag", StringComparison.Ordinal) ? memberName : null,
             UserConstantName = isConstant ? memberName : null,
         });
+    }
+
+    private string UnitWrite(WorkerRequest request)
+    {
+        var plc = FindPlc(request.PlcName);
+        var unit = plc.Units.FirstOrDefault(u => Names.Equals(u.Name, request.UnitName));
+        var applied = new List<string>();
+        string? related = null, type = null;
+        switch (request.Method)
+        {
+            case "create_software_unit":
+                MutationBoundary();
+                if (unit is not null) throw PortalRejection("The software unit name is taken.");
+                plc.Units.Add(unit = new SoftwareUnitInfo { Name = request.UnitName!, Kind = SoftwareUnitKinds.Standard, Author = "", NamespacePreset = "" });
+                Target(plc, PlcNameRules.SoftwareUnit, unit.Name);
+                SetUnitProperties(unit, request, applied);
+                break;
+            case "update_software_unit":
+                Require(unit, "software unit");
+                Target(plc, PlcNameRules.SoftwareUnit, unit!.Name);
+                if (request.NewName is { } newName)
+                {
+                    MutationBoundary();
+                    unit.Name = newName;
+                    applied.Add("name");
+                    Target(plc, PlcNameRules.SoftwareUnit, unit.Name);
+                }
+                SetUnitProperties(unit, request, applied);
+                break;
+            case "delete_software_unit":
+                Require(unit, "software unit");
+                if (unit!.Kind == SoftwareUnitKinds.Safety)
+                    Throw(WorkerFailureCategories.TargetKindUnsupported, $"Software unit '{unit.Name}' is the safety unit; TIA Portal V21.1 Openness offers no delete for it.");
+                Target(plc, PlcNameRules.SoftwareUnit, unit.Name);
+                MutationBoundary();
+                plc.Units.Remove(unit);
+                plc.Tables.RemoveAll(t => Names.Equals(t.UnitName, unit.Name));
+                break;
+            case "create_unit_relation":
+                Require(unit, "software unit");
+                MutationBoundary();
+                if (unit!.Relations!.Any(r => Names.Equals(r.RelatedObject, request.RelatedObject))) throw PortalRejection("The relation already exists.");
+                unit.Relations!.Add(new SoftwareUnitRelationInfo { RelatedObject = request.RelatedObject!, RelationType = request.RelationType! });
+                (related, type) = (request.RelatedObject, request.RelationType);
+                Target(plc, PlcNameRules.UnitRelation, related, unitName: unit.Name);
+                break;
+            case "delete_unit_relation":
+                Require(unit, "software unit");
+                var relation = Require(unit!.Relations!.FirstOrDefault(r => Names.Equals(r.RelatedObject, request.RelatedObject)), "relation");
+                (related, type) = (relation.RelatedObject, relation.RelationType);
+                Target(plc, PlcNameRules.UnitRelation, related, unitName: unit.Name);
+                MutationBoundary();
+                unit.Relations!.Remove(relation);
+                break;
+        }
+
+        return Ok(new SoftwareUnitMutationResultInfo
+        {
+            Operation = request.Method, ProjectPath = request.ProjectPath, PlcName = plc.Software, UnitName = unit!.Name,
+            UnitKind = unit.Kind, RelatedObject = related, RelationType = type, AppliedProperties = applied,
+        });
+    }
+
+    private void SetUnitProperties(SoftwareUnitInfo unit, WorkerRequest request, List<string> applied)
+    {
+        if (request.Author is not null) { MutationBoundary(); unit.Author = request.Author; applied.Add("author"); }
+        if (request.NamespacePreset is not null) { MutationBoundary(); unit.NamespacePreset = request.NamespacePreset; applied.Add("namespacePreset"); }
+        if (request.UnitComment is not { Count: > 0 } comment) return;
+        foreach (var text in comment)
+        {
+            if (!Names.Equals(text.Culture, "en-US")) Throw(WorkerFailureCategories.TargetNotFound, $"Comment culture '{text.Culture}' is not a project language. Project languages: en-US.");
+            MutationBoundary();
+            unit.Comment!.RemoveAll(c => Names.Equals(c.Culture, text.Culture));
+            unit.Comment.Add(new SoftwareUnitTextInfo { Culture = text.Culture, Text = text.Text });
+        }
+        applied.Add("comment");
     }
 
     private (Plc Plc, Group Group, string Block, string Path) ResolveBlock(string blockPath)

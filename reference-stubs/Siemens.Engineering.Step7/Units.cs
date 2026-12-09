@@ -4,6 +4,7 @@ namespace Siemens.Engineering.SW.Units
 {
     public abstract class PlcUnit : global::Siemens.Engineering.SW.Units.PlcUnitBase, global::Siemens.Engineering.IEngineeringObject, global::Siemens.Engineering.IEngineeringInstance
     {
+        public void Delete() => throw new global::System.NotSupportedException();
         object global::Siemens.Engineering.IEngineeringObject.GetAttribute(string name) => throw new global::System.NotSupportedException();
         void global::Siemens.Engineering.IEngineeringObject.SetAttribute(string name, object value) => throw new global::System.NotSupportedException();
         global::System.Collections.Generic.IList<global::Siemens.Engineering.EngineeringAttributeInfo> global::Siemens.Engineering.IEngineeringObject.GetAttributeInfos() => throw new global::System.NotSupportedException();
@@ -15,7 +16,11 @@ namespace Siemens.Engineering.SW.Units
         public global::Siemens.Engineering.SW.ExternalSources.PlcExternalSourceSystemGroup ExternalSourceGroup { get => throw new global::System.NotSupportedException(); }
         public global::Siemens.Engineering.SW.Tags.PlcTagTableSystemGroup TagTableGroup { get => throw new global::System.NotSupportedException(); }
         public global::Siemens.Engineering.SW.Types.PlcTypeSystemGroup TypeGroup { get => throw new global::System.NotSupportedException(); }
-        public string Name { get => throw new global::System.NotSupportedException(); }
+        public string Name { get => throw new global::System.NotSupportedException(); set => throw new global::System.NotSupportedException(); }
+        public string Author { get => throw new global::System.NotSupportedException(); set => throw new global::System.NotSupportedException(); }
+        public string NamespacePreset { get => throw new global::System.NotSupportedException(); set => throw new global::System.NotSupportedException(); }
+        public global::Siemens.Engineering.MultilingualText Comment { get => throw new global::System.NotSupportedException(); }
+        public global::Siemens.Engineering.SW.Units.PlcUnitRelationComposition Relations { get => throw new global::System.NotSupportedException(); }
         object global::Siemens.Engineering.IEngineeringObject.GetAttribute(string name) => throw new global::System.NotSupportedException();
         void global::Siemens.Engineering.IEngineeringObject.SetAttribute(string name, object value) => throw new global::System.NotSupportedException();
         global::System.Collections.Generic.IList<global::Siemens.Engineering.EngineeringAttributeInfo> global::Siemens.Engineering.IEngineeringObject.GetAttributeInfos() => throw new global::System.NotSupportedException();
@@ -24,6 +29,8 @@ namespace Siemens.Engineering.SW.Units
     }
     public abstract class PlcUnitComposition : global::Siemens.Engineering.IEngineeringComposition, global::Siemens.Engineering.IEngineeringInstance, global::System.Collections.Generic.IEnumerable<global::Siemens.Engineering.SW.Units.PlcUnit>
     {
+        public global::Siemens.Engineering.SW.Units.PlcUnit Create(string name) => throw new global::System.NotSupportedException();
+        public global::Siemens.Engineering.SW.Units.PlcUnit Find(string name) => throw new global::System.NotSupportedException();
         public global::System.Collections.Generic.IEnumerator<global::Siemens.Engineering.SW.Units.PlcUnit> GetEnumerator() => throw new global::System.NotSupportedException();
         global::Siemens.Engineering.IEngineeringObject global::Siemens.Engineering.IEngineeringComposition.Create(global::System.Type type, global::System.Collections.Generic.IEnumerable<global::System.Collections.Generic.KeyValuePair<string, object>> parameters) => throw new global::System.NotSupportedException();
         global::Siemens.Engineering.IEngineeringObject global::Siemens.Engineering.IEngineeringInstance.Parent => throw new global::System.NotSupportedException();
@@ -40,10 +47,50 @@ namespace Siemens.Engineering.SW.Units
     public abstract class PlcUnitSystemGroup : global::Siemens.Engineering.IEngineeringObject, global::Siemens.Engineering.IEngineeringInstance, global::Siemens.Engineering.IEngineeringServiceProvider
     {
         public global::Siemens.Engineering.SW.Units.PlcUnitComposition Units { get => throw new global::System.NotSupportedException(); }
+        public global::Siemens.Engineering.SW.Units.PlcSafetyUnitComposition SafetyUnits { get => throw new global::System.NotSupportedException(); }
         object global::Siemens.Engineering.IEngineeringObject.GetAttribute(string name) => throw new global::System.NotSupportedException();
         void global::Siemens.Engineering.IEngineeringObject.SetAttribute(string name, object value) => throw new global::System.NotSupportedException();
         global::System.Collections.Generic.IList<global::Siemens.Engineering.EngineeringAttributeInfo> global::Siemens.Engineering.IEngineeringObject.GetAttributeInfos() => throw new global::System.NotSupportedException();
         global::Siemens.Engineering.IEngineeringObject global::Siemens.Engineering.IEngineeringInstance.Parent => throw new global::System.NotSupportedException();
         T global::Siemens.Engineering.IEngineeringServiceProvider.GetService<T>() => throw new global::System.NotSupportedException();
+    }
+    public abstract class PlcSafetyUnit : global::Siemens.Engineering.SW.Units.PlcUnitBase, global::Siemens.Engineering.IEngineeringObject, global::Siemens.Engineering.IEngineeringInstance
+    {
+        object global::Siemens.Engineering.IEngineeringObject.GetAttribute(string name) => throw new global::System.NotSupportedException();
+        void global::Siemens.Engineering.IEngineeringObject.SetAttribute(string name, object value) => throw new global::System.NotSupportedException();
+        global::System.Collections.Generic.IList<global::Siemens.Engineering.EngineeringAttributeInfo> global::Siemens.Engineering.IEngineeringObject.GetAttributeInfos() => throw new global::System.NotSupportedException();
+        global::Siemens.Engineering.IEngineeringObject global::Siemens.Engineering.IEngineeringInstance.Parent => throw new global::System.NotSupportedException();
+    }
+    public abstract class PlcSafetyUnitComposition : global::Siemens.Engineering.IEngineeringComposition, global::Siemens.Engineering.IEngineeringInstance, global::System.Collections.Generic.IEnumerable<global::Siemens.Engineering.SW.Units.PlcSafetyUnit>
+    {
+        public global::System.Collections.Generic.IEnumerator<global::Siemens.Engineering.SW.Units.PlcSafetyUnit> GetEnumerator() => throw new global::System.NotSupportedException();
+        global::Siemens.Engineering.IEngineeringObject global::Siemens.Engineering.IEngineeringComposition.Create(global::System.Type type, global::System.Collections.Generic.IEnumerable<global::System.Collections.Generic.KeyValuePair<string, object>> parameters) => throw new global::System.NotSupportedException();
+        global::Siemens.Engineering.IEngineeringObject global::Siemens.Engineering.IEngineeringInstance.Parent => throw new global::System.NotSupportedException();
+        global::System.Collections.IEnumerator global::System.Collections.IEnumerable.GetEnumerator() => throw new global::System.NotSupportedException();
+    }
+    public abstract class PlcUnitRelation : global::Siemens.Engineering.IEngineeringObject, global::Siemens.Engineering.IEngineeringInstance
+    {
+        public string RelatedObject { get => throw new global::System.NotSupportedException(); }
+        public global::Siemens.Engineering.SW.Units.UnitRelationType RelationType { get => throw new global::System.NotSupportedException(); }
+        public void Delete() => throw new global::System.NotSupportedException();
+        object global::Siemens.Engineering.IEngineeringObject.GetAttribute(string name) => throw new global::System.NotSupportedException();
+        void global::Siemens.Engineering.IEngineeringObject.SetAttribute(string name, object value) => throw new global::System.NotSupportedException();
+        global::System.Collections.Generic.IList<global::Siemens.Engineering.EngineeringAttributeInfo> global::Siemens.Engineering.IEngineeringObject.GetAttributeInfos() => throw new global::System.NotSupportedException();
+        global::Siemens.Engineering.IEngineeringObject global::Siemens.Engineering.IEngineeringInstance.Parent => throw new global::System.NotSupportedException();
+    }
+    public abstract class PlcUnitRelationComposition : global::Siemens.Engineering.IEngineeringComposition, global::Siemens.Engineering.IEngineeringInstance, global::System.Collections.Generic.IEnumerable<global::Siemens.Engineering.SW.Units.PlcUnitRelation>
+    {
+        public global::Siemens.Engineering.SW.Units.PlcUnitRelation Create(string relatedObject, global::Siemens.Engineering.SW.Units.UnitRelationType relationType) => throw new global::System.NotSupportedException();
+        public global::Siemens.Engineering.SW.Units.PlcUnitRelation Find(string relatedObject) => throw new global::System.NotSupportedException();
+        public global::System.Collections.Generic.IEnumerator<global::Siemens.Engineering.SW.Units.PlcUnitRelation> GetEnumerator() => throw new global::System.NotSupportedException();
+        global::Siemens.Engineering.IEngineeringObject global::Siemens.Engineering.IEngineeringComposition.Create(global::System.Type type, global::System.Collections.Generic.IEnumerable<global::System.Collections.Generic.KeyValuePair<string, object>> parameters) => throw new global::System.NotSupportedException();
+        global::Siemens.Engineering.IEngineeringObject global::Siemens.Engineering.IEngineeringInstance.Parent => throw new global::System.NotSupportedException();
+        global::System.Collections.IEnumerator global::System.Collections.IEnumerable.GetEnumerator() => throw new global::System.NotSupportedException();
+    }
+    public enum UnitRelationType : int
+    {
+        SoftwareUnit = 0,
+        NonUnitDB = 1,
+        TODB = 2
     }
 }

@@ -2,6 +2,7 @@ using TiaMcpServer.Contracts.CrossReferences;
 using TiaMcpServer.Contracts.Hmi;
 using TiaMcpServer.Contracts.Library;
 using TiaMcpServer.Contracts.Network;
+using TiaMcpServer.Contracts.Plc;
 using TiaMcpServer.Contracts.Project;
 using TiaMcpServer.Contracts.Vci;
 
@@ -143,6 +144,13 @@ public class WorkerRequest
 
     /// <summary>Forwarded by: every tag-table, tag, and user-constant operation.</summary>
     public string? FolderPath { get; set; }
+
+    /// <summary>
+    /// Forwarded by: list_tag_tables and every tag-table, tag, and user-constant operation. Selects
+    /// the software unit (standard or safety) whose tag tables are meant; null means the PLC root,
+    /// or for list_tag_tables the PLC root and every unit.
+    /// </summary>
+    public string? UnitName { get; set; }
 
     /// <summary>
     /// Forwarded by: create_tag, update_tag, delete_tag, create_user_constant,
@@ -382,8 +390,20 @@ public class WorkerRequest
     /// <summary>Forwarded by: create_project.</summary>
     public string? ProjectName { get; set; }
 
-    /// <summary>Forwarded by: create_project.</summary>
+    /// <summary>Forwarded by: create_project, create_software_unit, update_software_unit.</summary>
     public string? Author { get; set; }
+
+    /// <summary>Forwarded by: create_software_unit, update_software_unit.</summary>
+    public string? NamespacePreset { get; set; }
+
+    /// <summary>Forwarded by: create_software_unit, update_software_unit; per-culture comment texts to set.</summary>
+    public List<SoftwareUnitTextInfo>? UnitComment { get; set; }
+
+    /// <summary>Forwarded by: create_unit_relation, delete_unit_relation.</summary>
+    public string? RelatedObject { get; set; }
+
+    /// <summary>Forwarded by: create_unit_relation (SoftwareUnit, NonUnitDB or TODB).</summary>
+    public string? RelationType { get; set; }
 
     /// <summary>Forwarded by: create_project.</summary>
     public string? Comment { get; set; }

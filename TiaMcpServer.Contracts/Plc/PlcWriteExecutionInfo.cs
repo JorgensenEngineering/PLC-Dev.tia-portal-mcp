@@ -25,6 +25,8 @@ public static class PlcWriteExecutionMethods
         "create_tag_table", "delete_tag_table", "create_tag", "update_tag", "delete_tag",
         "create_user_constant", "update_user_constant", "delete_user_constant",
         "create_block", "delete_block", "create_block_group", "delete_block_group",
+        "create_software_unit", "update_software_unit", "delete_software_unit",
+        "create_unit_relation", "delete_unit_relation",
     };
 
     public static IReadOnlyCollection<string> All => Methods;
@@ -44,6 +46,14 @@ public sealed class PlcWriteExecutionTargetInfo
     public string Kind { get; set; } = string.Empty;
     public string DeviceName { get; set; } = string.Empty;
     public string PlcName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The software unit owning a tag-table or unit-relation target; absent at the PLC root, for a
+    /// software unit itself (its name is <see cref="Name"/>) and for blocks and types, whose paths
+    /// already carry the unit.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? UnitName { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? FolderPath { get; set; }

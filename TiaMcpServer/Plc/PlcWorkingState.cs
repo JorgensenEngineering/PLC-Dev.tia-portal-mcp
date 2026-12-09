@@ -17,9 +17,21 @@ namespace TiaMcpServer.Plc;
 /// </summary>
 internal sealed class PlcWorkingState
 {
-    private sealed record Table(string Folder, string Name, List<TagInfo> Tags, List<UserConstantInfo> Constants);
+    /// <summary>A tag table; <paramref name="Unit"/> is the owning software unit, null under the PLC root.</summary>
+    private sealed record Table(string? Unit, string Folder, string Name, List<TagInfo> Tags, List<UserConstantInfo> Constants);
 
     private sealed record Block(string Name, string Type, string? Language, bool IsSystem, int? Number);
+
+    /// <summary>A software unit as the preview knows it; a null property was unreadable.</summary>
+    private sealed class Unit(string name, string kind)
+    {
+        public string Name { get; set; } = name;
+        public string Kind { get; } = kind;
+        public string? Author { get; set; }
+        public string? NamespacePreset { get; set; }
+        public List<SoftwareUnitTextInfo>? Comment { get; set; }
+        public List<SoftwareUnitRelationInfo>? Relations { get; set; }
+    }
 
     private sealed record Group(string Name, string Path, Group? Parent, IReadOnlyList<ProjectTreeSelectorSegment> Selector, bool IsSystem)
     {
@@ -42,17 +54,28 @@ internal sealed class PlcWorkingState
     private readonly bool _hasTree;
     private readonly Group _root;
     private readonly Dictionary<string, Group> _unitRoots = new(Names);
+    private readonly Dictionary<string, ProjectTreeNode> _unitNodes = new(Names);
+    private readonly List<Unit>? _units;
+    private readonly bool _unitsComplete;
     private readonly IReadOnlyList<ProjectTreeSkippedNodeInfo> _skipped;
     private readonly IReadOnlyList<ProjectTreeSelectorSegment> _basePath;
     private readonly Dictionary<string, (int Sequence, string OperationId)> _touches = new(StringComparer.Ordinal);
     private int _sequence;
 
-    private PlcWorkingState(PlcTagInventoryPlcInfo plc, bool inventoryComplete, ProjectTreeObservation? tree)
+    private PlcWorkingState(PlcTagInventoryPlcInfo plc, bool inventoryComplete, ProjectTreeObservation? tree,
+        PlcSoftwareUnitsPlcInfo? units, bool unitsComplete)
     {
+        _units = units?.Units.Select(u => new Unit(u.Name, u.Kind)
+        {
+            Author = u.Author, NamespacePreset = u.NamespacePreset,
+            Comment = u.Comment?.Select(c => new SoftwareUnitTextInfo { Culture = c.Culture, Text = c.Text }).ToList(),
+            Relations = u.Relations?.Select(r => new SoftwareUnitRelationInfo { RelatedObject = r.RelatedObject, RelationType = r.RelationType }).ToList(),
+        }).ToList();
+        _unitsComplete = unitsComplete;
         _plc = plc.PlcName;
         _device = plc.DeviceName;
         _inventoryComplete = inventoryComplete;
-        _tables = plc.Tables.Select(t => new Table(NormalizeFolder(t.FolderPath), t.Name,
+        _tables = plc.Tables.Select(t => new Table(t.UnitName, NormalizeFolder(t.FolderPath), t.Name,
             t.Tags.Select(Copy).ToList(),
             t.UserConstants.Select(c => new UserConstantInfo { Name = c.Name, DataType = c.DataType, Value = c.Value }).ToList())).ToList();
 
@@ -65,26 +88,40 @@ internal sealed class PlcWorkingState
         var children = software?.Children ?? new List<ProjectTreeNode>();
         _root = OwnerRoot(children, $"{_plc}/Blocks", basePath);
         foreach (var unit in children.Where(c => c.NodeType == ProjectTreeNodeTypes.SoftwareUnit))
+        {
+            _unitNodes[unit.Name] = unit;
             _unitRoots[unit.Name] = OwnerRoot(unit.Children ?? new(), $"{_plc}/Units/{unit.Name}/Blocks",
                 basePath.Append(Segment(ProjectTreeNodeTypes.SoftwareUnit, unit.Name)).ToArray());
+        }
     }
 
     /// <param name="tree">The PLC's project tree, or null when no item of the call needs it (see <see cref="NeedsTree"/>).</param>
-    public static PlcWorkingState Create(PlcTagInventoryPlcInfo plc, bool inventoryComplete, ProjectTreeObservation? tree)
-        => new(plc, inventoryComplete, tree);
+    /// <param name="units">The PLC's software units, or null when no item of the call needs them (see <see cref="NeedsUnits"/>).</param>
+    public static PlcWorkingState Create(PlcTagInventoryPlcInfo plc, bool inventoryComplete, ProjectTreeObservation? tree,
+        PlcSoftwareUnitsPlcInfo? units = null, bool unitsComplete = true)
+        => new(plc, inventoryComplete, tree, units, unitsComplete);
+
+    /// <summary>The five software-unit and unit-relation writes resolve against the unit inventory.</summary>
+    public static bool NeedsUnits(PlcOperationRequest item) => IsUnitOperation(item.Operation);
+
+    private static bool IsUnitOperation(string operation)
+        => operation is "create_software_unit" or "update_software_unit" or "delete_software_unit"
+            or "create_unit_relation" or "delete_unit_relation";
 
     /// <summary>
     /// Block deletes resolve their target and enumerate what they remove from the tree; an OB create
     /// uses the OB inventory to describe automatic number allocation. Actual apply does not read this state.
     /// </summary>
     public static bool NeedsTree(PlcOperationRequest item)
-        => item.Operation is "delete_block" or "delete_block_group" || item.Operation == "create_block" && IsOb(item);
+        => item.Operation is "delete_block" or "delete_block_group" or "delete_software_unit" || item.Operation == "create_block" && IsOb(item);
 
     public PlcResolution Resolve(PlcOperationRequest item)
     {
         var guards = new List<FiredGuard>();
         if (!_inventoryComplete)
             guards.Add(Fire(StateUnverifiable, item, $"The tag inventory is incomplete, so the state of PLC '{_plc}' cannot be verified. Inspect the list_tag_tables messages."));
+        if (IsUnitOperation(item.Operation) && !_unitsComplete)
+            guards.Add(Fire(StateUnverifiable, item, $"The software-unit inventory of PLC '{_plc}' is incomplete, so its units cannot be verified. Inspect the list_software_units messages."));
         try
         {
             return new PlcResolution(ResolveEffect(item, guards), guards, null);
@@ -128,11 +165,15 @@ internal sealed class PlcWorkingState
         var tableOperation = item.Operation.Contains("tag_table", StringComparison.Ordinal);
         var target = item switch
         {
+            _ when item.Operation is "create_unit_relation" or "delete_unit_relation" => new PlcTargetIdentity(PlcNameRules.UnitRelation,
+                plcName, deviceName, null, null, item.RelatedObject, null, null, item.UnitName),
+            _ when IsUnitOperation(item.Operation) => new PlcTargetIdentity(PlcNameRules.SoftwareUnit,
+                plcName, deviceName, null, null, item.UnitName, null, null),
             { BlockPath: { } path } => new PlcTargetIdentity(item.Operation.Contains("group", StringComparison.Ordinal) ? PlcNameRules.BlockGroup : PlcNameRules.Block,
                 plcName, deviceName, null, null, path.Split('/')[^1], path, null),
             { TypePath: { } type } => new PlcTargetIdentity("Type", plcName, deviceName, null, null, type.Split('/')[^1], null, type),
             _ => new PlcTargetIdentity(tableOperation ? PlcNameRules.TagTable : item.Operation.Contains("user_constant", StringComparison.Ordinal) ? PlcNameRules.UserConstant : PlcNameRules.Tag,
-                plcName, deviceName, NormalizeFolder(item.FolderPath), item.TableName, tableOperation ? null : item.Name, null, null),
+                plcName, deviceName, NormalizeFolder(item.FolderPath), item.TableName, tableOperation ? null : item.Name, null, null, UnitOf(item)),
         };
         return new PlcWriteEffect(item.Operation, target, Array.Empty<PlcFieldChange>(), null, null, null, null);
     }
@@ -142,7 +183,7 @@ internal sealed class PlcWorkingState
         switch (item.Operation)
         {
             case "create_tag_table":
-                _tables.Add(new Table(NormalizeFolder(item.FolderPath), item.TableName!, new(), new()));
+                _tables.Add(new Table(UnitOf(item), NormalizeFolder(item.FolderPath), item.TableName!, new(), new()));
                 Touch(TableKey(item.TableName!), item);
                 break;
             case "delete_tag_table":
@@ -216,6 +257,62 @@ internal sealed class PlcWorkingState
                 foreach (var g in Descendants(doomed).Prepend(doomed)) Touch(GroupKey(g.Path), item);
                 foreach (var b in DescendantBlocks(doomed)) Touch(CpuKey(b.Block.Name), item);
                 break;
+            case "create_software_unit":
+                RequireUnits(item).Add(new Unit(item.UnitName!, SoftwareUnitKinds.Standard)
+                {
+                    Author = item.Author ?? string.Empty, NamespacePreset = item.NamespacePreset ?? string.Empty,
+                    Comment = item.Comment?.Select(t => new SoftwareUnitTextInfo { Culture = t.Culture, Text = t.Text }).ToList() ?? new(),
+                    Relations = new(),
+                });
+                if (_hasTree)
+                {
+                    // A unit created in this call is empty, so a later delete describes it completely.
+                    var created = new ProjectTreeNode { NodeType = ProjectTreeNodeTypes.SoftwareUnit, Name = item.UnitName!, Children = new() };
+                    _unitNodes[item.UnitName!] = created;
+                    _unitRoots[item.UnitName!] = OwnerRoot(created.Children, $"{_plc}/Units/{item.UnitName}/Blocks",
+                        _basePath.Append(Segment(ProjectTreeNodeTypes.SoftwareUnit, item.UnitName!)).ToArray());
+                }
+                Touch(UnitKey(item.UnitName!), item);
+                break;
+            case "update_software_unit":
+                var updated = RequireUnit(item);
+                updated.Author = item.Author ?? updated.Author;
+                updated.NamespacePreset = item.NamespacePreset ?? updated.NamespacePreset;
+                foreach (var text in item.Comment ?? Array.Empty<PlcUnitText>())
+                {
+                    updated.Comment?.RemoveAll(c => Names.Equals(c.Culture, text.Culture));
+                    updated.Comment?.Add(new SoftwareUnitTextInfo { Culture = text.Culture, Text = text.Text });
+                }
+                if (item.NewName is { } unitNewName)
+                {
+                    Touch(UnitKey(updated.Name), item);
+                    RenameUnit(updated, unitNewName);
+                    Touch(UnitKey(unitNewName), item);
+                }
+                break;
+            case "delete_software_unit":
+                var deleted = RequireUnit(item);
+                RequireUnits(item).Remove(deleted);
+                foreach (var table in _tables.Where(t => Names.Equals(t.Unit, deleted.Name)).ToArray())
+                {
+                    _tables.Remove(table);
+                    Touch(TableKey(table.Name), item);
+                }
+                _unitRoots.Remove(deleted.Name);
+                _unitNodes.Remove(deleted.Name);
+                Touch(UnitKey(deleted.Name), item);
+                break;
+            case "create_unit_relation":
+                var owner = RequireUnit(item);
+                owner.Relations?.Add(new SoftwareUnitRelationInfo { RelatedObject = item.RelatedObject!, RelationType = item.RelationType! });
+                Touch(RelationKey(owner.Name, item.RelatedObject!), item);
+                break;
+            case "delete_unit_relation":
+                var relationOwner = RequireUnit(item);
+                var relation = RequireRelation(item, relationOwner);
+                relationOwner.Relations!.Remove(relation);
+                Touch(RelationKey(relationOwner.Name, relation.RelatedObject), item);
+                break;
         }
     }
 
@@ -224,8 +321,10 @@ internal sealed class PlcWorkingState
     {
         IEnumerable<string> keys = target.Kind switch
         {
-            PlcNameRules.Tag or PlcNameRules.UserConstant => new[] { CpuKey(target.Name!), TableKey(target.TableName!) },
-            PlcNameRules.TagTable => new[] { TableKey(target.TableName!) },
+            PlcNameRules.Tag or PlcNameRules.UserConstant => new[] { CpuKey(target.Name!), TableKey(target.TableName!) }.Concat(OwnerKeys(target.UnitName)),
+            PlcNameRules.TagTable => new[] { TableKey(target.TableName!) }.Concat(OwnerKeys(target.UnitName)),
+            PlcNameRules.SoftwareUnit => new[] { UnitKey(target.Name!) },
+            PlcNameRules.UnitRelation => new[] { UnitKey(target.UnitName!), RelationKey(target.UnitName!, target.Name!) },
             PlcNameRules.Block => GroupKeys(ParentPath(target.BlockPath!)).Append(CpuKey(target.Name!)),
             PlcNameRules.BlockGroup => GroupKeys(target.BlockPath!),
             _ => Array.Empty<string>(),
@@ -241,13 +340,13 @@ internal sealed class PlcWorkingState
             case "create_tag_table":
             {
                 var folder = NormalizeFolder(item.FolderPath);
-                return Effect(item, new(PlcNameRules.TagTable, _plc, _device, folder, item.TableName, null, null, null), Change("tableName", null, item.TableName), folder);
+                return Effect(item, new(PlcNameRules.TagTable, _plc, _device, folder, item.TableName, null, null, null, UnitOf(item)), Change("tableName", null, item.TableName), folder);
             }
             case "delete_tag_table":
             {
                 var table = RequireTable(item);
                 if (table.Tags.Count + table.Constants.Count > 0)
-                    guards.Add(Fire(DeletesTableContents, item, $"Deleting tag table '{table.Name}' in '{table.Folder}' removes {table.Tags.Count} tags and {table.Constants.Count} user constants."));
+                    guards.Add(Fire(DeletesTableContents, item, $"Deleting tag table '{table.Name}' in {Where(table)} removes {table.Tags.Count} tags and {table.Constants.Count} user constants."));
                 return Effect(item, TableTarget(table), Array.Empty<PlcFieldChange>(), null, new(table.Tags.Count, table.Constants.Count, Array.Empty<string>(), Array.Empty<string>(), null, null));
             }
             case "create_tag":
@@ -348,6 +447,36 @@ internal sealed class PlcWorkingState
                 var address = PlcTypeAddress.Parse(item.TypePath!);
                 return Effect(item, new("Type", _plc, _device, null, null, address.TypeName, null, item.TypePath), Array.Empty<PlcFieldChange>(), null);
             }
+            case "create_software_unit":
+                // Portal decides name collisions across both unit kinds; the preview does not check them.
+                return Effect(item, UnitTarget(item.UnitName!), Change("name", null, item.UnitName)
+                    .Concat(Change("author", null, item.Author)).Concat(Change("namespacePreset", null, item.NamespacePreset))
+                    .Concat(CommentChanges(item, null)).ToArray(), null);
+            case "update_software_unit":
+            {
+                var unit = RequireUnit(item);
+                if (item.Author is not null && unit.Author is null || item.NamespacePreset is not null && unit.NamespacePreset is null
+                    || item.Comment is not null && unit.Comment is null)
+                    guards.Add(Fire(StateUnverifiable, item, $"A property of software unit '{unit.Name}' that this item sets is unreadable, so the value it replaces cannot be described."));
+                return Effect(item, UnitTarget(unit.Name), Change("name", unit.Name, item.NewName)
+                    .Concat(Change("author", unit.Author, item.Author)).Concat(Change("namespacePreset", unit.NamespacePreset, item.NamespacePreset))
+                    .Concat(CommentChanges(item, unit)).ToArray(), null);
+            }
+            case "delete_software_unit":
+                return ResolveUnitDeletion(item, RequireUnit(item), guards);
+            case "create_unit_relation":
+            {
+                // Portal refuses a duplicate relation and accepts a target that does not exist.
+                var unit = RequireUnit(item);
+                return Effect(item, RelationTarget(unit.Name, item.RelatedObject!),
+                    Change("relatedObject", null, item.RelatedObject).Concat(Change("relationType", null, item.RelationType)).ToArray(), null);
+            }
+            case "delete_unit_relation":
+            {
+                var unit = RequireUnit(item);
+                var relation = RequireRelation(item, unit);
+                return Effect(item, RelationTarget(unit.Name, relation.RelatedObject), Array.Empty<PlcFieldChange>(), null);
+            }
             default:
                 throw new ResolutionException(WorkerFailureCategories.ValidationError, $"Unsupported PLC write operation '{item.Operation}'.");
         }
@@ -356,9 +485,14 @@ internal sealed class PlcWorkingState
     private Table RequireTable(PlcOperationRequest item)
     {
         var folder = NormalizeFolder(item.FolderPath);
-        return _tables.FirstOrDefault(t => Names.Equals(t.Folder, folder) && Names.Equals(t.Name, item.TableName))
-            ?? throw NotFound(item, $"tag table '{item.TableName}' was not found in '{folder}' of PLC '{_plc}'.", !_inventoryComplete);
+        var unit = UnitOf(item);
+        var where = unit is null ? $"'{folder}' of PLC '{_plc}'" : $"'{folder}' of software unit '{unit}' in PLC '{_plc}'";
+        return _tables.FirstOrDefault(t => Names.Equals(t.Unit, unit) && Names.Equals(t.Folder, folder) && Names.Equals(t.Name, item.TableName))
+            ?? throw NotFound(item, $"tag table '{item.TableName}' was not found in {where}.", !_inventoryComplete);
     }
+
+    /// <summary>The software unit an item selects; null (blank included) means the PLC root.</summary>
+    private static string? UnitOf(PlcOperationRequest item) => string.IsNullOrWhiteSpace(item.UnitName) ? null : item.UnitName;
 
     private TagInfo RequireTag(PlcOperationRequest item, Table table)
         => table.Tags.FirstOrDefault(t => Names.Equals(t.Name, item.Name))
@@ -368,6 +502,76 @@ internal sealed class PlcWorkingState
         => table.Constants.FirstOrDefault(c => Names.Equals(c.Name, item.Name))
             ?? throw NotFound(item, $"user constant '{item.Name}' was not found in tag table '{table.Name}'.", !_inventoryComplete);
 
+    private PlcWriteEffect ResolveUnitDeletion(PlcOperationRequest item, Unit unit, List<FiredGuard> guards)
+    {
+        if (unit.Kind == SoftwareUnitKinds.Safety)
+            throw new ResolutionException(WorkerFailureCategories.TargetKindUnsupported,
+                $"Operation '{item.OperationId}': software unit '{unit.Name}' is the safety unit; TIA Portal V21.1 Openness offers no delete for it.");
+        RequireTree(item);
+        var tables = _tables.Where(t => Names.Equals(t.Unit, unit.Name)).ToArray();
+        var tags = tables.Sum(t => t.Tags.Count);
+        var constants = tables.Sum(t => t.Constants.Count);
+        var root = _unitRoots.GetValueOrDefault(unit.Name);
+        var blocks = root is null ? Array.Empty<string>() : DescendantBlocks(root).Select(b => $"{b.Group.Path}/{b.Block.Name}").ToArray();
+        var groups = root is null ? Array.Empty<string>() : Descendants(root).Select(g => g.Path).ToArray();
+        var types = _unitNodes.TryGetValue(unit.Name, out var node) ? CountTypes(node) : 0;
+        var relations = unit.Relations is null ? "its relations (unreadable)" : $"{unit.Relations.Count} relations";
+        if (blocks.Length + groups.Length + types + tables.Length + (unit.Relations?.Count ?? 1) > 0)
+            guards.Add(Fire(DeletesUnitContents, item, $"Deleting software unit '{unit.Name}' removes {blocks.Length} blocks, {groups.Length} block groups, {types} types, "
+                + $"{tables.Length} tag tables ({tags} tags, {constants} user constants) and {relations}; the full block list is in the effect's removes."));
+
+        var unitSelector = _basePath.Append(Segment(ProjectTreeNodeTypes.SoftwareUnit, unit.Name)).ToArray();
+        if (node is null || unit.Relations is null || _skipped.Any(s => StartsWith(s.ParentPath, unitSelector)))
+            guards.Add(Fire(StateUnverifiable, item, $"Part of software unit '{unit.Name}' could not be read, so what the delete removes cannot be described completely."));
+
+        var units = RequireUnits(item);
+        var incoming = units.Where(u => !ReferenceEquals(u, unit) && u.Relations?.Any(r => Names.Equals(r.RelatedObject, unit.Name)) == true)
+            .Select(u => $"'{u.Name}'").ToArray();
+        if (incoming.Length > 0)
+            guards.Add(Fire(UnitHasIncomingRelations, item, $"Software units {string.Join(", ", incoming)} have relations to '{unit.Name}'; Portal deletes the unit and leaves those relations in place."));
+        if (units.Any(u => !ReferenceEquals(u, unit) && u.Relations is null))
+            guards.Add(Fire(StateUnverifiable, item, $"The relations of another software unit are unreadable, so relations to '{unit.Name}' cannot be ruled out."));
+
+        return Effect(item, UnitTarget(unit.Name), Array.Empty<PlcFieldChange>(), null,
+            new(tags, constants, blocks, groups, null, null));
+    }
+
+    private static int CountTypes(ProjectTreeNode node)
+        => (node.Children ?? new()).Sum(child => (child.NodeType == ProjectTreeNodeTypes.Type ? 1 : 0) + CountTypes(child));
+
+    /// <summary>The unit inventory; a planner defect, never a caller error, when an item needing it was planned without it.</summary>
+    private List<Unit> RequireUnits(PlcOperationRequest item)
+        => _units ?? throw new InvalidOperationException($"Operation '{item.OperationId}' ({item.Operation}) needs the software units of PLC '{_plc}', which were not read.");
+
+    private Unit RequireUnit(PlcOperationRequest item)
+        => RequireUnits(item).FirstOrDefault(u => Names.Equals(u.Name, item.UnitName))
+            ?? throw NotFound(item, $"software unit '{item.UnitName}' was not found in PLC '{_plc}'.", !_unitsComplete);
+
+    private SoftwareUnitRelationInfo RequireRelation(PlcOperationRequest item, Unit unit)
+        => (unit.Relations ?? throw NotFound(item, $"the relations of software unit '{unit.Name}' could not be read.", hidden: true))
+            .FirstOrDefault(r => Names.Equals(r.RelatedObject, item.RelatedObject))
+            ?? throw NotFound(item, $"software unit '{unit.Name}' has no relation to '{item.RelatedObject}'.");
+
+    private void RenameUnit(Unit unit, string newName)
+    {
+        for (var index = 0; index < _tables.Count; index++)
+            if (Names.Equals(_tables[index].Unit, unit.Name))
+                _tables[index] = _tables[index] with { Unit = newName };
+        // Block-group paths keep the old unit name; only later lookups by unit name are re-keyed.
+        if (_unitRoots.Remove(unit.Name, out var root)) _unitRoots[newName] = root;
+        if (_unitNodes.Remove(unit.Name, out var node)) _unitNodes[newName] = node;
+        unit.Name = newName;
+    }
+
+    private static IEnumerable<PlcFieldChange> CommentChanges(PlcOperationRequest item, Unit? unit)
+        => (item.Comment ?? Array.Empty<PlcUnitText>()).Select(text => new PlcFieldChange($"comment[{text.Culture}]",
+            unit?.Comment?.FirstOrDefault(c => Names.Equals(c.Culture, text.Culture))?.Text, text.Text));
+
+    private PlcTargetIdentity UnitTarget(string name) => new(PlcNameRules.SoftwareUnit, _plc, _device, null, null, name, null, null);
+
+    private PlcTargetIdentity RelationTarget(string unit, string relatedObject)
+        => new(PlcNameRules.UnitRelation, _plc, _device, null, null, relatedObject, null, null, unit);
+
     private void AddressOverlapGuard(PlcOperationRequest item, TagInfo? self, List<FiredGuard> guards)
     {
         var wanted = NormalizeAddress(item.LogicalAddress);
@@ -375,7 +579,7 @@ internal sealed class PlcWorkingState
         var other = _tables.SelectMany(t => t.Tags.Select(tag => (Table: t, Tag: tag)))
             .FirstOrDefault(x => !ReferenceEquals(x.Tag, self) && wanted.Length > 0 && NormalizeAddress(x.Tag.LogicalAddress) == wanted);
         if (other.Tag is not null)
-            guards.Add(Fire(AddressOverlap, item, $"Logical address '{item.LogicalAddress}' is already used by tag '{other.Tag.Name}' in '{TablePath(other.Table)}'."));
+            guards.Add(Fire(AddressOverlap, item, $"Logical address '{item.LogicalAddress}' is already used by tag '{other.Tag.Name}' in '{TablePath(other.Table)}'{(other.Table.Unit is null ? string.Empty : $" of software unit '{other.Table.Unit}'")}."));
     }
 
     private (Group Group, Block Block) FindBlock(PlcOperationRequest item, BlockAddress address, List<FiredGuard>? guards = null)
@@ -490,9 +694,9 @@ internal sealed class PlcWorkingState
     private PlcWriteEffect Effect(PlcOperationRequest item, PlcTargetIdentity target, IReadOnlyList<PlcFieldChange> changes, string? placement, PlcRemoval? removes = null)
         => new(item.Operation, target, changes, placement, removes, null, null);
 
-    private PlcTargetIdentity TableTarget(Table table) => new(PlcNameRules.TagTable, _plc, _device, table.Folder, table.Name, null, null, null);
+    private PlcTargetIdentity TableTarget(Table table) => new(PlcNameRules.TagTable, _plc, _device, table.Folder, table.Name, null, null, null, table.Unit);
 
-    private PlcTargetIdentity MemberTarget(string kind, Table table, string name) => new(kind, _plc, _device, table.Folder, table.Name, name, null, null);
+    private PlcTargetIdentity MemberTarget(string kind, Table table, string name) => new(kind, _plc, _device, table.Folder, table.Name, name, null, null, table.Unit);
 
     private static PlcFieldChange[] Change(string field, string? current, string? requested)
         => requested is null ? Array.Empty<PlcFieldChange>() : new[] { new PlcFieldChange(field, current, requested) };
@@ -525,9 +729,17 @@ internal sealed class PlcWorkingState
 
     private static string TablePath(Table table) => table.Folder == "/" ? "/" + table.Name : $"{table.Folder}/{table.Name}";
 
+    private static string Where(Table table) => table.Unit is null ? $"'{table.Folder}'" : $"'{table.Folder}' of software unit '{table.Unit}'";
+
     private static string CpuKey(string name) => "cpu:" + name.ToUpperInvariant();
 
     private static string TableKey(string name) => "table:" + name.ToUpperInvariant();
+
+    private static string UnitKey(string name) => "unit:" + name.ToUpperInvariant();
+
+    private static string RelationKey(string unit, string relatedObject) => $"relation:{unit.ToUpperInvariant()}/{relatedObject.ToUpperInvariant()}";
+
+    private static IEnumerable<string> OwnerKeys(string? unit) => unit is null ? Array.Empty<string>() : new[] { UnitKey(unit) };
 
     private static string GroupKey(string path) => "group:" + path.ToUpperInvariant();
 

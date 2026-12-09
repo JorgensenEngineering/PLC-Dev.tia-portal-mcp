@@ -166,7 +166,7 @@ public sealed class PlcGuardedWriteMcpTests
         var previewRoot = CanonicalToolDocument.Read(preview);
         Assert.False(preview.IsError == true);
         Assert.True(previewRoot.GetProperty("success").GetBoolean(), previewRoot.GetRawText());
-        Assert.Equal("3.0", previewRoot.GetProperty("contractVersion").GetString());
+        Assert.Equal("3.1", previewRoot.GetProperty("contractVersion").GetString());
         Assert.Equal("preview", previewRoot.GetProperty("phase").GetString());
         var effect = Assert.Single(previewRoot.GetProperty("effects").EnumerateArray()).GetProperty("effect");
         Assert.Equal("patch_block_logic", effect.GetProperty("operation").GetString());
@@ -239,7 +239,7 @@ public sealed class PlcGuardedWriteMcpTests
 
         var root = CanonicalToolDocument.Read(reply);
         Assert.False(reply.IsError == true);
-        Assert.Equal("3.0", root.GetProperty("contractVersion").GetString());
+        Assert.Equal("3.1", root.GetProperty("contractVersion").GetString());
         Assert.False(root.GetProperty("success").GetBoolean(), root.GetRawText());
         Assert.Equal("succeeded", Assert.Single(root.GetProperty("batch").GetProperty("operations").EnumerateArray())
             .GetProperty("status").GetString());
@@ -539,7 +539,7 @@ public sealed class PlcGuardedWriteMcpTests
         Assert.False(reply.IsError == true);
         Assert.True(root.GetProperty("success").GetBoolean(), root.GetRawText());
         Assert.Equal(dryRun == true ? "preview" : "applied", root.GetProperty("phase").GetString());
-        Assert.Equal("3.0", root.GetProperty("contractVersion").GetString());
+        Assert.Equal("3.1", root.GetProperty("contractVersion").GetString());
         Assert.Equal(0, prompts);
         Assert.Equal(dryRun != true, requests.Methods().Contains("create_tag"));
         Assert.Single(NetworkGuardedWriteMcpTests.AuditLines(audit.Path));

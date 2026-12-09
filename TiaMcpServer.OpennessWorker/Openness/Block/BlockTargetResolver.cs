@@ -105,7 +105,7 @@ internal static class BlockTargetResolver
                 plcSoftware.ExternalSourceGroup);
         }
 
-        PlcUnit unit = FindSoftwareUnit(plcSoftware, address.UnitName!);
+        var unit = SoftwareUnitLocator.Find(plcSoftware, address.UnitName!).Unit;
         return new ResolvedBlockOwner(
             "SoftwareUnit",
             plcSoftware.Name,
@@ -113,25 +113,6 @@ internal static class BlockTargetResolver
             $"{plcSoftware.Name}/Units/{unit.Name}/Blocks",
             unit.BlockGroup,
             unit.ExternalSourceGroup);
-    }
-
-    private static PlcUnit FindSoftwareUnit(PlcSoftware plcSoftware, string unitName)
-    {
-        PlcUnitProvider? unitProvider = plcSoftware.GetService<PlcUnitProvider>();
-        if (unitProvider is null)
-        {
-            throw new WorkerOperationException(WorkerFailureCategories.TargetNotFound, $"PLC software '{plcSoftware.Name}' does not expose software units.");
-        }
-
-        foreach (PlcUnit unit in unitProvider.UnitGroup.Units)
-        {
-            if (string.Equals(unit.Name, unitName, StringComparison.OrdinalIgnoreCase))
-            {
-                return unit;
-            }
-        }
-
-        throw new WorkerOperationException(WorkerFailureCategories.TargetNotFound, $"Software Unit '{unitName}' not found in PLC software '{plcSoftware.Name}'.");
     }
 
     internal static PlcBlockGroup FindBlockGroup(
@@ -178,8 +159,8 @@ internal static class BlockTargetResolver
     }
 
     /// <summary>
-    /// The PLC itself, then each of its software units — every scope that owns both a block tree
-    /// and its own external source group.
+    /// The PLC itself, then each of its software units (standard, then safety) — every scope that
+    /// owns both a block tree and its own external source group.
     /// </summary>
     internal static IEnumerable<ResolvedBlockOwner> EnumerateOwners(PlcSoftware plcSoftware)
     {
@@ -191,14 +172,9 @@ internal static class BlockTargetResolver
             plcSoftware.BlockGroup,
             plcSoftware.ExternalSourceGroup);
 
-        PlcUnitProvider? unitProvider = plcSoftware.GetService<PlcUnitProvider>();
-        if (unitProvider is null)
+        foreach (var entry in SoftwareUnitLocator.Enumerate(plcSoftware))
         {
-            yield break;
-        }
-
-        foreach (PlcUnit unit in unitProvider.UnitGroup.Units)
-        {
+            var unit = entry.Unit;
             yield return new ResolvedBlockOwner(
                 "SoftwareUnit",
                 plcSoftware.Name,

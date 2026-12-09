@@ -95,6 +95,19 @@ public sealed class StandaloneCompileToolTests
         Assert.Equal(JsonValueKind.Null, root.GetProperty("result").ValueKind);
     }
 
+    [Theory]
+    [InlineData(" ", null)]
+    [InlineData("Motion", "PLC_1/Main")]
+    public async Task InvalidUnitSelection_IsAValidationRejectionBeforeTheWorker(string unitName, string? blockPath)
+    {
+        using var client = new OpennessWorkerClient(new ProjectSessionBinding(null), null,
+            workerExecutablePath: "worker-must-not-start.exe", accessPolicy: new OperationAccessPolicy(McpAccessMode.ReadWrite));
+        var response = await ProjectEngineeringTools.CompileCheck(client, blockPath: blockPath, unitName: unitName);
+        var root = CanonicalToolDocument.Read(response);
+        Assert.True(((CallToolResult)(object)response).IsError);
+        Assert.Equal("validation_error", root.GetProperty("error").GetProperty("category").GetString());
+    }
+
     [Fact]
     public async Task IdentityFailureAfterCompilation_IsAnAttemptedFailure()
     {

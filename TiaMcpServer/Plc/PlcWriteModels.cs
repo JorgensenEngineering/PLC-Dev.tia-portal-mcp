@@ -20,7 +20,11 @@ public sealed record PlcWriteEffect(
     PlcContentDiffEvidence? ContentDiff,
     string? DependsOn);
 
-/// <summary>Kind is Tag, UserConstant, TagTable, Block, BlockGroup or Type; inapplicable members are null.</summary>
+/// <summary>
+/// Kind is Tag, UserConstant, TagTable, Block, BlockGroup or Type; inapplicable members are null.
+/// <see cref="UnitName"/> names the software unit owning a tag-table target and is omitted at the PLC
+/// root and for blocks and types, whose paths carry the unit.
+/// </summary>
 public sealed record PlcTargetIdentity(
     string Kind,
     string PlcName,
@@ -29,7 +33,8 @@ public sealed record PlcTargetIdentity(
     string? TableName,
     string? Name,
     string? BlockPath,
-    string? TypePath);
+    string? TypePath,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? UnitName = null);
 
 public sealed record PlcFieldChange(string Field, string? Current, string? Requested);
 

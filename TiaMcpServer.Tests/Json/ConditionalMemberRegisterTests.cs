@@ -37,6 +37,13 @@ public sealed class ConditionalMemberRegisterTests
         "WorkerResponse.BlockImportOutcome",
         // plc_write: canonical target and mutation-boundary evidence on PLC mutation responses.
         "WorkerResponse.PlcWriteExecution",
+        // Software-unit tag tables: present only when a software unit owns the table; the PLC root omits it.
+        "TagTableInfo.UnitName",
+        "TagMutationResultInfo.UnitName",
+        "PlcWriteExecutionTargetInfo.UnitName",
+        "PlcTargetIdentity.UnitName",
+        // compile_check: present only for the unit scope.
+        "CompileCheckReport.UnitName",
         // network_write: canonical target and mutation-boundary evidence on Network mutation responses.
         "WorkerResponse.NetworkWriteExecution",
         // hmi_write: present on a worker failure after a mutation attempt, including portal_lost.
@@ -134,6 +141,7 @@ public sealed class ConditionalMemberRegisterTests
             .Append(typeof(TiaMcpServer.Library.LibraryWriteEffect))
             .Append(typeof(TiaMcpServer.Plc.PlcOperationRequest))
             .Append(typeof(TiaMcpServer.Plc.PlcOperationVerification))
+            .Append(typeof(TiaMcpServer.Plc.PlcTargetIdentity))
             .Append(typeof(TiaMcpServer.Safety.Pipeline.WriteAuditItem))
             .SelectMany(type => type
                 .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)

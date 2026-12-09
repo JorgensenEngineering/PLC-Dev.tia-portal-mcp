@@ -39,7 +39,7 @@ public class PlcReadToolsTests
         Assert.False(result.IsError);
         var root = CanonicalToolDocument.Read(result);
         Assert.Equal("plc_read", root.GetProperty("tool").GetString());
-        Assert.Equal("1.0", root.GetProperty("contractVersion").GetString());
+        Assert.Equal("1.1", root.GetProperty("contractVersion").GetString());
         Assert.False(root.GetProperty("success").GetBoolean());
         Assert.Equal(JsonValueKind.Array, root.GetProperty("warnings").ValueKind);
         var items = root.GetProperty("batch").GetProperty("operations");
@@ -66,6 +66,43 @@ public class PlcReadToolsTests
             .GetProperty("result").GetProperty("plcs")[0].GetProperty("tables")[0];
         Assert.Equal("Motors", table.GetProperty("name").GetString());
         Assert.Equal("/Line", table.GetProperty("folderPath").GetString());
+        Assert.False(table.TryGetProperty("unitName", out _));
+    }
+
+    [Fact]
+    public async Task ListTagTablesForwardsUnitNameAndReturnsItOnUnitTables()
+    {
+        using var client = await FakeWorkerClients.CreateBoundAsync(Scenario, McpAccessMode.ReadOnly);
+
+        var result = await PlcReadTools.PlcRead(client, new[]
+        {
+            new PlcOperationRequest { OperationId = "tags", Operation = "list_tag_tables", TableName = "Axes", UnitName = "Motion" },
+        });
+
+        var table = CanonicalToolDocument.Read(result).GetProperty("batch").GetProperty("operations")[0]
+            .GetProperty("result").GetProperty("plcs")[0].GetProperty("tables")[0];
+        Assert.Equal("Motion", table.GetProperty("unitName").GetString());
+    }
+
+    [Fact]
+    public async Task ListSoftwareUnitsReturnsTheDeclaredUnitInventory()
+    {
+        using var client = await FakeWorkerClients.CreateBoundAsync(Scenario, McpAccessMode.ReadOnly);
+
+        var result = await PlcReadTools.PlcRead(client, new[]
+        {
+            new PlcOperationRequest { OperationId = "units", Operation = "list_software_units", PlcName = "PLC_1" },
+        });
+
+        Assert.False(result.IsError);
+        var item = CanonicalToolDocument.Read(result).GetProperty("batch").GetProperty("operations")[0];
+        Assert.Equal("succeeded", item.GetProperty("status").GetString());
+        var units = item.GetProperty("result").GetProperty("plcs")[0].GetProperty("units");
+        Assert.Equal("Motion", units[0].GetProperty("name").GetString());
+        Assert.Equal("Standard", units[0].GetProperty("kind").GetString());
+        Assert.Equal("Axis control", units[0].GetProperty("comment")[0].GetProperty("text").GetString());
+        Assert.Equal("SoftwareUnit", units[0].GetProperty("relations")[0].GetProperty("relationType").GetString());
+        Assert.Equal("Safety", units[1].GetProperty("kind").GetString());
     }
 
     [Fact]

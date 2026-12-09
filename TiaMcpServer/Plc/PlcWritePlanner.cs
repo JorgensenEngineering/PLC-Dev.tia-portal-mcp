@@ -22,7 +22,8 @@ public sealed record PlcWriteReplanResult(
 /// <summary>
 /// Describes plc_write previews from public reads only, each at most once per call: the tag inventory
 /// (which also resolves the PLC), the project tree of a PLC only when one of its items needs it
-/// (<see cref="PlcWorkingState.NeedsTree"/>) and one export per content item. Earlier items are
+/// (<see cref="PlcWorkingState.NeedsTree"/>), the software-unit inventory only when a unit item is
+/// present (<see cref="PlcWorkingState.NeedsUnits"/>) and one export per content item. Earlier items are
 /// applied to a simulated state so later preview items carry <c>DependsOn</c>. Actual apply does
 /// not use this planner or its replan helper; the execution domain resolves current items directly.
 /// </summary>
@@ -38,6 +39,11 @@ public sealed class PlcWritePlanner(OpennessWorkerClient client)
     private sealed class CallReads(PlcTagInventoryInfo inventory, IReadOnlyList<PlcOperationRequest> items)
     {
         public PlcTagInventoryInfo Inventory { get; } = inventory;
+
+        public bool NeedsUnits { get; } = items.Any(PlcWorkingState.NeedsUnits);
+
+        /// <summary>Read once, on the first PLC whose state is built, when <see cref="NeedsUnits"/>.</summary>
+        public PlcSoftwareUnitInventoryInfo? Units { get; set; }
 
         public Dictionary<PlcTagInventoryPlcInfo, PlcWorkingState> States { get; } = new(ReferenceEqualityComparer.Instance);
 
@@ -112,7 +118,22 @@ public sealed class PlcWritePlanner(OpennessWorkerClient client)
                 tree = read;
             }
 
-            reads.States[plc!] = state = PlcWorkingState.Create(plc!, inventory.IsComplete, tree);
+            PlcSoftwareUnitsPlcInfo? units = null;
+            if (reads.NeedsUnits)
+            {
+                if (reads.Units is null)
+                {
+                    var (read, unitsError) = await ReadUnitsAsync().ConfigureAwait(false);
+                    if (unitsError is not null) return Fail(unitsError);
+                    reads.Units = read;
+                }
+
+                // A PLC missing from a complete unit inventory has no units; an incomplete one cannot say.
+                units = reads.Units!.Plcs.FirstOrDefault(p => PlcNameRules.Comparer.Equals(p.PlcName, plc!.PlcName)
+                    && PlcNameRules.Comparer.Equals(p.DeviceName, plc.DeviceName)) ?? new PlcSoftwareUnitsPlcInfo { PlcName = plc!.PlcName, DeviceName = plc.DeviceName };
+            }
+
+            reads.States[plc!] = state = PlcWorkingState.Create(plc!, inventory.IsComplete, tree, units, reads.Units?.IsComplete ?? true);
         }
 
         // A public patch has no working-state or worker name. Resolve its fresh base first,
@@ -244,6 +265,16 @@ public sealed class PlcWritePlanner(OpennessWorkerClient client)
             ? new Evidence(CanonicalJson.Deserialize<PlcTagInventoryInfo>(result.GetRawText()), null)
             : new Evidence(null, new(projected.Failure?.Category ?? WorkerFailureCategories.WorkerOperationFailed,
                 $"The PLC tag inventory could not be read: {projected.Failure?.Message}"));
+    }
+
+    internal async Task<(PlcSoftwareUnitInventoryInfo? Units, WriteToolError? Error)> ReadUnitsAsync()
+    {
+        var request = new PlcOperationRequest { OperationId = "plan", Operation = "list_software_units" };
+        var projected = PlcPayloadContract.Project(request, await client.ListSoftwareUnitsAsync(plcName: null).ConfigureAwait(false));
+        return projected.Result is { } result
+            ? (CanonicalJson.Deserialize<PlcSoftwareUnitInventoryInfo>(result.GetRawText()), null)
+            : (null, new(projected.Failure?.Category ?? WorkerFailureCategories.WorkerOperationFailed,
+                $"The software units could not be read: {projected.Failure?.Message}"));
     }
 
     internal async Task<(ProjectTreeObservation? Tree, WriteToolError? Error)> ReadTreeAsync(PlcTagInventoryPlcInfo plc)

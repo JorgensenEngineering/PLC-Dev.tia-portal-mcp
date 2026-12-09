@@ -402,7 +402,7 @@ public class McpToolSchemaTests
             nameof(ProjectEngineeringTools.CompileCheck));
 
         Assert.Equal(
-            new[] { "blockPath", "plcName" },
+            new[] { "blockPath", "plcName", "unitName" },
             properties.OrderBy(name => name).ToArray());
         Assert.DoesNotContain("workerClient", properties);
         Assert.DoesNotContain("confirm", properties);

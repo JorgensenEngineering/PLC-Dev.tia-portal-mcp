@@ -36,7 +36,7 @@ public static class ProjectCapabilityCatalog
     private static readonly string[] ProjectContentReadOperations =
     {
         "browse_project_tree", "plc_read", "network_read", "read_cross_references", "hmi_read",
-        "get_block_content", "get_type_content", "list_tag_tables",
+        "get_block_content", "get_type_content", "list_tag_tables", "list_software_units",
         "read_hardware_config", "list_network_objects", "inspect_network_object",
         "library_read"
     };
@@ -56,6 +56,8 @@ public static class ProjectCapabilityCatalog
         "create_tag", "update_tag", "delete_tag", "create_user_constant",
         "update_user_constant", "delete_user_constant", "create_block", "delete_block",
         "create_block_group", "delete_block_group",
+        "create_software_unit", "update_software_unit", "delete_software_unit",
+        "create_unit_relation", "delete_unit_relation",
         "add_network_device", "configure_network_device", "create_subnet", "update_subnet",
         "delete_subnet"
     })

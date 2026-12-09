@@ -212,7 +212,7 @@ preview-only live V21 evidence are recorded in the
 | `bind_project` | Adopt or switch to an already-open project without opening, creating, saving or closing. |
 | `get_project_status` | Get status and metadata for the bound project, or for the sole open project when none is bound. Never establishes a new binding. |
 | `browse_project_tree` | Return a canonical, paged v3 point-in-time snapshot on the bound project using typed `startSelector`, `depth`, and `pageSize`, or continue it with `cursor`. |
-| `plc_read` | Execute up to 50 validated PLC read operations (`get_block_content`, `get_type_content`, `list_tag_tables`) on the structured contract. |
+| `plc_read` | Execute up to 50 validated PLC read operations (`get_block_content`, `get_type_content`, `list_tag_tables`, `list_software_units`) on the structured contract. |
 | `read_cross_references` | Read the cross-references of one project-tree target (leaf object, member, or container sweep) on the structured contract. |
 | `network_read` | Execute up to 50 validated network observation operations. |
 | `hmi_read` | Execute up to 50 validated read-only WinCC Unified HMI operations on the structured contract. |
@@ -1329,7 +1329,7 @@ cleanup and automatic opener replay remain absent.
 
 ### PLC writes (`plc_write`)
 
-`PlcWriteDomain` uses `ConfirmsEveryCall=false` and `PlansBeforeApply=false`. All 15 operations
+`PlcWriteDomain` uses `ConfirmsEveryCall=false` and `PlansBeforeApply=false`. All 20 operations
 prepare and execute each current item without descriptive planning or replanning. Actual apply
 returns `effects:[]`; confirmation is `none` in read-write and `policy` in full. Request, access,
 binding, current target/owner, representation, fresh hash and cleanup protections remain. TIA
@@ -1344,6 +1344,8 @@ field changes, consequences and content diffs. Their descriptive guards are prev
 | `plc_deletes_block` | info | Removed block/content |
 | `plc_deletes_group_contents` | info | Removed blocks/groups |
 | `plc_deletes_table_contents` | info | Removed tags/constants |
+| `plc_deletes_unit_contents` | info | Removed unit blocks, groups, types, tag tables and relations |
+| `plc_unit_has_incoming_relations` | info | Other units' relations to a deleted unit, which Portal leaves in place |
 | `plc_address_overlap` | info | An already-used logical address (exact string match) |
 | `plc_ob_singleton_number_held` | info | A singleton OB number already held by an existing or in-call OB |
 
@@ -1544,6 +1546,33 @@ token core. Their live evidence remains historical; see the
 [tag](SupportedOperations/PLC_OPERATIONS_SUMMARY.md#tag-safety-acceptance-boundary) and
 [project-tree](SupportedOperations/PLC_OPERATIONS_SUMMARY.md#project-tree-safety-acceptance-boundary)
 acceptance boundaries.
+
+### Software units (`SoftwareUnitLocator`)
+
+A PLC's standard units (`PlcUnitSystemGroup.Units`) and its safety unit (`SafetyUnits`) are one set
+of `PlcUnitBase` objects, enumerated and found only through the worker's `SoftwareUnitLocator`
+(standard units first, names matched case-insensitively, a second match `target_ambiguous`, none
+`target_not_found`). Block and type resolution, the project tree, cross-references, tag tables,
+`list_software_units` and the `compile_check` unit scope all use it, so a safety unit works wherever
+a standard unit does and Portal decides what it accepts in either.
+
+Blocks and types name their unit in the path (`PLC/Units/<Unit>/Blocks|Types/...`). Tag tables use
+the separate optional `unitName` selector, because a tag-table folder may itself be named `Units`.
+Without it, writes act on the PLC root and `list_tag_tables` lists the root and every unit; table
+results, effects and execution identity carry `unitName` only for a unit table. The execution ledger
+scopes table keys by owner (`root` or `unit:<name>`), so a unit table never supersedes a root table
+of the same folder and name. `TagTableReader.ReadAll`, used by the Network hardware tag index, stays
+root-only.
+
+`plc_write` manages units through the worker's `SoftwareUnitWriter`: create (standard units only),
+update (rename first with read-back, then properties), delete (standard units only; Openness has no
+safety-unit delete, reported as `target_kind_unsupported`), and relation create/delete. Previews read
+`list_software_units` once per call when a unit item is present, and the project tree for a unit
+delete. Ledger keys put relations under their unit, and a unit delete or rename keys the unit's
+block, type and tag-table roots so it supersedes earlier items inside the unit. VCI scopes and
+`library_write` placements do not expand units yet; see
+[ADR-0030](adr/0030-software-unit-support.md) and the
+[PLC operations summary](SupportedOperations/PLC_OPERATIONS_SUMMARY.md).
 
 ### Guarded write pipeline (foundation and lifecycle)
 

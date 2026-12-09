@@ -12,7 +12,7 @@ public sealed class PlcOperationRequest : IOperationBatchItem
     [Description("Client-supplied unique identifier for this PLC operation; returned results are keyed by it.")]
     public string OperationId { get; set; } = string.Empty;
 
-    [Description("PLC operation to run. Reads (plc_read): get_block_content, get_type_content, list_tag_tables. Writes (plc_write): update_block_logic, patch_block_logic, update_type_content, create_tag_table, delete_tag_table, create_tag, update_tag, delete_tag, create_user_constant, update_user_constant, delete_user_constant, create_block, delete_block, create_block_group, delete_block_group.")]
+    [Description("PLC operation to run. Reads (plc_read): get_block_content, get_type_content, list_tag_tables, list_software_units. Writes (plc_write): update_block_logic, patch_block_logic, update_type_content, create_tag_table, delete_tag_table, create_tag, update_tag, delete_tag, create_user_constant, update_user_constant, delete_user_constant, create_block, delete_block, create_block_group, delete_block_group, create_software_unit, update_software_unit, delete_software_unit, create_unit_relation, delete_unit_relation.")]
     public string Operation { get; set; } = string.Empty;
 
     [Description("PLC block path, e.g. PLC_1/Main or PLC_1/Blocks/Folder/Block. Required by get_block_content, update_block_logic, patch_block_logic, create_block, delete_block, create_block_group and delete_block_group. create_block, create_block_group and delete_block_group also accept PLC/Name (the PLC root group).")]
@@ -27,8 +27,11 @@ public sealed class PlcOperationRequest : IOperationBatchItem
     [Description("Include the object's dependency closure in the exported source. Optional for get_block_content and get_type_content; only meaningful when format is source. The result is context only and carries no contentHash.")]
     public bool? WithDependencies { get; set; }
 
-    [Description("Optional PLC software name. For list_tag_tables, when omitted every PLC is read. For plc_write tag, tag-table and user-constant operations it scopes the target; an omitted name that matches several PLCs fails with target_ambiguous.")]
+    [Description("Optional PLC software name. For list_tag_tables and list_software_units, when omitted every PLC is read. For plc_write tag, tag-table and user-constant operations it scopes the target; an omitted name that matches several PLCs fails with target_ambiguous.")]
     public string? PlcName { get; set; }
+
+    [Description("Software unit name (case-insensitive; standard or safety unit). Required by the five software-unit and unit-relation writes (create_software_unit names the new standard unit). Optional for list_tag_tables and the plc_write tag, tag-table and user-constant operations. Omitted, writes target the PLC root's tag tables and list_tag_tables returns the PLC root's tables and every unit's tables, each unit table marked with unitName. Supplied, only that unit's tag tables are read or targeted; folderPath is then relative to the unit. A unit that does not exist fails with target_not_found.")]
+    public string? UnitName { get; set; }
 
     [Description("Tag table name (case-insensitive). Optional for list_tag_tables (returns only that table; no match fails the item with target_not_found); required by the tag, tag-table and user-constant write operations.")]
     public string? TableName { get; set; }
@@ -57,7 +60,7 @@ public sealed class PlcOperationRequest : IOperationBatchItem
     [Description("Tag or user-constant name. Required by create/update/delete tag and user-constant operations.")]
     public string? Name { get; set; }
 
-    [Description("Optional new name when renaming a tag; only update_tag applies it. Renaming user constants is not supported.")]
+    [Description("Optional new name when renaming: update_tag renames the tag, update_software_unit renames the unit. Renaming user constants is not supported.")]
     public string? NewName { get; set; }
 
     [Description("Data type, e.g. Bool or Int. Required by create_tag and create_user_constant.")]
@@ -86,4 +89,27 @@ public sealed class PlcOperationRequest : IOperationBatchItem
 
     [Description("OB event class for create_block when blockType=OB; defaults to ProgramCycle. The server assigns the OB number.")]
     public string? ObEventClass { get; set; }
+
+    [Description("Optional software-unit author for create_software_unit and update_software_unit; an empty string clears it.")]
+    public string? Author { get; set; }
+
+    [Description("Optional software-unit namespace preset for create_software_unit and update_software_unit; an empty string clears it.")]
+    public string? NamespacePreset { get; set; }
+
+    private PlcUnitText[]? _comment;
+
+    [Description("Optional software-unit comment texts for create_software_unit and update_software_unit, one entry per culture to set; cultures not listed keep their text. A culture that is not a project language fails with target_not_found before any change.")]
+    public PlcUnitText[]? Comment
+    {
+        get => _comment;
+        set => _comment = value is not null && value.Any(text => text is null)
+            ? throw new JsonException("comment must be an array of non-null text objects.")
+            : value;
+    }
+
+    [Description("Relation target name for create_unit_relation and delete_unit_relation: a software unit, or a data block outside units, as Portal stores it. Portal does not require the target to exist.")]
+    public string? RelatedObject { get; set; }
+
+    [Description("Relation type for create_unit_relation. Valid values: SoftwareUnit, NonUnitDB, TODB.")]
+    public string? RelationType { get; set; }
 }
