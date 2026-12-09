@@ -180,6 +180,8 @@ This PR accepts both families and doesn't depend on the API version. It can merg
 
 ## M1 verification
 
+**Status 2026-12-09:** offline gates passed (default suite, packaging, both builds) and live acceptance ran at `48048c3b`: read-only on a migrated production `.ap21_1` project, writes and lifecycle on disposable projects. Report: `docs/superpowers/acceptance/reports/2026-12-09-v21-1-ap21-1-live.md`. Open: local sessions (no V21.1 Project Server), the VCI `list_mappings` refusal on the migrated project, and the unexercised rows listed in the report.
+
 1. **Offline (each PR):**
    - `dotnet build TiaMcpServer.slnx -m:1 /p:UseTiaPortalReferenceStubs=true`
    - `dotnet test TiaMcpServer.Tests --filter "Category!=Packaging"`
