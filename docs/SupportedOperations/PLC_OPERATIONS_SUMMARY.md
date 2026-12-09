@@ -224,7 +224,8 @@ the root, so a unit table never supersedes a root table of the same folder and n
   native create leaves the new unit in place, as for user constants.
 - `update_software_unit` works on standard units and the safety unit. A rename comes first and is
   read back; a silently ignored rename fails `postcondition_failed` before any other property, as
-  for `update_tag`. `author` and `namespacePreset` accept an empty string to clear them.
+  for `update_tag`. Live on V21.1, Portal refused a rename onto another unit's name at the setter
+  (`engineering_rejected`) before any other property changed. `author` and `namespacePreset` accept an empty string to clear them.
 - `comment` is `[{culture, text}]`, one entry per culture to set; cultures not listed keep their
   text. Every culture is checked before the first setter: against the project languages for a
   create and against the unit's comment for an update. A missing culture fails `target_not_found`
