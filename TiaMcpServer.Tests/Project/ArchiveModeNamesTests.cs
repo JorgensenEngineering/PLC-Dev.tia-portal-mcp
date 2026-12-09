@@ -1,3 +1,4 @@
+using TiaMcpServer.Contracts.Paths;
 using TiaMcpServer.Contracts.Project;
 using Xunit;
 
@@ -8,13 +9,18 @@ public class ArchiveModeNamesTests
     [Theory]
     [InlineData("Backup", "Backup.zal21")]
     [InlineData("Backup.zal21", "Backup.zal21")]
+    [InlineData("Backup.zal21_1", "Backup.zal21_1")]
     [InlineData("Backup.zal21x", "Backup.zal21x.zal21")]
-    public void EnsureExtension_AppendsZal21_CaseInsensitive(string name, string expected)
-        => Assert.Equal(expected, ArchiveModeNames.EnsureExtension(name, ".zal21"));
+    public void LibraryArchiveExtension_AppendsCurrentExtension_CaseInsensitive(string name, string expected)
+        => Assert.Equal(expected, EngineeringFileExtensions.EnsureLibraryArchiveExtension(name));
 
     [Fact]
-    public void EnsureExtension_UpperCaseExtension_NotDoubled()
-        => Assert.Equal("Backup.ZAL21", ArchiveModeNames.EnsureExtension("Backup.ZAL21", ".zal21"));
+    public void LibraryArchiveExtension_UpperCaseExtension_NotDoubled()
+        => Assert.Equal("Backup.ZAL21", EngineeringFileExtensions.EnsureLibraryArchiveExtension("Backup.ZAL21"));
+
+    [Fact]
+    public void EnsureArchiveExtension_KeepsTheV211ArchiveExtension()
+        => Assert.Equal("MyBackup.zap21_1", ArchiveModeNames.EnsureArchiveExtension("MyBackup.zap21_1", ArchiveModeNames.Compressed));
 
     [Fact]
     public void EmptyArchiveModeDefaultsToCompressed()

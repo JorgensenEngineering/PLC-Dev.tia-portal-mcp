@@ -1,3 +1,4 @@
+using TiaMcpServer.Contracts.Paths;
 using TiaMcpServer.Contracts.Shared;
 
 namespace TiaMcpServer.Contracts.Library;
@@ -7,7 +8,6 @@ public static class LibraryWriteMethods
 {
     public const string GlobalPlan = "library_global_plan";
     public const string ProjectPlan = "library_project_plan";
-    public const string ArchiveExtension = ".zal21";
 
     public static string[] LifecycleOperations { get; } =
         { "create_global", "open_global", "retrieve_global", "save_global", "close_global", "archive_global" };
@@ -165,10 +165,13 @@ public static class LibraryWriteMethods
         if (members.Contains("directory") && !LibraryReadMethods.IsAbsolutePath(item.Directory)) return "directory must be absolute.";
         if (members.Contains("filePath"))
         {
-            var extension = item.Operation == "open_global" ? ".al21" : ArchiveExtension;
+            var openGlobal = item.Operation == "open_global";
             if (!LibraryReadMethods.IsAbsolutePath(item.FilePath)
-                || !item.FilePath!.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
-                return $"filePath must be absolute and end with {extension}.";
+                || !(openGlobal
+                    ? EngineeringFileExtensions.IsGlobalLibrary(item.FilePath)
+                    : EngineeringFileExtensions.IsLibraryArchive(item.FilePath)))
+                return "filePath must be absolute and end with "
+                    + (openGlobal ? EngineeringFileExtensions.GlobalLibraryText : EngineeringFileExtensions.LibraryArchiveText) + ".";
         }
         if (members.Contains("openMode") && item.OpenMode is not ("readOnly" or "readWrite")) return "openMode must be readOnly or readWrite.";
         if (members.Contains("closeAction") && item.CloseAction is not ("save" or "discard")) return "closeAction must be save or discard.";

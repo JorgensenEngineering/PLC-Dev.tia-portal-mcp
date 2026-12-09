@@ -17,7 +17,7 @@ public static class LifecyclePayloadContract
     internal static ProjectLifecycleResultInfo DecodeDestination(
         WorkerCallResult result, string operation, string? projectPath, string? destinationDirectory)
     {
-        var localSession = string.Equals(WindowsPath.GetExtension(projectPath), ".als21", StringComparison.OrdinalIgnoreCase);
+        var localSession = EngineeringFileExtensions.IsLocalSession(projectPath);
         var payload = Decode(result, operation, localSession ? null : projectPath, destinationDirectory);
         if (localSession && (payload.Project?.Context is not { OpenedByWorker: true } context
             || !SamePath(context.SessionContainerPath, projectPath)))

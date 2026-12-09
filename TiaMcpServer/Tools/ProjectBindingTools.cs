@@ -1,3 +1,4 @@
+using TiaMcpServer.Contracts.Paths;
 using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -20,7 +21,8 @@ public class ProjectBindingTools
     [Description("Bind this MCP session to a project already open in a running TIA Portal, or explicitly inspect Portal and Project Server inventory. This tool never opens, creates, closes or saves a project. The default bind action without a path binds the only open project or lists the candidates. Inspection actions never adopt or switch a project. Re-attaching to another TIA Portal can show TIA's Openness access dialog, which a human must answer.")]
     public static async Task<CallToolResult> BindProject(
         OpennessWorkerClient workerClient,
-        [Description("Optional absolute .ap21 project or .amc21 local-session engineering path already open in a running TIA Portal.")] string? projectPath = null,
+        [Description("Optional absolute " + EngineeringFileExtensions.ProjectText + " project or "
+            + EngineeringFileExtensions.LocalEngineeringText + " local-session engineering path already open in a running TIA Portal.")] string? projectPath = null,
         [Description("Allow binding a different project than the session's current, configured or last bound project.")] bool forceRebind = false,
         CancellationToken cancellationToken = default,
         [Description("Optional action: bind (default), list_portals, list_server_connections, list_server_groups, list_server_projects, list_local_sessions, get_lock_state. Names are case-sensitive.")] string? action = null,

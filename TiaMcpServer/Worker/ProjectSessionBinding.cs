@@ -464,7 +464,7 @@ public sealed class ProjectSessionBinding
         }
 
         var localEngineeringPath = identity.Context?.EngineeringProjectPath;
-        var isLocalPath = string.Equals(WindowsPath.GetExtension(canonicalPath), ".amc21", StringComparison.OrdinalIgnoreCase);
+        var isLocalPath = EngineeringFileExtensions.IsLocalEngineering(canonicalPath);
         if (isLocalPath || identity.Context is not null)
         {
             if (!isLocalPath
@@ -496,7 +496,7 @@ public sealed class ProjectSessionBinding
 
             var provenance = identity.Context.SessionContainerPath;
             if ((identity.Context.OpenedByWorker && (provenance is null
-                    || !string.Equals(WindowsPath.GetExtension(provenance), ".als21", StringComparison.OrdinalIgnoreCase)))
+                    || !EngineeringFileExtensions.IsLocalSession(provenance)))
                 || (!identity.Context.OpenedByWorker && provenance is not null))
             {
                 error = "The local-session identity has inconsistent exact opener provenance.";

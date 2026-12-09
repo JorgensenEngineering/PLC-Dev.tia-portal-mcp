@@ -7,6 +7,12 @@ History lives in the ADRs, the acceptance reports and the archive tag; see
 are recorded in the [orchestration ledger](https://github.com/Czarnak/tia-portal-mcp/blob/docs-archive-2026-10-30/docs/superpowers/plans/2026-10-24-workstream-c-followups-orchestration.md).
 An accepted implementation does not establish unexecuted native or plant acceptance.
 
+## Open: V21.1 local-session engineering extension (2026-12-09)
+
+`EngineeringFileExtensions` accepts `.amc21_1` as the V21.1 local-session engineering path, but no
+V21.1 local session has been observed; that needs a V21.1-compatible Project Server and server
+project. Confirm the form Portal reports and narrow `LocalEngineering` if it differs.
+
 ## Open: PR6 lifecycle native follow-ups (2026-12-05)
 
 The [PR6 acceptance matrix](superpowers/acceptance/reports/2026-12-05-pr6-write-milestone-acceptance.md)

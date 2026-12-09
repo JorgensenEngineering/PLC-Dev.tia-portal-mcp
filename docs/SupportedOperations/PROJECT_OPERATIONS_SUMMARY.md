@@ -1,5 +1,10 @@
 # TIA Portal Project and Portal Operations
 
+Engineering-file extensions: every input accepts the V21 and the V21.1 family. A project is
+`.ap21` or `.ap21_1`, a local-session file `.als21` or `.als21_1`, and a local-session engineering
+path `.amc21` or `.amc21_1`; where this page names the V21 form it means the family. A compressed
+`archive_project` name gets `.zap21` appended unless it already ends with `.zap21` or `.zap21_1`.
+
 ## Read operations
 
 | Entry point | Operation | Inputs and behavior |
@@ -273,7 +278,7 @@ switch or open; use `bind_project` for already-open projects and open/create for
 
 | Tool | Behavior | Main inputs |
 |---|---|---|
-| `open_project` | Opens a standalone project or existing local session and binds its verified engineering identity. | Absolute `.ap21` or existing file-only `.als21` `projectPath`; optional `forceRebind`. |
+| `open_project` | Opens a standalone project or existing local session and binds its verified engineering identity. | Absolute `.ap21`/`.ap21_1` or existing file-only `.als21`/`.als21_1` `projectPath`; optional `forceRebind`. |
 | `create_project` | Creates a project and binds the session to it. | Absolute `projectDirectory`, `projectName`; optional `author`, `comment`. |
 | `save_project` | Saves the active project. | No operation inputs (acts on the bound project). |
 | `save_project_as` | Saves a copy and rebinds the session to the copy. | `targetDirectory`, `targetName`; `rebind` must remain `true`. |

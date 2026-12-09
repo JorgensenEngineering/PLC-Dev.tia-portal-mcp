@@ -1,3 +1,4 @@
+using TiaMcpServer.Contracts.Paths;
 using System.ComponentModel;
 using System.Text.Json.Serialization;
 using TiaMcpServer.Contracts.Library;
@@ -32,7 +33,8 @@ public sealed class LibraryWriteItem : IOperationBatchItem
     public List<string>? SourceFolderPath { get; set; }
     [Description("Absolute output directory for create_global, retrieve_global or archive_global.")]
     public string? Directory { get; set; }
-    [Description("Absolute input .al21 path for open_global, or .zal21 path for retrieve_global.")]
+    [Description("Absolute input " + EngineeringFileExtensions.GlobalLibraryText + " path for open_global, or "
+        + EngineeringFileExtensions.LibraryArchiveText + " path for retrieve_global.")]
     public string? FilePath { get; set; }
     [Description("open_global/retrieve_global: readOnly or readWrite.")]
     public string? OpenMode { get; set; }

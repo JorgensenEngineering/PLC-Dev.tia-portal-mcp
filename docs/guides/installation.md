@@ -74,7 +74,7 @@ tia-mcp --project 'C:\Disposable\A\Engineering\A.amc21'
 ```
 
 The server refuses to start (exit code 1) when the `--project` or `TIA_MCP_PROJECT_PATH` value is not
-an absolute `.ap21` or `.amc21` path.
+an absolute `.ap21`/`.ap21_1` or `.amc21`/`.amc21_1` path.
 
 `--project` starts as a configured-but-unverified assertion. Before any guarded write preview, the
 host performs a read-only status check and accepts the binding only when the worker reports a complete,
@@ -120,7 +120,7 @@ Options:
 
 - `--json` - emit a single JSON document to stdout.
 - `--verbose` - include diagnostic evidence for each check.
-- `--project` - validate the exact absolute path of an existing `.ap21` project without opening or attaching to TIA Portal.
+- `--project` - validate the exact absolute path of an existing `.ap21`/`.ap21_1` project without opening or attaching to TIA Portal.
 
 Doctor reports the resolved access mode and its source: `Access mode: READ-ONLY (default)`
 in text, or adjacent `accessMode` and `accessModeSource` members in JSON. Source values are
@@ -129,7 +129,7 @@ in text, or adjacent `accessMode` and `accessModeSource` members in JSON. Source
 Project-selection diagnostics are access-mode aware:
 
 - no project binding is a Warning in every mode, with remediation naming `bind_project`;
-- an invalid, relative, non-`.ap21`, or missing project path is a failure;
+- an invalid, relative, missing, or non-project (not `.ap21`/`.ap21_1`) path is a failure;
 - multiple TIA Portal processes are a warning when an explicit binding is configured, because Doctor cannot verify the live match without attaching;
 - multiple TIA Portal processes with no binding are a Warning in every mode; select the intended open project with `bind_project`.
 
@@ -138,7 +138,7 @@ Attach and cannot prove which Portal has it open. Before using project tools, op
 in the intended TIA Portal process. Runtime identity checks remain the authority for accepting or
 rejecting a request.
 
-Doctor's file-binding diagnostic still accepts only existing `.ap21` files. Runtime supports
+Doctor's file-binding diagnostic still accepts only existing `.ap21`/`.ap21_1` files. Runtime supports
 already-open `.amc21` assertions, but Doctor does not validate them or attach to prove a local
 owner. Inspect the runtime `bind_project`/status result for local-session identity.
 
@@ -163,7 +163,7 @@ Options:
 
 - `--name <name>` - server registration name (default: `tia-portal`).
 - `--access-mode <mode>` - access mode: `read-only`, `read-write`, or `full` (default: `read-only`).
-- `--tia-project <path>` - bind to a specific TIA Portal project; must be an absolute `.ap21` or `.amc21` path.
+- `--tia-project <path>` - bind to a specific TIA Portal project; must be an absolute `.ap21`/`.ap21_1` or `.amc21`/`.amc21_1` path.
 - `--server-path <path>` - explicit path to the `tia-mcp` executable.
 - `--dry-run` - print the install command without executing.
 - `--json` - emit JSON output (not supported with MiMoCode).

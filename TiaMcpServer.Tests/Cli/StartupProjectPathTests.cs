@@ -10,6 +10,10 @@ public class StartupProjectPathTests
     [InlineData(@"C:\Projects\Line.AP21")]
     [InlineData(@"C:\Projects\Local.amc21")]
     [InlineData(@"\\server\share\Line.ap21")]
+    [InlineData(@"C:\Projects\Line.ap21_1")]
+    [InlineData(@"C:\Projects\Line.AP21_1")]
+    [InlineData(@"C:\Projects\Local.amc21_1")]
+    [InlineData(@"\\server\share\Line.ap21_1")]
     public void Validate_AcceptsAbsoluteAp21OrAmc21(string path)
     {
         Assert.Null(ConfiguredProjectPath.Validate(path));
@@ -24,9 +28,13 @@ public class StartupProjectPathTests
     [InlineData(@"C:\Projects\Line.als21")]
     [InlineData(@"C:\Projects\Line.ap20")]
     [InlineData(@"C:\Projects\Line")]
+    [InlineData("Line.ap21_1")]
+    [InlineData(@"C:\Projects\Line.als21_1")]
+    [InlineData(@"C:\Projects\Line.ap21_2")]
+    [InlineData(@"C:\Projects\Line.zap21_1")]
     public void Validate_RejectsRelativeOrUnsupportedPath(string? path)
     {
-        Assert.Equal("must be an absolute .ap21 or .amc21 engineering path.", ConfiguredProjectPath.Validate(path));
+        Assert.Equal("must be an absolute .ap21_1/.ap21 or .amc21_1/.amc21 engineering path.", ConfiguredProjectPath.Validate(path));
     }
 
     [Theory]
@@ -38,7 +46,7 @@ public class StartupProjectPathTests
         var result = await StartupProcess.RunAsync(null, args);
 
         Assert.Equal(1, result.ExitCode);
-        Assert.StartsWith("Error: --project must be an absolute .ap21 or .amc21 engineering path.",
+        Assert.StartsWith("Error: --project must be an absolute .ap21_1/.ap21 or .amc21_1/.amc21 engineering path.",
             result.StandardError, StringComparison.Ordinal);
         Assert.Empty(result.StandardOutput);
     }
@@ -54,7 +62,7 @@ public class StartupProjectPathTests
         });
 
         Assert.Equal(1, result.ExitCode);
-        Assert.StartsWith($"Error: {ConfiguredProjectPath.EnvVar} must be an absolute .ap21 or .amc21 engineering path.",
+        Assert.StartsWith($"Error: {ConfiguredProjectPath.EnvVar} must be an absolute .ap21_1/.ap21 or .amc21_1/.amc21 engineering path.",
             result.StandardError, StringComparison.Ordinal);
         Assert.Empty(result.StandardOutput);
     }
