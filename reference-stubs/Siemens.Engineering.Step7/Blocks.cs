@@ -66,6 +66,7 @@ namespace Siemens.Engineering.SW.Blocks
         public string HeaderName { get => throw new global::System.NotSupportedException(); }
         public global::System.Version HeaderVersion { get => throw new global::System.NotSupportedException(); }
         public string Name { get => throw new global::System.NotSupportedException(); }
+        public string Namespace { get => throw new global::System.NotSupportedException(); }
         public int Number { get => throw new global::System.NotSupportedException(); }
         public global::Siemens.Engineering.SW.Blocks.ProgrammingLanguage ProgrammingLanguage { get => throw new global::System.NotSupportedException(); }
         public void Delete() => throw new global::System.NotSupportedException();

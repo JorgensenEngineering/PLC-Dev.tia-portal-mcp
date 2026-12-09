@@ -100,28 +100,9 @@ internal static class PlcTypeTargetResolver
                 canonicalPlcName is null ? null : canonicalPlcName + "/Types");
         }
 
-        PlcUnit unit = FindSoftwareUnit(plcSoftware, address.UnitName!);
+        var unit = SoftwareUnitLocator.Find(plcSoftware, address.UnitName!).Unit;
         return new TypeOwner(unit.TypeGroup, unit.ExternalSourceGroup,
             canonicalPlcName is null ? null : canonicalPlcName + "/Units/" + unit.Name + "/Types");
-    }
-
-    private static PlcUnit FindSoftwareUnit(PlcSoftware plcSoftware, string unitName)
-    {
-        PlcUnitProvider? unitProvider = plcSoftware.GetService<PlcUnitProvider>();
-        if (unitProvider is null)
-        {
-            throw new WorkerOperationException(WorkerFailureCategories.TargetNotFound, $"PLC software '{plcSoftware.Name}' does not expose software units.");
-        }
-
-        foreach (PlcUnit unit in unitProvider.UnitGroup.Units)
-        {
-            if (string.Equals(unit.Name, unitName, StringComparison.OrdinalIgnoreCase))
-            {
-                return unit;
-            }
-        }
-
-        throw new WorkerOperationException(WorkerFailureCategories.TargetNotFound, $"Software Unit '{unitName}' not found in PLC software '{plcSoftware.Name}'.");
     }
 
     internal static PlcTypeGroup FindTypeGroup(PlcTypeGroup rootGroup, IReadOnlyList<string> folderPath)
@@ -168,22 +149,17 @@ internal static class PlcTypeTargetResolver
     }
 
     /// <summary>
-    /// The PLC itself, then each of its software units — every scope that owns both a type tree and
-    /// its own external source group.
+    /// The PLC itself, then each of its software units (standard, then safety) — every scope that owns
+    /// both a type tree and its own external source group.
     /// </summary>
     private static IEnumerable<TypeOwner> EnumerateOwners(PlcSoftware plcSoftware, string? canonicalPlcName)
     {
         yield return new TypeOwner(plcSoftware.TypeGroup, plcSoftware.ExternalSourceGroup,
             canonicalPlcName is null ? null : canonicalPlcName + "/Types");
 
-        PlcUnitProvider? unitProvider = plcSoftware.GetService<PlcUnitProvider>();
-        if (unitProvider is null)
+        foreach (var entry in SoftwareUnitLocator.Enumerate(plcSoftware))
         {
-            yield break;
-        }
-
-        foreach (PlcUnit unit in unitProvider.UnitGroup.Units)
-        {
+            var unit = entry.Unit;
             yield return new TypeOwner(unit.TypeGroup, unit.ExternalSourceGroup,
                 canonicalPlcName is null ? null : canonicalPlcName + "/Units/" + unit.Name + "/Types");
         }

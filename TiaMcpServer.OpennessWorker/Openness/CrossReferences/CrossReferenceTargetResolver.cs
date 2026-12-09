@@ -156,10 +156,10 @@ public static class CrossReferenceTargetResolver
                 try { provider = software.GetService<PlcUnitProvider>(); }
                 catch (Exception ex) when (IsRecoverable(ex)) { }
                 if (provider is not null)
-                    foreach (PlcUnit unit in provider.UnitGroup.Units)
-                        Add(children, ProjectTreeNodeTypes.SoftwareUnit, () => unit.Name, unit);
+                    foreach (var entry in SoftwareUnitLocator.Enumerate(provider))
+                        Add(children, ProjectTreeNodeTypes.SoftwareUnit, () => entry.Unit.Name, entry.Unit);
                 break;
-            case PlcUnit unit:
+            case PlcUnitBase unit:
                 Add(children, ProjectTreeNodeTypes.BlockFolder, () => unit.BlockGroup.Name, unit.BlockGroup);
                 Add(children, ProjectTreeNodeTypes.TagTableFolder, () => unit.TagTableGroup.Name, unit.TagTableGroup);
                 Add(children, ProjectTreeNodeTypes.TypeFolder, () => unit.TypeGroup.Name, unit.TypeGroup);
