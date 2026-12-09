@@ -15,6 +15,7 @@ using Siemens.Engineering.HW.Features;
 using Siemens.Engineering.HW.HardwareCatalog;
 using Siemens.Engineering.Library;
 using Siemens.Engineering.SW;
+using Siemens.Engineering.SW.Blocks;
 
 // M2 probes: V21 (.ap21) projects, archives and libraries in TIA Portal V21.1. Standalone: references
 // neither the MCP host nor the worker. Every mode starts its own Portal without a user interface and
@@ -195,14 +196,15 @@ internal static class Program
         }
     }
 
+    // The latest S7-1513 revision first (firmware 4.x); the older revision only reaches firmware 2.9.
     private static PlcSoftware CreatePlc(TiaPortal portal, Project project)
     {
-        foreach (var article in new[] { "6ES7 513-1AL02-0AB0", "6ES7 511-1AK02-0AB0" })
+        var catalog = new Dictionary<string, object>(StringComparer.Ordinal);
+        Summary["v21CatalogVersions"] = catalog;
+        foreach (var article in new[] { "6ES7 513-1AM03-0AB0", "6ES7 513-1AL02-0AB0" })
         {
-            var entries = Step("F1-fixture", $"HardwareCatalog.Find {article}", () =>
-                portal.HardwareCatalog.Find(article).Cast<CatalogEntry>()
-                    .Where(e => (e.TypeIdentifier ?? string.Empty).StartsWith("OrderNumber:", StringComparison.Ordinal))
-                    .Select(e => D("typeIdentifier", e.TypeIdentifier, "version", e.Version)).ToList());
+            var entries = CatalogEntries(portal, "F1-fixture", article);
+            catalog[article] = entries?.Select(e => e["version"]).ToList();
             if (!(entries is List<Dictionary<string, object>> list) || list.Count == 0) continue;
             var typeIdentifier = (string)list.OrderByDescending(e => VersionKey(e["version"] as string)).First()["typeIdentifier"];
             var device = Step("F1-fixture", $"Devices.CreateWithItem {typeIdentifier}", () => project.Devices.CreateWithItem(typeIdentifier, "PLC_Legacy", "PLC_Legacy"));
@@ -213,9 +215,6 @@ internal static class Program
 
         throw new InvalidOperationException("No S7-1500 catalog entry produced PLC software.");
     }
-
-    private static string VersionKey(string version)
-        => string.Join(".", (version ?? string.Empty).TrimStart('V', 'v').Split('.').Select(d => d.PadLeft(4, '0')));
 #else
     // ---- V21.1 build: cases on copies of the V21 fixture ----
 
@@ -268,6 +267,47 @@ internal static class Program
             Summary["L10-retrieve"] = RetrieveCase(portal, fixtureArchive, scratch);
             Summary["L11-library"] = LibraryCase(portal, fixtureLibrary, scratch);
 
+            // Which changes need the V21.1 format? Each on a fresh copy, saved with ProjectSaveMode.None.
+            var fixtureCpu = ReadFixtureCpu(portal, CopyProject(fixtureProject, scratch, "X0"));
+            var article = Article(fixtureCpu);
+            var v211Entries = article == null ? null : CatalogEntries(portal, "X0-catalog", article);
+            var newest = v211Entries?.OrderByDescending(e => VersionKey(e["version"] as string)).FirstOrDefault()?["typeIdentifier"] as string;
+            Summary["X0-fixture-cpu"] = D("typeIdentifier", fixtureCpu, "v211CatalogVersions", v211Entries?.Select(e => e["version"]).ToList(), "newest", newest);
+            Summary["X1-edit-tag-address"] = OpenCase(portal, CopyProject(fixtureProject, scratch, "X1"), "X1-edit-tag-address", project =>
+            {
+                Step("X1-edit-tag-address", "LegacyBit.LogicalAddress = %M0.1", () =>
+                {
+                    FindPlc(project).TagTableGroup.TagTables.Find("LegacyTags").Tags.Find("LegacyBit").LogicalAddress = "%M0.1";
+                    return (object)"set";
+                });
+                return SaveStep("X1-edit-tag-address", "Project.Save(ProjectSaveMode.None)", project, p => p.Save(ProjectSaveMode.None));
+            }, reopen: true);
+            Summary["X2-rename-tag-table"] = OpenCase(portal, CopyProject(fixtureProject, scratch, "X2"), "X2-rename-tag-table", project =>
+            {
+                Step("X2-rename-tag-table", "LegacyTags.Name = LegacyTagsRenamed", () =>
+                {
+                    FindPlc(project).TagTableGroup.TagTables.Find("LegacyTags").Name = "LegacyTagsRenamed";
+                    return (object)"set";
+                });
+                return SaveStep("X2-rename-tag-table", "Project.Save(ProjectSaveMode.None)", project, p => p.Save(ProjectSaveMode.None));
+            }, reopen: true);
+            Summary["X3-create-fb"] = OpenCase(portal, CopyProject(fixtureProject, scratch, "X3"), "X3-create-fb", project =>
+            {
+                Step("X3-create-fb", "Blocks.CreateFB M2Fb SCL", () => (object)FindPlc(project).BlockGroup.Blocks.CreateFB("M2Fb", true, 1, ProgrammingLanguage.SCL).Name);
+                return SaveStep("X3-create-fb", "Project.Save(ProjectSaveMode.None)", project, p => p.Save(ProjectSaveMode.None));
+            }, reopen: true);
+            Summary["X4-add-cpu-same-firmware"] = fixtureCpu == null ? "no fixture CPU" : OpenCase(portal, CopyProject(fixtureProject, scratch, "X4"), "X4-add-cpu-same-firmware", project =>
+            {
+                Step("X4-add-cpu-same-firmware", $"Devices.CreateWithItem {fixtureCpu}", () => (object)project.Devices.CreateWithItem(fixtureCpu, "PLC_Same", "PLC_Same").Name);
+                return SaveStep("X4-add-cpu-same-firmware", "Project.Save(ProjectSaveMode.None)", project, p => p.Save(ProjectSaveMode.None));
+            }, reopen: true);
+            Summary["X5-add-cpu-newest-firmware"] = newest == null || newest == fixtureCpu ? (object)D("skipped", "the V21.1 catalog has no newer firmware than the fixture", "newest", newest)
+                : OpenCase(portal, CopyProject(fixtureProject, scratch, "X5"), "X5-add-cpu-newest-firmware", project =>
+                {
+                    Step("X5-add-cpu-newest-firmware", $"Devices.CreateWithItem {newest}", () => (object)project.Devices.CreateWithItem(newest, "PLC_Newest", "PLC_Newest").Name);
+                    return SaveStep("X5-add-cpu-newest-firmware", "Project.Save(ProjectSaveMode.None)", project, p => p.Save(ProjectSaveMode.None));
+                }, reopen: true);
+
             // Last, because it may block: parameterless Save() on a modified legacy project, under a watchdog.
             Summary["L4-save-parameterless-modified"] = OpenCase(portal, CopyProject(fixtureProject, scratch, "L4"), "L4-save-parameterless-modified", project =>
             {
@@ -310,6 +350,37 @@ internal static class Program
         }
 
         return result;
+    }
+
+    /// <summary>The CPU type identifier of the fixture (opened read-only in effect: closed without saving).</summary>
+    private static string ReadFixtureCpu(TiaPortal portal, string projectFile)
+    {
+        var project = Step("X0-catalog", "Projects.Open fixture copy for its CPU type", () => portal.Projects.Open(new FileInfo(projectFile)));
+        if (project == null) return null;
+        try
+        {
+            return Step("X0-catalog", "CPU TypeIdentifier", () =>
+            {
+                foreach (Device device in project.Devices)
+                    foreach (DeviceItem item in device.DeviceItems)
+                        if (item.GetService<SoftwareContainer>() != null || HasPlc(item)) return item.TypeIdentifier;
+                return null;
+            });
+        }
+        finally
+        {
+            Step("X0-catalog", "Project.Close (no save)", () => { project.Close(); return (object)null; });
+        }
+    }
+
+    private static bool HasPlc(DeviceItem item) => FindPlcSoftware(item.DeviceItems) != null;
+
+    private static string Article(string typeIdentifier)
+    {
+        if (typeIdentifier == null || !typeIdentifier.StartsWith("OrderNumber:", StringComparison.Ordinal)) return null;
+        var body = typeIdentifier.Substring("OrderNumber:".Length);
+        var slash = body.IndexOf('/');
+        return slash < 0 ? body : body.Substring(0, slash);
     }
 
     private static object SaveStep(string caseId, string step, Project project, Action<Project> save)
@@ -415,6 +486,15 @@ internal static class Program
 #endif
 
     // ---- shared helpers ----
+
+    private static List<Dictionary<string, object>> CatalogEntries(TiaPortal portal, string caseId, string article)
+        => Step(caseId, $"HardwareCatalog.Find {article}", () =>
+            portal.HardwareCatalog.Find(article).Cast<CatalogEntry>()
+                .Where(e => (e.TypeIdentifier ?? string.Empty).StartsWith("OrderNumber:", StringComparison.Ordinal))
+                .Select(e => D("typeIdentifier", e.TypeIdentifier, "version", e.Version)).ToList());
+
+    private static string VersionKey(string version)
+        => string.Join(".", (version ?? string.Empty).TrimStart('V', 'v').Split('.').Select(d => d.PadLeft(4, '0')));
 
     private static PlcSoftware FindPlc(Project project)
     {

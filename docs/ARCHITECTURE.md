@@ -675,6 +675,17 @@ Observe `get_project_status`, which also works in read-only. Observing no projec
 after close does not require an expected identity; a supplied expected identity is still checked.
 This does not weaken ordinary project-write binding or make a status read reopen a project.
 
+Lifecycle contract `2.1` adds `save_project` `saveAsNewVersion`. TIA Portal V21.1 opens V21 (`.ap21`)
+projects directly but refuses `Save(ProjectSaveMode.None)` once they are changed; the worker never
+upgrades implicitly. With the opt-in the worker saves with `ProjectSaveMode.SaveAsNewVersion`, requires
+the moved path to be exactly the `.ap21_1` sibling, accepts the new identity, and the client binds from
+the resolved path (`BindingTransition.BindResolvedPath`, as for save-as); an unchanged path keeps the
+same generation. `EngineeringProjectVersionException` refusals keep the shared classification
+(`worker_operation_failed` with `engineeringError`, since lifecycle methods are not ProjectMutation) and
+gain a per-operation remediation selected by the exception type; previews add the `project_version_upgrade`, `project_save_requires_upgrade` and
+`save_as_creates_v21_1_copy` guards, and compressed archives of V21 projects are named `.zap21`.
+See [ADR-0031](adr/0031-explicit-v21-project-upgrade.md).
+
 Full-mode apply admits and dispatches without a descriptive plan. Admission retains early
 destination and archive checks, the source-preservation probe for cross-destination open, and the
 strict dirty-state probe for archive or close without save. The worker keeps the adjacent checks

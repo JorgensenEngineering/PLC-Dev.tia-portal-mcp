@@ -1170,8 +1170,10 @@ void Respond(string json, bool includeSessionIdentity = true)
             lifecycleScenarios.UpgradeLegacyFixture(response, currentMethod, currentProjectPath, fakeProjectPath, currentRequestLine, ScenarioKey);
             var resolvedPath = response["resolvedProjectPath"]?.GetValue<string>();
             var successful = response["success"]?.GetValue<bool>() == true;
-            var isAuthorizedPathTransition = successful && currentMethod is
-                "open_project" or "create_project" or "save_project_as";
+            // An upgrading save moves a V21 project to its .ap21_1 sibling, like the real worker reports.
+            var isAuthorizedPathTransition = successful && (currentMethod is
+                "open_project" or "create_project" or "save_project_as"
+                || currentMethod == "save_project" && currentRequestLine?.Contains("\"saveAsNewVersion\":true", StringComparison.Ordinal) == true);
             var projectPath = successful && string.Equals(currentMethod, "close_project", StringComparison.Ordinal)
                 ? null
                 : isAuthorizedPathTransition

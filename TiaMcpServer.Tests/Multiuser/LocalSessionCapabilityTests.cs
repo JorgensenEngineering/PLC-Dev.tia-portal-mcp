@@ -152,6 +152,28 @@ public sealed class LocalSessionCapabilityTests
         Assert.DoesNotContain("save_project", log.Methods().Skip(before));
     }
 
+    [Fact]
+    public async Task LocalSave_RefusesSaveAsNewVersionBeforeTheWorker()
+    {
+        using var portals = new FakeWorkerPortals(new FakeWorkerPortals.Entry(42, Amc));
+        using var ui = new FakeWorkerUiOpenProject(Amc);
+        using var audit = new TempAuditDirectory();
+        Directory.CreateDirectory(audit.Path);
+        using var log = new FakeWorkerRequestLog(audit.Path);
+        await using var harness = await McpProtocolTestHarness.StartProductionSurfaceAsync(McpAccessMode.Full, audit.Path);
+        var bound = await harness.Client.CallToolAsync("bind_project", new Dictionary<string, object?> { ["projectPath"] = Amc });
+        Assert.True(bound.StructuredContent!.Value.GetProperty("success").GetBoolean(), bound.StructuredContent!.Value.GetRawText());
+
+        var before = log.Methods().Length;
+        var result = await harness.Client.CallToolAsync("save_project", new Dictionary<string, object?> { ["saveAsNewVersion"] = true });
+
+        var document = result.StructuredContent!.Value;
+        Assert.True(result.IsError);
+        Assert.Equal(WorkerFailureCategories.ValidationError, document.GetProperty("error").GetProperty("category").GetString());
+        Assert.Contains("standalone project", document.GetProperty("error").GetProperty("message").GetString());
+        Assert.DoesNotContain("save_project", log.Methods().Skip(before));
+    }
+
     [Theory]
     [InlineData(McpAccessMode.ReadWrite)]
     [InlineData(McpAccessMode.Full)]

@@ -30,10 +30,11 @@ From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
 - **Re-qualify V21-evidence guards on V21.1.** The VCI SimaticSD safety-OB refusal, the
   archive-inside-project block, the Network subnet-rename read-back and the `update_tag` rename
   read-back rest on V21 observations. They stay in place until probed on V21.1.
-- **Legacy `.ap21` projects in V21.1.** Whether V21.1 opens them directly, whether a save needs
-  `ProjectSaveMode.SaveAsNewVersion`, and what happens to the path after an upgrade are unprobed;
-  an explicit upgrade option would follow from that evidence. The same applies to `.al21`
-  libraries.
+- **Global-library upgrade option.** V21.1 refuses to save a changed `.al21` library without
+  `ProjectSaveMode.SaveAsNewVersion`, which renames it to `.al21_1` (M2.0 probe, ADR-0031);
+  `library_write` offers no opt-in, so a changed V21 library cannot be saved through the server.
+- **Pre-V21 projects.** `OpenWithUpgrade`/`RetrieveWithUpgrade` behave like `Open`/`Retrieve` for V21
+  artifacts; projects from V20 and older are unprobed and not opened by the server.
 - **V21.1 features not yet used:** `UserGlobalLibrary` Author/Copyright/Family/Version,
   `PlcTagValidationInfo`, `ValidateAndRepairService`, block protection providers, the OPC UA
   client and HMI parameter sets.

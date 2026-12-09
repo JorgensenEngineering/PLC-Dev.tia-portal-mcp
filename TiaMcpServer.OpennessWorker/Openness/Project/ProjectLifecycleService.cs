@@ -160,14 +160,27 @@ public static partial class ProjectLifecycleService
         return Result("create_project", project);
     }
 
+    /// <param name="saveAsNewVersion">
+    /// True saves with <c>ProjectSaveMode.SaveAsNewVersion</c>. A modified V21 project is then upgraded in
+    /// place and Portal replaces <c>X.ap21</c> with <c>X.ap21_1</c> (M2.0 probe); the moved identity is
+    /// accepted only when the new path is exactly that sibling. False keeps <c>ProjectSaveMode.None</c>,
+    /// which Portal refuses with <c>EngineeringProjectVersionException</c> for a modified V21 project.
+    /// </param>
     public static ProjectLifecycleResultInfo SaveProject(
         TiaPortalSession session,
         string? projectPath,
-        WorkerSessionIdentity? expectedSessionIdentity)
+        WorkerSessionIdentity? expectedSessionIdentity,
+        bool saveAsNewVersion = false)
     {
         EnsureRequestedContext(session, projectPath);
         if (session.ActiveContext is { Owner: LocalSessionOwner local } context)
         {
+            if (saveAsNewVersion)
+            {
+                throw new WorkerOperationException(WorkerFailureCategories.ValidationError,
+                    "saveAsNewVersion applies only to a standalone project; a local session is saved without a version option.");
+            }
+
             // Persists the local session only; it never updates from or checks in to the Project Server.
             ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);
             local.LocalSession.Save();
@@ -175,9 +188,35 @@ public static partial class ProjectLifecycleService
         }
 
         var project = session.RequireStandaloneOwner().Project;
+        var pathBefore = WindowsPath.FullNameOf(project.Path);
         ValidateExpectedImmediatelyBeforeMutation(session, expectedSessionIdentity);
-        project.Save(ProjectSaveMode.None);
-        return Result("save_project", project);
+        project.Save(saveAsNewVersion ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None);
+        if (!saveAsNewVersion)
+        {
+            return Result("save_project", project);
+        }
+
+        var pathAfter = session.CurrentProjectPath;
+        if (!string.IsNullOrWhiteSpace(pathAfter) && !string.IsNullOrWhiteSpace(pathBefore)
+            && ProjectPathsEqual(pathAfter!, pathBefore!))
+        {
+            // Nothing needed an upgrade (an unmodified or already current project): the identity is unchanged.
+            return Result("save_project", project);
+        }
+
+        var expectedPath = EngineeringFileExtensions.UpgradedProjectPath(pathBefore);
+        if (string.IsNullOrWhiteSpace(pathAfter) || expectedPath is null
+            || !ProjectPathsEqual(pathAfter!, expectedPath) || !File.Exists(pathAfter))
+        {
+            throw new WorkerOperationException(
+                WorkerFailureCategories.PostconditionFailed,
+                $"save_project with saveAsNewVersion moved the project from '{pathBefore ?? "(none)"}' to "
+                + $"'{pathAfter ?? "(none)"}', which is not the expected upgraded file '{expectedPath ?? "(none)"}'.",
+                warnings: new[] { "Project state may have changed; inspect the open project before retrying." });
+        }
+
+        session.AcceptCurrentProjectIdentity();
+        return Result("save_project", session.Project);
     }
 
     /// <summary>Shared rejection message for the unsupported <c>save_project_as(rebind:false)</c> mode.</summary>
@@ -298,7 +337,8 @@ public static partial class ProjectLifecycleService
 
         var mode = ParseArchiveMode(archiveMode);
 
-        var resolvedArchiveName = ArchiveModeNames.EnsureArchiveExtension(archiveName, archiveMode);
+        // A V21 source archives as .zap21 whatever is requested (M2.0 probe); name the file Portal writes.
+        var resolvedArchiveName = ArchiveModeNames.EnsureArchiveExtension(archiveName, archiveMode, WindowsPath.FullNameOf(project.Path));
 
         if (saveBeforeArchive)
         {

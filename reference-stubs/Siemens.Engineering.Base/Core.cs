@@ -192,7 +192,8 @@ namespace Siemens.Engineering
     }
     public enum ProjectSaveMode : int
     {
-        None = 0
+        None = 0,
+        SaveAsNewVersion = 1
     }
     public abstract class ProjectBase : global::Siemens.Engineering.IEngineeringObject, global::Siemens.Engineering.IEngineeringInstance, global::Siemens.Engineering.ITransactionSupport, global::Siemens.Engineering.IEngineeringServiceProvider
     {

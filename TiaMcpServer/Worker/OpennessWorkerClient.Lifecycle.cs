@@ -229,13 +229,19 @@ public partial class OpennessWorkerClient
             bindForceRebind: true);
     }
 
-    public Task<WorkerCallResult> SaveProjectAsync()
+    /// <param name="saveAsNewVersion">
+    /// Upgrades a modified V21 project while saving. Portal then moves it to the <c>.ap21_1</c> sibling, so the
+    /// binding is published from the worker's resolved path, as for save_project_as; an unchanged path keeps
+    /// the same identity and generation.
+    /// </param>
+    public Task<WorkerCallResult> SaveProjectAsync(bool saveAsNewVersion = false)
     {
         return SendBoundProjectRequestAsync(
             "save_project",
             null,
-            _ => { },
-            "{}");
+            request => request.SaveAsNewVersion = saveAsNewVersion,
+            "{}",
+            saveAsNewVersion ? BindingTransition.BindResolvedPath : BindingTransition.None);
     }
 
     /// <summary>

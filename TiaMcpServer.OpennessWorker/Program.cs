@@ -501,7 +501,8 @@ internal static partial class Program
             session => ProjectLifecycleService.SaveProject(
                 session,
                 request.ProjectPath,
-                request.ExpectedSessionIdentity));
+                request.ExpectedSessionIdentity,
+                request.SaveAsNewVersion));
     }
 
     private static WorkerResponse SaveProjectAs(WorkerRequest request)
