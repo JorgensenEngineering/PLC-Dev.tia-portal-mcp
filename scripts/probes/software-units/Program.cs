@@ -17,7 +17,8 @@ using Siemens.Engineering.SW;
 using Siemens.Engineering.SW.Blocks;
 using Siemens.Engineering.SW.Units;
 
-// M3.0 software-unit probes (docs/superpowers/plans/2026-12-09-software-units.md). Standalone: no MCP
+// M3.0 software-unit probes (plan in commit 68f136f2; kept evidence in
+// docs/superpowers/acceptance/reports/inputs/2026-12-09-software-units-probe). Standalone: no MCP
 // host or worker. Starts its own Portal without a user interface and works only inside an empty
 // --scratch directory. Native returns/exceptions are journaled separately from postconditions.
 internal static class Program
