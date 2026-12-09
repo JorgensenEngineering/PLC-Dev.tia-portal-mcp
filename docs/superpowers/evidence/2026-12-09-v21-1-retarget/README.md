@@ -13,6 +13,7 @@ short-name creation enabled.
 | `run-4-foreign-processes-recheck` | V21.1 list mode again, immediately after the control. |
 | `run-5-user-portals-v211-api` | V21.1 list mode, `--no-attach`, with two user-started Portals open (one V21, one V21.1; no project open in either). |
 | `run-6-user-portals-v21-api` | V21 control list mode, `--no-attach`, same two Portals. |
+| `run-7-full-with-user-portals` | Full probe again with the same two user Portals open (scratch folder `v211-phase0-run7`). It listed the user V21.1 Portal and its own headless one, not the V21 Portal. Every C2–C9 answer is identical to `run-1`. |
 
 All native steps returned, except one expected refusal (C4 below).
 
