@@ -1,137 +1,78 @@
-# Plan: retarget the MCP server to TIA Portal V21.1 Openness, support `.ap21_1` projects, and complete software unit support
+# Plan: support TIA Portal V21.1 projects (`.ap21_1`) on the V21.1 Openness API
 
-**PR sequence:**
-- **Phase 0:** native probes
-- **PR 1:** 21.1 build and runtime retarget
-- **PR 2:** extension catalog and `.ap21_1` family
-- **PR 3:** legacy-save opt-in
-- **PR 4:** software unit content parity
-- **PR 5:** software unit management
+**The required feature** is working with projects created in TIA Portal V21.1 (`.ap21_1`) through the V21.1 Openness API. That is **Milestone 1**, and it stands on its own. Milestones 2 (legacy `.ap21` saving) and 3 (software units) are optional and come later; nothing in Milestone 1 waits for them.
 
-Each PR carries its own docs and tests. PRs 4 and 5 depend only on PR 1.
+| Milestone | Status | Delivers |
+|---|---|---|
+| **M1: `.ap21_1` on V21.1** | **Required** | M1.0 probes, M1.1 extension catalog PR, M1.2 API retarget PR, live acceptance |
+| M2: legacy `.ap21` in V21.1 | Optional, later | explicit opt-in to upgrade a V21 project |
+| M3: software units | Optional, later | standard and safety units everywhere, plus unit management writes |
 
 ## Context
 
-The server is pinned to the TIA Portal **V21** Openness API (assembly `21.0.0.0`, `Portal V21\PublicAPI\V21\net48`). The development machine has V21 Upd3 and **V21.1** side by side, and every running Portal is V21.1. A V21 client attaches only to V21 Portals, so today the server can't reach the V21.1 instances. V21.1 also writes `.ap21_1` projects, which every validator in the server rejects.
+The server is pinned to the V21 Openness API (assembly `21.0.0.0`, `Portal V21\PublicAPI\V21\net48`), which only attaches to V21 Portals. Every project validator accepts only `.ap21`/`.als21`/`.amc21`. The development machine runs V21.1, so the server can't reach its Portals or its projects.
 
-Findings from the development machine (read-only inspection):
+Findings on the development machine (read-only inspection):
 
-- **API location and identity:** `C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48`, assembly version **21.1.0.0**, public key token `29bfe5fdf4ba5d3b` (unchanged), and the same 16 DLLs. The SimaticML schema set is identical. V21.1 also ships a V21 compatibility API (21.0.0.0) under `Portal V21.1\PublicAPI\V21`. The resolver must not pick that one.
-- **Registry:** `HKLM\SOFTWARE\Siemens\Automation\Openness\21.1\PublicAPI\21.1.0.0\net48` has value `Siemens.Engineering.Base` set to the full DLL path. The resolver's current key (`InstalledApps\Totally Integrated Automation Portal V21`) **does not exist** on this machine. The install root is in `_InstalledSW\TIAP21.1\EditionMain`, value `Path`.
-- **API diff (XML docs, V21 to V21.1):** purely additive. Base gains 3,057 members, Step7 582 and WinCCUnified 584. The only removal is a private enum field. The additions that matter here:
-  - `ProjectSaveMode { None, SaveAsNewVersion }`
-  - `Project.Save(ProjectSaveMode)` and `UserGlobalLibrary.Save(ProjectSaveMode)`
-  - `EngineeringProjectVersionException`, which derives from `EngineeringTargetInvocationException`. A ProjectMutation method that hits it is therefore already classified as `engineering_rejected` with a typed `engineeringError`, so no new failure category is needed.
-  - `ProjectBase.Version` already exists.
-- **Extensions registered by V21.1:** `.ap21_1`, `.als21_1`, `.zap21_1`, `.al21_1`, `.zal21_1`. The local-session engineering file (`.amc21_1`?) is unconfirmed and has to be probed.
+- **API:** `C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48`, assembly version **21.1.0.0**, same public key token (`29bfe5fdf4ba5d3b`), same 16 DLLs, identical SimaticML schemas. V21.1 also ships a V21 compatibility API (21.0.0.0) under `Portal V21.1\PublicAPI\V21`; the resolver must not pick it.
+- **Registry:** `HKLM\SOFTWARE\Siemens\Automation\Openness\21.1\PublicAPI\21.1.0.0\net48`, value `Siemens.Engineering.Base`, holds the full DLL path. The key the resolver uses today (`InstalledApps\Totally Integrated Automation Portal V21`) does not exist on this machine. The install root is in `_InstalledSW\TIAP21.1\EditionMain`, value `Path`.
+- **API diff, V21 to V21.1:** additive only (+3,057 members in Base, +582 in Step7, +584 in WinCCUnified; one private enum field removed). It adds `ProjectSaveMode { None, SaveAsNewVersion }`, `Project.Save(ProjectSaveMode)`, `UserGlobalLibrary.Save(ProjectSaveMode)` and `EngineeringProjectVersionException`. That exception derives from `EngineeringTargetInvocationException`, so the shared classifier already reports it as `engineering_rejected` with `engineeringError`.
+- **Extensions V21.1 registers:** `.ap21_1`, `.als21_1`, `.zap21_1`, `.al21_1`, `.zal21_1`. The local-session engineering file (`.amc21_1`?) is unconfirmed.
+- `TiaPortalProcess.Path` gives each Portal's executable path, which identifies its version.
+- The stub DLLs in `ref/` are **committed binaries**, and the CI and NuGet package build compiles against them.
 
 **Decisions (confirmed by the maintainer):**
-1. Support **V21.1 only**, with one worker build.
-2. Legacy `.ap21` projects stay usable, and saving one is an **explicit opt-in upgrade** (`saveAsNewVersion:true`).
-3. **Retarget plus extensions only.** New V21.1 features are logged as follow-ups.
-4. **Software units: full parity plus unit management.**
-5. **Safety units: read and write**, with Portal deciding what it accepts.
+1. V21.1 only, with one worker build.
+2. Legacy `.ap21` projects stay accepted input. Upgrading one on save needs an explicit opt-in (M2).
+3. Retarget plus extensions. New V21.1 features are follow-ups.
+4. Software units: full parity plus unit management (M3).
+5. Safety units: read and write, with Portal deciding what it accepts (M3).
 
-**Software units today:** the `SW.Units` API is identical in V21 and V21.1 (287 members, no diff), so the retarget changes nothing here.
-- **Already supported:**
-  - blocks and PLC types under `PLC/Units/<Unit>/Blocks|Types/...`, resolved by `BlockTargetResolver` and `PlcTypeTargetResolver`
-  - unit nodes in the project tree
-  - unit tag tables and blocks in cross-references
-  - a `PlcUnit` path segment in VCI
-- **Gaps:**
-  - PLC tag read/write (`TagTableReader`, `TagTargetResolver`, `TagMutationService`) only sees `plcSoftware.TagTableGroup`.
-  - **Safety units** (`PlcUnitSystemGroup.SafetyUnits`, `PlcSafetyUnit`) aren't visited anywhere.
-  - VCI `Children(PlcSoftware)` never yields units and has no `PlcUnit` case.
-  - Tree unit nodes have `Details = null`.
-  - There are no unit lifecycle or relation operations.
-  - `LibraryWriteTargets` resolves tag tables only at PLC root.
-  - `compile_check` has only `block` and `plc` scopes.
+---
 
-## Phase 0: Native probes before any code change (evidence goes to `docs/superpowers/evidence/2026-12-xx-v21-1-retarget/`)
+# Milestone 1: `.ap21_1` projects on the V21.1 API (required)
 
-AGENTS.md says to probe native behavior before encoding it. Write one small net48 console probe against `PublicAPI\V21.1\net48`, following the pattern of `scripts/probes/plc-native-write-behavior/`, and record each native return or exception separately from postconditions:
+## M1.0 Probes (evidence in `docs/superpowers/evidence/2026-12-xx-v21-1-retarget/`)
 
-1. `TiaPortal.GetProcesses()` on the 21.1 API: are V21.1 processes visible, and are V21 processes visible (expected: not)?
-2. `Projects.Open(.ap21)` in V21.1: does it open without `OpenWithUpgrade`? What are `project.Path` and `project.Version`?
-3. Save on a legacy project:
-   - `Save(ProjectSaveMode.None)` on unmodified, compatibly modified, and V21.1-only modified states (expect success, success, and then `EngineeringProjectVersionException`).
-   - Parameterless `Save()`: does it throw or show a **modal dialog**? Run this under a timeout.
-4. `Save(ProjectSaveMode.SaveAsNewVersion)`: does the path change from `.ap21` to `.ap21_1`? Is the old file kept? What do `project.Path` and the Portal process project path report afterwards?
-5. Output extensions:
-   - `Create`, `SaveAs`, and compressed `Archive` (does it still append no extension?).
-   - Local session: `.als21_1` open, and the engineering path extension (`.amc21` or `.amc21_1`).
-   - Global library: create gives `.al21_1`? archive gives `.zal21_1`? Does a legacy `.al21` open via `Open`, or does it need `OpenWithUpgrade`?
-6. SimaticML: compare the export header (`<Engineering version="V21.1">`?) and import acceptance of `version="V21"` against `"V21.1"`, into both a current and a legacy-format project. This decides `BlockSourceGenerator.EngineeringVersion`.
+Write one small net48 probe against `PublicAPI\V21.1\net48`, in the style of `scripts/probes/plc-native-write-behavior/`. Record each native return or exception separately from postconditions.
 
-7. Software units, on a scratch PLC with one standard unit and one safety unit:
-   - `PlcUnitComposition.Create(name)`, `PlcUnit.Delete()` (also with content and relations present), and whether `Name` can be set (rename).
-   - Can `Comment` (multilingual?), `Author` and `NamespacePreset` be set on `PlcUnit` and on `PlcSafetyUnit`?
-   - `Relations.Create(name, UnitRelationType.{SoftwareUnit,NonUnitDB,TODB})` and `PlcUnitRelation.Delete()`, on both unit kinds.
-   - Can a safety unit be created at all? `PlcSafetyUnitComposition` exposes only `Find`, so try generic `IEngineeringComposition.Create`.
-   - Are unit names unique across standard and safety units?
-   - Do a unit's block, type and tag-table groups accept the existing create, import and delete paths?
-   - How are a block's or type's published/unpublished access (`UnitAccessType`) and `Namespace` exposed: property or attribute name?
-   - `GetService<ICompilable>()` on `PlcUnit` and `PlcSafetyUnit`.
+**Fixtures:** a scratch `.ap21_1` project created in V21.1 (PLC with blocks, types and tag tables; a Unified HMI; a subnet), a scratch V21.1 global library, and a V21.1 local session if a compatible Project Server is available.
 
-The probe results fix the open questions marked **(probe)** below. Keep the raw files under `docs/superpowers/acceptance/reports/inputs/` at the end.
+1. **Processes:** run `TiaPortal.GetProcesses()` with one V21 and one V21.1 Portal open. Which processes are listed? Can the V21 one be attached? What does `Path` show?
+2. **Output extensions:**
+   - `Create`: gives `.ap21_1`?
+   - `SaveAs`: the copy's file name?
+   - compressed `Archive`: still appends no extension, so the server must append `.zap21_1`?
+   - global library: create and archive give `.al21_1` and `.zal21_1`?
+   - local session: opening `.als21_1`, and the engineering path extension (`.amc21` or `.amc21_1`)
+3. **SimaticML:**
+   - What header does a V21.1 export carry?
+   - Does an `.ap21_1` project accept an import declaring `version="V21"`? And `"V21.1"`?
 
-## PR 1: Build and runtime retarget to 21.1.0.0 (no behavior change apart from the version)
+   The answers set `BlockSourceGenerator.EngineeringVersion`.
+4. **Save:** on an `.ap21_1` project, `Save(ProjectSaveMode.None)` behaves like `Save()`, and `UserGlobalLibrary.Save(ProjectSaveMode.None)` behaves like `Save()`.
 
-**Compile references and stubs**
-- [Directory.Build.props](../../../Directory.Build.props):
-  - Introduce the version-neutral `TiaPortalOpennessDir`, defaulting to `C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48`.
-  - Keep `TiaPortalV21Dir` as a deprecated fallback input.
-- [TiaMcpServer.OpennessWorker.csproj](../../../TiaMcpServer.OpennessWorker/TiaMcpServer.OpennessWorker.csproj): switch to the new property and update the error text.
-- [reference-stubs/Directory.Build.props](../../../reference-stubs/Directory.Build.props): change `AssemblyVersion` and `FileVersion` to `21.1.0.0`. The existing public-only `.snk` stays valid because the token is unchanged.
-- Add stub surface for:
-  - `ProjectSaveMode`
-  - `Project.Save(ProjectSaveMode)`
-  - `UserGlobalLibrary.Save(ProjectSaveMode)`
-  - `EngineeringProjectVersionException : EngineeringTargetInvocationException`
+Keep the raw call/response files under `docs/superpowers/acceptance/reports/inputs/` at the end.
 
-  These go in `reference-stubs/Siemens.Engineering.Base/{Core,Library}.cs`, plus probe-surface entries in `TiaMcpServer.OpennessReferenceProbe/`.
-- [scripts/verify-reference-stubs.ps1:83](../../../scripts/verify-reference-stubs.ps1#L83) and `TiaMcpServer.Tests/Diagnostics/ReferenceStubSourceContractTests.cs:58-59`: change `21.0.0.0` to `21.1.0.0`. Update [reference-stubs/README.md](../../../reference-stubs/README.md).
+## M1.1 PR: version-neutral extension catalog (lands first, safe on V21)
 
-**Worker assembly resolution:** [AssemblyResolver.cs](../../../TiaMcpServer.OpennessWorker/Openness/Infrastructure/AssemblyResolver.cs)
-- Candidate order:
-  1. env `TiaPortalOpennessDir`
-  2. env `TiaPortalV21Dir` (legacy)
-  3. env `TiaPortalLocation` + `PublicAPI\V21.1\net48`
-  4. **`Openness\21.1\PublicAPI\21.1.0.0\net48` → `Siemens.Engineering.Base`** directory (64-bit, then 32-bit view)
-  5. `_InstalledSW\TIAP21.1\EditionMain\Path` + suffix
-  6. the default path
-- Strengthen `ContainsRequiredAssemblies`: a candidate counts as complete only if `AssemblyName.GetAssemblyName(Base).Version == 21.1.0.0`. This stops the resolver from silently choosing the V21 install or V21.1's `PublicAPI\V21` compatibility folder. It also turns today's late `FileNotFoundException("version does not match")` into a clear "found 21.0.0.0 at X; V21.1 required" message.
-- Keep the testable seams (`CreateCandidatePaths`, `SelectFirstCompleteCandidate`).
+This PR accepts both families and doesn't depend on the API version. It can merge and release while the server still targets V21, so M1.2 is usable the moment it lands. It is also a candidate for upstream.
 
-**Host install discovery and doctor**
-- [TiaPortalInstallationLocator.cs](../../../TiaMcpServer/Worker/TiaPortalInstallationLocator.cs): mirror the same precedence and version check through `IRegistryService` and `IFileSystemService`. A file-version reader seam is probably needed in `IFileSystemService`.
-- Update texts in [OpennessAssembliesCheck](../../../TiaMcpServer/Diagnostics/Checks/OpennessAssembliesCheck.cs), [TiaPortalInstallationCheck](../../../TiaMcpServer/Diagnostics/Checks/TiaPortalInstallationCheck.cs), `OpennessGroupCheck`, `OperatingSystemCheck` and [TiaPortalProcessCheck](../../../TiaMcpServer/Diagnostics/Checks/TiaPortalProcessCheck.cs).
-- `TiaPortalProcessCheck`: add a Warning when only non-V21.1 Portal processes are running. Classify by executable path (`Portal V21.1\Bin`) through `ProcessEnumerationService`.
-- Doctor: Warning when the deprecated `TiaPortalV21Dir` is set.
-- Update the worker message in [TiaPortalTargetSelector.cs:76](../../../TiaMcpServer.OpennessWorker/Openness/Project/TiaPortalTargetSelector.cs#L76) ("No running TIA Portal V21.1 instance").
+**New Siemens-free catalog:** `TiaMcpServer.Contracts/Paths/EngineeringFileExtensions.cs`.
 
-**SimaticML:** set [BlockSourceGenerator.cs:9](../../../TiaMcpServer.OpennessWorker/Openness/Block/BlockSourceGenerator.cs#L9) `EngineeringVersion` according to probe 6. Keep `"V21"` if V21.1 accepts it, because that avoids forcing a version upgrade on legacy-format projects.
-
-**Tests:** `AssemblyResolverTests`, `OpennessAssembliesCheckTests`, `TiaPortalInstallationCheckTests`, `WindowsPathCases`, and Packaging (`Category=Packaging`, because product csproj, Directory.Build.props and reference-stubs change).
-
-## PR 2: Central engineering-file extensions and `.ap21_1`-family support
-
-**New Siemens-free catalog:** `TiaMcpServer.Contracts/Paths/EngineeringFileExtensions.cs`. It replaces the roughly 30 scattered `".ap21"` literals and gives each kind its current and legacy extensions:
-
-| Kind | Accept (input) | Produce (output) |
+| Kind | Accepted input | Produced by the server |
 |---|---|---|
-| Project | `.ap21_1`, `.ap21` (legacy) | `.ap21_1` |
-| Local session | `.als21_1`, `.als21` **(probe)** | n/a |
-| Local-session engineering | `.amc21_1` and/or `.amc21` **(probe)** | n/a |
-| Project archive | `.zap21_1`, `.zap21` (idempotent on input name) | `.zap21_1` |
+| Project | `.ap21_1`, `.ap21` | n/a (Portal names projects) |
+| Local session | `.als21_1`, `.als21` | n/a |
+| Local-session engineering | `.amc21` plus the V21.1 form from probe 2 | n/a |
+| Project archive (appended name) | `.zap21_1`, `.zap21` | `Current…` constant: `.zap21` in this PR, `.zap21_1` in M1.2 |
 | Global library | `.al21_1`, `.al21` | n/a |
-| Library archive | `.zal21_1`, `.zal21` | `.zal21_1` |
+| Library archive (appended name) | `.zal21_1`, `.zal21` | `Current…` constant: `.zal21` in this PR, `.zal21_1` in M1.2 |
 
-Helpers:
-- `IsProject` / `IsLocalSession` / `IsLocalEngineering` / `IsLegacyProject(path)`, all based on `WindowsPath.GetExtension` and OrdinalIgnoreCase.
-- `EnsureExtension(name, accepted[], produced)`. It must not turn `x.zap21_1` into `x.zap21_1.zap21`; today's `EndsWith` check would break here.
+- Predicates: `IsProject`, `IsLocalSession`, `IsLocalEngineering`, `IsGlobalLibrary`, `IsLegacy(path)`, all using `WindowsPath.GetExtension` with OrdinalIgnoreCase.
+- `EnsureExtension(name, accepted, produced)` must be idempotent for every accepted suffix. In particular it must never append `.zap21` to `x.zap21_1`; the current `EndsWith` would.
 
-**Call sites to switch to the catalog** (one pattern: replace each literal comparison with a catalog predicate):
+**Call sites** (one pattern: replace each literal comparison with a catalog predicate):
 - Host:
   - [ConfiguredProjectPath.cs](../../../TiaMcpServer/Cli/ConfiguredProjectPath.cs)
   - [ProjectBindingCheck.cs](../../../TiaMcpServer/Diagnostics/Checks/ProjectBindingCheck.cs)
@@ -140,10 +81,10 @@ Helpers:
   - `LifecyclePayloadContract.cs:20`
   - [ProjectBindingInspectionCatalog.cs](../../../TiaMcpServer/Tools/ProjectBindingInspectionCatalog.cs)
   - `ProjectBindingTools.cs:23`
-  - [ProjectWriteTools.cs](../../../TiaMcpServer/Tools/ProjectWriteTools.cs) (descriptions)
+  - [ProjectWriteTools.cs](../../../TiaMcpServer/Tools/ProjectWriteTools.cs) (tool descriptions)
   - `OpennessWorkerClient.Lifecycle.cs:163`
   - `ProjectContextPayloadContract.cs`
-  - `ProjectRebindStatePayloadContract.cs`
+  - [ProjectRebindStatePayloadContract.cs:20](../../../TiaMcpServer/Worker/ProjectRebindStatePayloadContract.cs#L20)
   - `ProjectSessionBinding.cs:467,499`
   - `LibraryWriteItem.cs:35`
   - `DoctorCommand.cs:15`
@@ -156,173 +97,192 @@ Helpers:
   - `TiaPortalTargetSelector.cs:49`
   - `LocalSessionContextResolver.cs:26`
 
-**Latent bug to fix:** [ProjectLifecycleService.cs:221](../../../TiaMcpServer.OpennessWorker/Openness/Project/ProjectLifecycleService.cs#L221) discovers the save-as copy with `Directory.GetFiles(copyDirectory, "*.ap??")`. That pattern does **not** match `.ap21_1`, so every V21.1 `save_project_as` would fail `postcondition_failed`. Enumerate `*.ap21*` and filter with `EngineeringFileExtensions.IsProject`.
+**Keep host and worker in step.** The host and the worker each work out whether a worker-opened source project will be closed (`WillCloseSource`, in `ProjectRebindStateInfo` and `ProjectRebindStatePayloadContract`). Both must use the same predicate, otherwise `.ap21_1` sources are never closed on a cross-destination open, or the host rejects the worker's answer.
 
-**FakeWorker and tests:**
-- Switch "current" scenarios in `TiaMcpServer.FakeWorker/{Program,Lifecycle/LifecycleScenarios,Library,Network}` to `.ap21_1`, `.als21_1` and so on. Keep explicit legacy `.ap21` scenarios.
-- Bulk test update: about 900 occurrences in 140 files, mostly path fixtures. Change fixtures only where the assertion is about the current format. Add `[Theory]` cases covering both extensions for every validator.
-- Change messages ("not a TIA Portal V21 .ap21 file") to list the accepted set.
-- Add `EngineeringFileExtensionsTests` covering idempotency, casing and the `.zap21` vs `.zap21_1` suffix edge cases.
+**Save-as discovery bug:** [ProjectLifecycleService.cs:221](../../../TiaMcpServer.OpennessWorker/Openness/Project/ProjectLifecycleService.cs#L221) finds the copy with `Directory.GetFiles(copyDirectory, "*.ap??")`. That doesn't match `.ap21_1`. On drives that keep 8.3 short names it can still match through the short name `.AP2`, which hides the bug on some machines. Enumerate `*.ap21*` and filter with `IsProject`. Test on a path without short names.
 
-## PR 3: Legacy-project save with an explicit opt-in upgrade
+**Tests (minimal churn):**
+- `.ap21` stays valid input, so **existing fixtures don't change**.
+- Add `[Theory]` cases with both families to each validator's tests.
+- Update the rejection messages, which list the accepted set.
+- Add FakeWorker scenarios for an `.ap21_1` project, plus `.als21_1` and the probed engineering extension.
+- `EngineeringFileExtensionsTests`: casing, idempotency, `.zap21` vs `.zap21_1`, and `WindowsPath.GetExtension` emulation off Windows (the Linux CI job).
 
-**The worker never calls parameterless `Save()` again.** In `ProjectLifecycleService`:
-- `SaveProject` (L179), `ArchiveProject` (L304) and `CloseProject` (L328) call `project.Save(ProjectSaveMode.None)`.
-- Only `save_project` with `saveAsNewVersion:true` calls `Save(ProjectSaveMode.SaveAsNewVersion)`.
+## M1.2 PR: retarget to the 21.1.0.0 API
 
-This makes the native outcome deterministic (an exception instead of a possible modal dialog, see probe 3). A refused save surfaces through the existing classifier as `engineering_rejected` with `engineeringError.type = "Siemens.Engineering.EngineeringProjectVersionException"`. The host adds the remediation: "call save_project with saveAsNewVersion:true, or close with saveBeforeClose:false".
+**Build and compile references**
+- [Directory.Build.props](../../../Directory.Build.props): new `TiaPortalOpennessDir`, defaulting to `C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48`. The build **ignores** `TiaPortalV21Dir` and warns when it is set. MSBuild reads environment variables as properties, so honoring it could silently compile against V21.
+- [TiaMcpServer.OpennessWorker.csproj](../../../TiaMcpServer.OpennessWorker/TiaMcpServer.OpennessWorker.csproj): switch to the new property and update the error text.
+- [scripts/install-local-tool.ps1](../../../scripts/install-local-tool.ps1): change the default path to V21.1 and pass `/p:TiaPortalOpennessDir`.
 
-In `LibraryWriter.cs:87,95`, `UserGlobalLibrary.Save()` becomes `Save(ProjectSaveMode.None)`. A library upgrade opt-in is out of scope and goes to IMPROVEMENT_LOG. `LocalSession.Save()` has no mode overload and stays unchanged.
+**Stubs, including the committed binaries**
+- [reference-stubs/Directory.Build.props](../../../reference-stubs/Directory.Build.props): `AssemblyVersion` and `FileVersion` become `21.1.0.0`. The public-only `.snk` stays, because the key token is unchanged.
+- Add stub surface for `ProjectSaveMode`, `Project.Save(ProjectSaveMode)`, `UserGlobalLibrary.Save(ProjectSaveMode)` and `EngineeringProjectVersionException : EngineeringTargetInvocationException`, plus `TiaPortalProcess.Path` if the stub lacks it. Add matching entries to `TiaMcpServer.OpennessReferenceProbe`.
+- Change the expected identity to `21.1.0.0` in [verify-reference-stubs.ps1:83](../../../scripts/verify-reference-stubs.ps1#L83) and `ReferenceStubSourceContractTests.cs:58-59`. Update [reference-stubs/README.md](../../../reference-stubs/README.md).
+- **Regenerate and commit `ref/Siemens.Engineering.{Base,Step7,WinCCUnified}.dll`** with `verify-reference-stubs.ps1 -Configuration Release -Update`, following the evidence rules in `docs/development/building.md`. Without this step the NuGet worker still references 21.0.0.0 and fails at runtime: [AssemblyResolver.cs:99](../../../TiaMcpServer.OpennessWorker/Openness/Infrastructure/AssemblyResolver.cs#L99) compares the full assembly name.
+- [scripts/verify-doctor-package.ps1](../../../scripts/verify-doctor-package.ps1): assert that the packaged `TiaMcpServer.OpennessWorker.exe` references `Siemens.Engineering.Base, Version=21.1.0.0`. Extend `DoctorPackageVerificationScriptTests`.
 
-**Public contract:**
-- `save_project(saveAsNewVersion: bool = false, dryRun)` in [ProjectWriteTools.cs](../../../TiaMcpServer/Tools/ProjectWriteTools.cs).
-- Field in `LifecycleWriteItem`, `WorkerRequest` and the worker dispatch.
-- Valid only for a standalone owner. For a local session it is a `validation_error`.
-- Bump the lifecycle write contract from `2.0` to `2.1` (additive input plus guard codes). Confirm the convention in `docs/roadmap/json-contract.md`.
-- Include the field in the canonical request used by preview references (ADR-0028) and in audit v2 `requestedOperations`.
+**Worker assembly resolution:** [AssemblyResolver.cs](../../../TiaMcpServer.OpennessWorker/Openness/Infrastructure/AssemblyResolver.cs)
+- Candidates, in order:
+  1. env `TiaPortalOpennessDir`
+  2. env `TiaPortalV21Dir` (legacy)
+  3. env `TiaPortalLocation` + `PublicAPI\V21.1\net48`
+  4. the Openness registry value from Context (64-bit view, then 32-bit)
+  5. `_InstalledSW\TIAP21.1\EditionMain\Path` + suffix
+  6. the default path
+- A candidate counts as complete only when `AssemblyName.GetAssemblyName(Base).Version == 21.1.0.0`. This rejects the V21 install and V21.1's compatibility folder with a clear "found 21.0.0.0 at X; V21.1 required" message.
+- Resolve **once per process** (cached). Today it runs on every assembly-resolve event ([L89](../../../TiaMcpServer.OpennessWorker/Openness/Infrastructure/AssemblyResolver.cs#L89)).
+- Keep the test seams (`CreateCandidatePaths`, `SelectFirstCompleteCandidate`).
 
-**Guards**, added to `LifecycleWriteDomain.GuardDefinitions` (L43):
-- `project_version_upgrade` (**Acknowledge**): `saveAsNewVersion:true` on a legacy project, identified by the `.ap21` extension or by `ProjectBase.Version` read during preview. It says the save overwrites the project in V21.1 format and can't be undone for V21.
-- `project_version_upgrade_may_be_required` (**Info**): save, close-with-save or archive-with-save on a legacy project without the opt-in. Portal may refuse the save.
-- Read-write still prompts once per call. Full mode satisfies the Acknowledge guard by policy, as today. Extend the confirmation text (L35-38) when the upgrade flag is set.
+**Portal selection:** if probe 1 lists V21 processes, filter them out in [TiaPortalProcessInventory.cs:21](../../../TiaMcpServer.OpennessWorker/Openness/Project/TiaPortalProcessInventory.cs#L21) by `TiaPortalProcess.Path` before selection. This keeps unattachable Portals from causing `target_ambiguous` or failed attaches. Change the message at `TiaPortalTargetSelector.cs:76` to "No running TIA Portal V21.1 instance". Add selector tests for a mixed process list.
 
-**Identity after an upgrade (depends on probe 4):** if `SaveAsNewVersion` changes the path to `.ap21_1`, handle `save_project` like `save_project_as`:
-- Read `session.CurrentProjectPath`, require exactly one matching `.ap21_1` file, and call `session.AcceptCurrentProjectIdentity()`.
-- Return the new `ResolvedProjectPath`.
-- In [LifecycleBindingStrategy.cs](../../../TiaMcpServer/ProjectLifecycle/LifecycleBindingStrategy.cs), publish the new verified binding (cursors are invalidated through the existing binding-revision path).
-- If the probe shows that the path doesn't change, only the postcondition read is needed.
+**Host discovery and doctor**
+- [TiaPortalInstallationLocator.cs](../../../TiaMcpServer/Worker/TiaPortalInstallationLocator.cs): mirror the candidate order and the version check. Add a version-reader seam to `IFileSystemService` so Linux tests can fake it.
+- Update the V21 texts in `OpennessAssembliesCheck`, `TiaPortalInstallationCheck`, `OpennessGroupCheck`, `OperatingSystemCheck` and `TiaPortalProcessCheck`.
+- `TiaPortalProcessCheck`: Warning when only non-V21.1 Portals are running, classified by executable path. An unreadable path counts as "unknown version", not as a failure.
+- Warning when `TiaPortalV21Dir` is set.
+
+**Deterministic saves:** `ProjectLifecycleService` (L179, L304, L328) and `LibraryWriter` (L87, L95) call `Save(ProjectSaveMode.None)` instead of the parameterless `Save()`. On `.ap21_1` projects this is identical (probe 4). For legacy projects it guarantees an exception rather than a possible modal dialog, and a refusal surfaces as `engineering_rejected`. The upgrade opt-in is M2.
+
+**SimaticML:** set [BlockSourceGenerator.cs:9](../../../TiaMcpServer.OpennessWorker/Openness/Block/BlockSourceGenerator.cs#L9) from probe 3. Keep `"V21"` if V21.1 accepts it. In this PR the catalog's `Current…` archive constants switch to `.zap21_1` and `.zal21_1`.
+
+**Existing native-behavior guards** (VCI SimaticSD safety-OB refusal, archive-inside-project block, Network subnet-rename postcondition, `update_tag` rename read-back) stay unchanged. Their evidence comes from V21, and their texts keep saying "observed on V21". Re-qualifying them on V21.1 is a follow-up.
 
 **Tests:**
-- `LifecycleGuardedBehaviorTests`, `ProjectLifecyclePreviewSafetyTests`, `LifecycleMcpProtocolTests` and `LifecyclePayloadContractTests`.
-- New FakeWorker scenarios: legacy save refused; opt-in upgrade with and without a path change.
-- `ToolOutputContractConformanceTests` schema snapshot.
-- Register any new conditional member in `ConditionalMemberRegisterTests`.
+- `AssemblyResolverTests`, `OpennessAssembliesCheckTests`, `TiaPortalInstallationCheckTests`, `WindowsPathCases`
+- process inventory and selector tests
+- `Category=Packaging` (this PR touches csproj, props, reference stubs and the package script)
 
-## PR 4: Software unit content parity, standard and safety units (independent of PRs 1-3 apart from building on 21.1)
+## M1 documentation
 
-**One shared unit locator.** Add `TiaMcpServer.OpennessWorker/Openness/Plc/SoftwareUnitLocator.cs`.
-- Enumerates `PlcUnitProvider.UnitGroup.Units` **and** `.SafetyUnits` as `PlcUnitBase` with a kind (`Standard` or `Safety`).
-- `Find(plc, unitName)` searches both compositions. More than one match fails `target_ambiguous` (see probe 7 on uniqueness); none fails `target_not_found`.
-- Discovery failures keep each caller's existing lenient or strict policy (`OpennessExceptions.IsRecoverable`, fatal propagation).
-- Replace the duplicated `FindSoftwareUnit` and unit loops in:
-  - [BlockTargetResolver.cs:97-134,194-208](../../../TiaMcpServer.OpennessWorker/Openness/Block/BlockTargetResolver.cs#L97-L134)
-  - [PlcTypeTargetResolver.cs:97-124,179-188](../../../TiaMcpServer.OpennessWorker/Openness/Plc/PlcTypeTargetResolver.cs#L97-L124)
-  - [ProjectTreeSnapshotWalker.cs:93-119](../../../TiaMcpServer.OpennessWorker/Openness/Project/ProjectTreeSnapshotWalker.cs#L93-L119)
-  - `CrossReferenceReader.cs:90-99`
-  - `CrossReferenceTargetResolver.cs:155-164`
-- Change `PlcUnit`-typed members to `PlcUnitBase` where only the shared surface is used (BlockGroup, TypeGroup, TagTableGroup, ExternalSourceGroup). Safety units then work wherever standard units already do: block and type read/write, patch, compile-through-import and cross-references.
-
-**Unit tag tables:**
-- New optional selector `unitName` on `plc_read` `list_tag_tables` and on every `plc_write` tag operation (`create_tag_table`, `delete_tag_table`, `create_tag`, `update_tag`, `delete_tag`, plus tag-group operations if present).
-- Resolution starts from `unit.TagTableGroup` instead of `plcSoftware.TagTableGroup`, in `TagTargetResolver.cs:33`, `TagMutationService.cs:200` and `TagTableReader.cs:22,57`.
-- Without `unitName`, `list_tag_tables` inventories the PLC root **and** every unit. Each table gets a new `unitName` member (explicit null at root) in `TagTableInfo` and `TagMutationResultInfo`.
-- Add host request validation in `PlcOperationCatalog` and the `PlcWriteItem`/read item records.
-- Update `PlcExecutionLedger` and `PlcVerificationPolicy` keys so a tag in unit U never supersedes the same-named root tag, and vice versa. The ledger already carries `UnitName` for blocks and types; extend that to tags.
-- Update `PlcWorkingState` (preview simulation) to hold unit tag roots next to `_unitRoots`.
-
-**Tree details:** unit nodes get `Details`:
-- `unitKind` (`Standard` or `Safety`), `comment`, `author`, `namespacePreset`
-- `relations: [{name, relationType}]`
-- each value nullable, with a diagnostic when unreadable
-
-Block and type nodes add `namespace` and `unitAccess` (`Published`/`Unpublished`, per probe 7). All of this is additive to tree v3. Update `ProjectTreeWorkerPayloadContractTests`.
-
-**New read operation** `plc_read` `list_software_units` (`plcName` optional). Per PLC it returns the units with the same fields as tree details, plus counts of blocks, types and tag tables. Register the worker method in `OperationPolicyCatalog` (Observe), `ProjectCapabilityCatalog.OperationFor` (→ `plc_read`) and the worker dispatch switch, and add a typed payload contract.
-
-**VCI:** in [VciScopeResolver.cs:166-171](../../../TiaMcpServer.OpennessWorker/Openness/Vci/VciScopeResolver.cs#L166-L171), `PlcSoftware` also yields each unit from the locator. Add a `PlcUnitBase` case yielding its block, tag-table and type groups, and give `Segment` a `PlcSafetyUnit` arm. Keep the existing safety-OB `SimaticSD` refusal, and check that it also matches OBs inside safety units.
-
-**Library targets:** `LibraryWriteTargets.cs:35,53` resolve `tagTable` and `tagTableGroup` paths through the unit locator when the path carries `Units/<Unit>`. This matches how blocks and types already resolve.
-
-**Compile:** if probe 7 shows `ICompilable` on units, add `compile_check` scope `unit` (`plcName` + `unitName`) in `CompileChecker` and the host catalog. Otherwise document that whole-PLC compile covers units.
-
-## PR 5: Software unit management in `plc_write`
-
-Five new operations on the existing direct-apply pipeline (ADR-0023). They come with the shared contract unchanged: caller order, the 50-item limit, stop at first failure, no rollback, execution evidence, and `dryRun` previews. They are **not** a new tool.
-
-| Operation | Required | Optional | Native call |
-|---|---|---|---|
-| `create_software_unit` | `plcName`, `unitName` | `comment`, `author`, `namespacePreset` | `PlcUnitComposition.Create(name)`, then setters |
-| `update_software_unit` | `plcName`, `unitName` | `newName` (if probe 7 allows), `comment`, `author`, `namespacePreset` | attribute setters with name read-back |
-| `delete_software_unit` | `plcName`, `unitName` | n/a | `PlcUnit.Delete()` |
-| `create_unit_relation` | `plcName`, `unitName`, `relatedName`, `relationType` (`SoftwareUnit`/`NonUnitDB`/`TODB`) | n/a | `Relations.Create(name, type)` |
-| `delete_unit_relation` | `plcName`, `unitName`, `relatedName` | n/a | `PlcUnitRelation.Delete()` |
-
-- **Safety units are allowed in every operation** (maintainer decision). The API exposes no create or delete for `PlcSafetyUnit`, so those two calls on a safety unit reach the native boundary only if probe 7 finds a route. Otherwise the worker reports the missing native operation as `target_kind_unsupported` with the reason, and doesn't invent a block guard. Update and relation operations go straight to Portal.
-- **Wiring** (every name goes through the existing single maps):
-  - worker methods in `OperationPolicyCatalog` as `ProjectMutation`
-  - `ProjectCapabilityCatalog.OperationFor` → `plc_write`
-  - `PlcOperationCatalog`
-  - `PlcWritePlanner` for previews
-  - worker dispatch in `Program.cs`
-  - new worker writer `Openness/Plc/SoftwareUnitWriter.cs`
-  - reference stub surface for `PlcUnitComposition.Create`, `PlcUnit.Delete`, `PlcUnitRelationComposition.Create`/`Find`, `PlcUnitRelation.Delete`, `PlcUnitBase` setters, and `PlcSafetyUnitComposition`
-- **Preview-only info guard:** `plc_deletes_unit_contents`. `delete_software_unit` removes the unit's blocks, types, tag tables and relations. Use the existing content-count pattern of `plc_deletes_table_contents`.
-- **Evidence and verification:** `delete_software_unit` supersedes every earlier item keyed under that unit. Create, rename and update are `trusted`. A silently ignored rename fails `postcondition_failed`, the same as `update_tag`.
-- `update_software_unit` with `newName` invalidates the host-sealed project-tree cursors through the existing binding revision. This needs no new mechanism, only a test.
-- Bump the write contract from `3.0` to `3.1` (additive operations and selector). Document the operations in `docs/SupportedOperations/PLC_OPERATIONS_SUMMARY.md`.
-
-**Tests for PRs 4 and 5:**
-- FakeWorker scenarios with a standard unit and a safety unit, covering: unit tag CRUD, root-vs-unit name collisions, `list_software_units`, the unit lifecycle, relation CRUD, delete supersession, and a refused native call as a failed `applied` item.
-- `PlcGuardedWriteMcpTests`, `PlcWriteExecutionEvidenceTests`, VCI scope tests and `ConditionalMemberRegisterTests` for new conditional members.
-- Add the success and rejection probes required by `ToolOutputContractConformanceTests` for new read operations.
-
-## Documentation (spread across the PRs; required by AGENTS.md)
-
-- **New ADR** `docs/adr/0029-target-tia-portal-v21-1.md`: V21.1 only; how the resolver identifies the install; the extension catalog; the legacy-save opt-in and why the worker never calls parameterless Save. Link it from `docs/adr/README.md`.
-- **New ADR** `docs/adr/0030-software-unit-support.md`:
-  - one unit locator over standard and safety units
-  - safety units are writable, with Portal as the authority
-  - the `unitName` selector and key scoping
-  - unit management operations
-  - the native gaps (no safety-unit create or delete)
-
-  Also update the PLC, VCI and tree sections of `docs/ARCHITECTURE.md` and `docs/SupportedOperations/{PLC,VCI}_OPERATIONS_SUMMARY.md`.
-- Change "V21" to "V21.1" and list the extension set in:
-  - [AGENTS.md](../../../AGENTS.md): overview, build command at L89, lifecycle bullet `saveAsNewVersion`
+- **ADR** `docs/adr/0029-target-tia-portal-v21-1.md`: V21.1 only; resolver identity and version check; the extension catalog; deterministic `Save(ProjectSaveMode.None)`; legacy `.ap21` accepted but untested until M2. Link it from `docs/adr/README.md`.
+- **Requirement statements** move from V21 to V21.1, and the extension sets are listed. **Evidence statements** ("verified/observed on V21") are **not** rewritten. Files:
+  - [AGENTS.md](../../../AGENTS.md): overview and the build command at L89
   - [README.md](../../../README.md): absolute URLs only
+  - the NuGet `Description` in `TiaMcpServer/TiaMcpServer.csproj:8`
   - `CONTRIBUTING.md`, `SECURITY.md`, `ROADMAP.md`
   - `docs/ARCHITECTURE.md`
   - `docs/guides/{installation,troubleshooting,mcp-client-configuration}.md`
   - `docs/development/{building,local-mcp-testing,packaging}.md`
   - `docs/SupportedOperations/{PROJECT,MULTIUSER,LIBRARY}_OPERATIONS_SUMMARY.md`
-  - `.github/pull_request_template.md` and `.github/ISSUE_TEMPLATE/*`
-- Leave historical acceptance reports and ADR records untouched.
-- `docs/IMPROVEMENT_LOG.md` follow-ups:
-  - V21.1 features not yet used: `UserGlobalLibrary` Author/Copyright/Family/Version, `PlcTagValidationInfo`, `ValidateAndRepairService`, block protection providers, OPC UA client, HMI parameter sets
-  - library save upgrade opt-in
-  - `OpenWithUpgrade` / `RetrieveWithUpgrade` for pre-V21 projects
-  - creating a unit from a master copy (`PlcUnitComposition.CreateFrom(MasterCopy)`) through `library_write`
-- Run `python -I scripts/verify-docs.py --archive-tag docs-archive-2026-10-30` before pushing docs.
+  - `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/*`, `.github/labeler.yml`
+- State plainly that legacy `.ap21` projects are accepted but their V21.1 behavior is unqualified until M2.
+- The archive tag lives on `upstream`. Before `python -I scripts/verify-docs.py --archive-tag docs-archive-2026-10-30`, run `git fetch upstream tag docs-archive-2026-10-30`.
 
-## Verification
+## M1 verification
 
-1. Offline, on each PR:
+1. **Offline (each PR):**
    - `dotnet build TiaMcpServer.slnx -m:1 /p:UseTiaPortalReferenceStubs=true`
    - `dotnet test TiaMcpServer.Tests --filter "Category!=Packaging"`
-   - in PR 1, also `--filter "Category=Packaging"`
-   - `scripts/verify-reference-stubs.ps1`
+   - in M1.2: `--filter "Category=Packaging"`, and `verify-reference-stubs.ps1` in read-only mode passing after `-Update`
 
-   The Linux CI job must stay green.
-2. Local build against the real API: `dotnet build TiaMcpServer.slnx -m:1` (default `TiaPortalOpennessDir`). Confirm the build log line "TIA Openness compile references: …PublicAPI\V21.1\net48".
-3. Doctor:
-   - `TiaMcpServer doctor` reports the V21.1 install via the Openness registry source, assemblies 21.1.0.0, and the running V21.1 processes.
-   - With `TiaPortalV21Dir` pointed at the V21 folder, doctor reports the version-mismatch failure.
-4. Live acceptance against V21.1 through the MCP sandbox (`docs/development/local-mcp-testing.md`):
-   - `get_project_status` and `bind_project` on an open `.ap21_1` project
-   - browse, `plc_read` and `network_read`
-   - `plc_write` dry run and apply on a scratch block
-   - `compile_check`
-   - `create_project` (gives `.ap21_1`), `save_project_as` (the glob fix), `archive_project` Compressed (gives `.zap21_1`), `close_project`
-   - legacy `.ap21`: `open_project`, a compatible edit then `save_project` (succeeds or refuses, as probed), a V21.1-only edit then `save_project` refused with the remediation, `save_project(saveAsNewVersion:true)` dry run shows `project_version_upgrade`, apply in read-write prompts and upgrades, and the binding follows the new path
-   - library `open_global` on `.al21_1`, plus HMI/VCI reads as a regression smoke
-   - software units, on a scratch PLC:
-     - `list_software_units` and browse show the standard and safety units with their details
-     - `plc_read`/`plc_write` of a block and a type inside the safety unit
-     - unit tag CRUD with a root table of the same name present
-     - `create_software_unit` → `create_unit_relation` → `update_software_unit` (rename) → `delete_software_unit` (preview shows `plc_deletes_unit_contents`)
-     - update and relation operations on the safety unit
-     - a VCI workspace scoped to a unit exports the unit's content
-     - `compile_check` (unit scope if available)
+   The Linux CI job stays green.
+2. **Real API build:** `dotnet build TiaMcpServer.slnx -m:1`. The log shows `…PublicAPI\V21.1\net48`, and the built worker references Base 21.1.0.0.
+3. **Doctor:** reports the V21.1 install via the Openness registry source and the running V21.1 Portals. With `TiaPortalV21Dir` pointed at V21, it warns and still resolves V21.1.
+4. **Live acceptance on V21.1 with the scratch `.ap21_1` project**, through the MCP sandbox (`docs/development/local-mcp-testing.md`):
+   - binding: `get_project_status`; `bind_project` implicit and with an explicit `.ap21_1` path; `--project` set to `.ap21_1`
+   - reads: browse, `plc_read`, `read_cross_references`, `network_read`, `hmi_read`, `library_read`, VCI read
+   - writes: `plc_write`, `network_write`, `hmi_write`, `vci_write` and `library_write`, each with a dry run, an apply and a preview reference; `compile_check`
+   - lifecycle:
+     - `create_project` gives `.ap21_1`
+     - `open_project` of `.ap21_1`
+     - a cross-destination open closes a worker-owned `.ap21_1` source
+     - `save_project`
+     - `save_project_as` (the discovery fix)
+     - `archive_project` Compressed gives `.zap21_1`
+     - `close_project`
+   - library: `open_global` on `.al21_1`; `archive_global` gives `.zal21_1`
+   - Multiuser: the inspection actions on V21.1, and a local session `.als21_1` bind and save if a server is available
+   - with a V21 and a V21.1 Portal both running: selection picks the V21.1 Portal, or fails clearly
 
-   Write the report to `docs/superpowers/acceptance/reports/2026-12-xx-v21-1-retarget-live.md`.
-5. Before merge, prune `docs/superpowers/{plans,specs,evidence}` (`docs: prune working files`).
+   Report to `docs/superpowers/acceptance/reports/2026-12-xx-v21-1-ap21-1-live.md`.
+5. Before merge: prune `docs/superpowers/{plans,specs,evidence}` (`docs: prune working files`).
+
+---
+
+# Milestone 2: legacy `.ap21` projects in V21.1 (optional, later)
+
+M1 already accepts `.ap21` and never risks a modal save. M2 makes the legacy path qualified and adds the upgrade.
+
+**Fixtures:** created with the V21 installation (an `.ap21` project, an `.al21` library, a `.zap21` archive) and probed only as copies. Someone must be present during the parameterless-`Save()` probe in case a modal dialog opens.
+
+**Probes:**
+- Does `Projects.Open(.ap21)` work in V21.1 without `OpenWithUpgrade`? What do `project.Version` and `Path` report?
+- `Save(None)` on an unmodified project, after a compatible edit, and after a V21.1-only edit.
+- Parameterless `Save()`: exception or modal dialog?
+- `Save(SaveAsNewVersion)`: does the path change, and is the old file kept?
+- Legacy `.al21`: does it open with `Open`, or only with `OpenWithUpgrade`?
+
+**Branch A: direct open works.** Add `save_project(saveAsNewVersion=false)`.
+- Standalone only; a local session gives `validation_error`.
+- Lifecycle contract goes from 2.0 to 2.1. Include the flag in the preview-reference canonical request and in audit `requestedOperations`.
+- Guards: `project_version_upgrade` (Acknowledge) and `project_version_upgrade_may_be_required` (Info, for saves and saves-before-close/archive without the opt-in).
+- Detect a legacy project by `status.Version` (already read at `ProjectLifecycleService.cs:404`), with the `.ap21` extension as fallback.
+- If the path changes, verify and rebind the way `save_project_as` does (`AcceptCurrentProjectIdentity`, a new `ResolvedProjectPath`, `LifecycleBindingStrategy` publishes the binding).
+- Refusals keep the remediation text "save_project with saveAsNewVersion:true, or close with saveBeforeClose:false".
+
+**Branch B: open needs an upgrade.** Without a flag, `open_project` of `.ap21` fails with a clear refusal. `open_project(upgrade=true)` calls `OpenWithUpgrade` behind an Acknowledge guard and verifies the destination path before publishing the binding, as create and save-as already do. `saveAsNewVersion` is not added.
+
+**Tests:** lifecycle guard, preview and protocol tests; FakeWorker scenarios for refused saves and both upgrade paths; the conformance schema snapshot.
+
+---
+
+# Milestone 3: software units (optional, later)
+
+The `SW.Units` API is identical in V21 and V21.1 (287 members), so M3 doesn't depend on M1 beyond the build.
+
+**Today:** blocks and types under `PLC/Units/<Unit>/...`, unit nodes in the project tree, units in cross-references, and a VCI path segment.
+
+**Gaps:**
+- unit tag tables in `plc_read`/`plc_write`
+- safety units (`PlcUnitSystemGroup.SafetyUnits`), which nothing visits
+- VCI `Children` never expands units
+- unit nodes in the tree have no details
+- no unit lifecycle or relation operations
+- `LibraryWriteTargets` resolves tag tables only at the PLC root
+- `compile_check` has no unit scope
+
+**Probes:**
+- `PlcUnitComposition.Create` and `PlcUnit.Delete` (with contents and relations present), and whether a unit can be renamed
+- setters for `Comment`, `Author` and `NamespacePreset` on both unit kinds
+- `Relations.Create(name, UnitRelationType)` and `PlcUnitRelation.Delete` on both kinds
+- any route to create or delete a safety unit (the composition exposes only `Find`)
+- whether unit names are unique across standard and safety units
+- how `UnitAccessType` and `Namespace` are exposed
+- `ICompilable` on units
+
+**PR 3a, content parity:**
+- A shared `SoftwareUnitLocator` (standard and safety units as `PlcUnitBase`, `target_ambiguous`/`target_not_found`) replaces the loops in `BlockTargetResolver`, `PlcTypeTargetResolver`, `ProjectTreeSnapshotWalker`, `CrossReferenceReader` and `CrossReferenceTargetResolver`.
+- A `unitName` selector on `list_tag_tables` and on every tag write, plus a `unitName` member in `TagTableInfo` and `TagMutationResultInfo`.
+- Tags inside units get their own keys in `PlcExecutionLedger`, `PlcVerificationPolicy` and `PlcWorkingState`, so they never collide with root tags.
+- Unit details in the tree (`unitKind`, `comment`, `author`, `namespacePreset`, `relations`); block and type nodes add `namespace` and `unitAccess`.
+- A new read operation, `plc_read list_software_units`.
+- VCI expands units; `LibraryWriteTargets` resolves unit paths; a `compile_check` unit scope if `ICompilable` exists.
+- **`plc_read` contract 1.0 → 1.1** (HMI read set the precedent for additive changes).
+
+**PR 3b, management:** five operations through the direct-apply pipeline:
+- `create_software_unit`, `update_software_unit`, `delete_software_unit`
+- `create_unit_relation`, `delete_unit_relation`
+
+Details:
+- Safety units are allowed in all five. Without a native create/delete route, those two report `target_kind_unsupported` with the reason.
+- A preview-only `plc_deletes_unit_contents` info guard.
+- A unit delete supersedes every earlier item under that unit; a silently ignored rename fails `postcondition_failed`.
+- `plc_write` contract 3.0 → 3.1.
+- Wiring goes through `OperationPolicyCatalog`, `ProjectCapabilityCatalog.OperationFor`, `PlcOperationCatalog`, `PlcWritePlanner`, `Program.cs` and a new `SoftwareUnitWriter`, plus stub surface.
+
+**Docs:** ADR `0030-software-unit-support.md`; `ARCHITECTURE.md`; `docs/SupportedOperations/{PLC,VCI}_OPERATIONS_SUMMARY.md`.
+
+---
+
+## Follow-ups (`docs/IMPROVEMENT_LOG.md`)
+
+- Re-qualify the V21-evidence guards on V21.1: VCI SimaticSD safety OB, archive inside the project folder, subnet rename, `update_tag` rename.
+- V21.1 features not yet used: `UserGlobalLibrary` Author/Copyright/Family/Version, `PlcTagValidationInfo`, `ValidateAndRepairService`, block protection providers, OPC UA client, HMI parameter sets.
+- An upgrade opt-in for library saves; `OpenWithUpgrade`/`RetrieveWithUpgrade` for pre-V21 projects; creating a unit from a master copy.
+- Refresh the SimaticML test fixtures (byte-identical to V21 exports, per `.gitattributes:10`) if the V21.1 header differs.
+- The old probe projects under `scripts/probes/` still reference V21 paths. Retarget them only when they are re-run.
+
+## Fork strategy
+
+`origin` is the Jorgensen fork of `Czarnak/tia-portal-mcp`. M1.1 doesn't depend on the API version and could be offered upstream. M1.2 (V21.1 only) diverges from upstream. Before starting, decide whether M1.2 goes upstream or stays in the fork. Leaving the existing fixtures untouched keeps future merge conflicts small.
