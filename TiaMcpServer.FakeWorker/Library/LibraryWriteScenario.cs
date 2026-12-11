@@ -32,6 +32,9 @@ internal static class LibraryWriteScenario
         var library = new LibraryIdentityInfo { Scope = item.Scope ?? "global", Kind = "library",
             Name = item.LibraryName ?? item.Name ?? "Fixture", LibraryName = item.LibraryName ?? item.Name ?? "Fixture",
             LibraryPath = item.LibraryPath ?? item.FilePath ?? "C:/Fixture/Library.al21" };
+        if (item.LibraryName is "LegacyChanged" or "LegacyClean"
+            && (item.Operation == "save_global" || item.Operation == "close_global" && item.CloseAction == "save"))
+            return LegacyLibrarySave(item, planning);
         if (item.Operation is "set_comments" or "set_languages")
             return MetadataOperation(item, library, planning);
         var targetName = item.Name ?? item.PlcObjectName ?? "Copy";
@@ -57,6 +60,34 @@ internal static class LibraryWriteScenario
             AlreadyOpen = true, ActualName = lifecycle ? null : item.Name,
             Saved = item.Operation == "save_global" ? true : null,
             ArchivePath = item.Operation == "archive_global" ? "C:/Fixture/Archive.zal21" : null });
+    }
+
+    /// <summary>
+    /// A V21 (.al21) library in Portal V21.1 (probe cases L11, G3, G4): a changed library saves only with
+    /// saveAsNewVersion, which moves it to the .al21_1 sibling; an unchanged library stays where it is.
+    /// </summary>
+    private static string LegacyLibrarySave(LibraryWriteRequestInfo item, bool planning)
+    {
+        var changed = item.LibraryName == "LegacyChanged";
+        var legacyPath = $"C:/Fixture/{item.LibraryName}/{item.LibraryName}.al21";
+        var upgradedPath = legacyPath + "_1";
+        LibraryIdentityInfo Identity(string path) => new() { Scope = "global", Kind = "library",
+            Name = item.LibraryName!, LibraryName = item.LibraryName, LibraryPath = path };
+        var upgrade = item.Operation == "save_global" && item.SaveAsNewVersion == true;
+        if (planning)
+            return Success(new LibraryWritePlanInfo { Library = Identity(legacyPath), Target = Identity(legacyPath), AlreadyOpen = true,
+                GuardIds = changed ? [upgrade ? "library_version_upgrade" : "library_save_requires_upgrade"] : null,
+                Notes = changed && upgrade ? [$"saveAsNewVersion replaces '{legacyPath}' with '{upgradedPath}'."] : null });
+        if (changed && !upgrade)
+            return JsonSerializer.Serialize(new WorkerResponse { Success = false, FailureCategory = WorkerFailureCategories.EngineeringRejected,
+                Error = "Synthetic localized native refusal: the save would change the minimum required version.",
+                EngineeringError = new() { Type = "Siemens.Engineering.EngineeringProjectVersionException",
+                    Message = "Synthetic localized native refusal: the save would change the minimum required version." } }, WorkerJson.Envelope);
+        if (item.Operation == "close_global")
+            return Success(new LibraryWriteResultInfo { Library = Identity(legacyPath), Target = Identity(legacyPath), AlreadyOpen = true, Saved = false });
+        return Success(new LibraryWriteResultInfo { Library = Identity(changed ? upgradedPath : legacyPath),
+            Target = Identity(changed ? upgradedPath : legacyPath), AlreadyOpen = true, Saved = true,
+            UpgradedFromPath = changed ? legacyPath : null });
     }
 
     private static string MetadataOperation(LibraryWriteRequestInfo item, LibraryIdentityInfo library, bool planning)

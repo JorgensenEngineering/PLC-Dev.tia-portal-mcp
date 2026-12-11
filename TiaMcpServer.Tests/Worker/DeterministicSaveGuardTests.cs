@@ -67,8 +67,10 @@ public class DeterministicSaveGuardTests
             }
         }
 
+        uses.Sort(StringComparer.Ordinal);
         Assert.Equal(new[]
         {
+            "LibraryWriter.cs: user.Save(item.SaveAsNewVersion == true ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None);",
             "ProjectLifecycleService.cs: project.Save(saveAsNewVersion ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None);",
         }, uses);
     }

@@ -42,7 +42,8 @@ public static class LibraryWriteCatalog
     public static LibraryWriteRequestInfo ToWorkerRequest(LibraryWriteItem item) => new()
     {
         OperationId = item.OperationId, Operation = item.Operation, Scope = item.Scope,
-        LibraryPath = item.LibraryPath, LibraryName = item.LibraryName, FolderKind = item.FolderKind,
+        LibraryPath = item.LibraryPath, LibraryName = item.LibraryName, SaveAsNewVersion = item.SaveAsNewVersion,
+        FolderKind = item.FolderKind,
         FolderPath = item.FolderPath, Name = item.Name, SourceScope = item.SourceScope,
         SourceLibraryPath = item.SourceLibraryPath, SourceLibraryName = item.SourceLibraryName,
         SourceFolderPath = item.SourceFolderPath, Directory = item.Directory, FilePath = item.FilePath,

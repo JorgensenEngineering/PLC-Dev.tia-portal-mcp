@@ -134,7 +134,7 @@ Not verified: local sessions (global reads succeeding and project-library `unsup
 
 ## Writes (`library_write`)
 
-`library_write(operations, dryRun=false)` provides 22 operations in read-write and full (tool counts 9/21/21). Write contract `2.1`; `library_read` stays `1.0`. It takes 1-50 items with unique `operationId`s (at most 256 characters), runs them in caller order, stops at the first failure and never rolls back the batch or replays. Every call needs a verified binding, global-only calls included. An unknown or inapplicable member rejects the whole call with canonical `validation_error` and no audit record. Each entered call writes one audit v2 record.
+`library_write(operations, dryRun=false)` provides 22 operations in read-write and full (tool counts 9/21/21). Write contract `2.2` (`save_global` `saveAsNewVersion`); `library_read` stays `1.0`. It takes 1-50 items with unique `operationId`s (at most 256 characters), runs them in caller order, stops at the first failure and never rolls back the batch or replays. Every call needs a verified binding, global-only calls included. An unknown or inapplicable member rejects the whole call with canonical `validation_error` and no audit record. Each entered call writes one audit v2 record.
 
 ### Operations and selectors
 
@@ -145,8 +145,8 @@ In this table, **library** means `libraryPath` or `libraryName` for global scope
 | `create_global` | `directory`, `name` | `author` | `GlobalLibraries.Create` |
 | `open_global` | `filePath` (`.al21`/`.al21_1`), `openMode` (`readOnly`/`readWrite`) | none | `GlobalLibraries.Open` |
 | `retrieve_global` | `filePath` (`.zal21`/`.zal21_1`), `directory`, `openMode` | none | `GlobalLibraries.Retrieve` |
-| `save_global` | `scope:"global"`, library | none | `Save` |
-| `close_global` | `scope:"global"`, library, `closeAction` (`save`/`discard`) | none | `Save` when modified, then `Close` |
+| `save_global` | `scope:"global"`, library | `saveAsNewVersion` | `Save(ProjectSaveMode.None)`, or `Save(ProjectSaveMode.SaveAsNewVersion)` with the opt-in |
+| `close_global` | `scope:"global"`, library, `closeAction` (`save`/`discard`) | none | `Save(ProjectSaveMode.None)` when modified, then `Close` |
 | `archive_global` | `scope:"global"`, library, `directory`, `name` | none | `Archive` (`Compressed`) |
 | `set_comments` | `scope:"global"`, library, `comments:[{culture,text}]` | none | Native library transaction; `Comment.Items` text setters |
 | `set_languages` | `scope:"global"`, library, at least one language setting | `activateLanguages`, `editingLanguage`, `referenceLanguage` | Native library transaction; language activation/settings |
@@ -307,7 +307,7 @@ Capability is decided per item. Any project-library selector on either side, and
 | `create_type_version` fresh export differs from `expectedContentHash` | `state_changed` |
 | Converted instance does not link to the created type | `postcondition_failed`, conversion transaction rolls back |
 
-`library_discards_changes` and `library_deletes_folder_contents` are info guards; folder previews list contents recursively, capped at 200 with `contentsTruncated`. Checks do not pre-empt native refusal of existing in-work versions, read-only state, name validity, dependencies, placement collisions or apply-time deletes. Delete instance/master-copy scans run only in previews/planned calls. A precondition refusal without an outcome is treated as not mutated; inspect outcome-bearing or native failures before retrying.
+`library_discards_changes`, `library_deletes_folder_contents`, `library_version_upgrade` and `library_save_requires_upgrade` are info guards; folder previews list contents recursively, capped at 200 with `contentsTruncated`. Checks do not pre-empt native refusal of existing in-work versions, read-only state, name validity, dependencies, placement collisions or apply-time deletes. Delete instance/master-copy scans run only in previews/planned calls. A precondition refusal without an outcome is treated as not mutated; inspect outcome-bearing or native failures before retrying.
 
 ### Type workflow and results
 
@@ -325,6 +325,34 @@ Delete previews report PLC paths in `blockingInstances` and linked master-copy n
 Discarding an in-work version after a previous release keeps its test instance, relinks it to the last released version and restores that released content (compiled content read-back verified this). Discarding a never-released in-work version deletes its test instance; a later compile/read cannot target it. Do not assume every discard preserves a PLC object.
 
 Type results include type/version GUIDs, native version number/state, instance paths, default changes and delete/replacement facts where applicable. The shared verification entries are `trusted` or `superseded`, derived from resolved identities in success results or failure outcomes; this is distinct from the native evidence collected by a type writer. An attempted failure without an outcome conservatively supersedes earlier items on the selected library, except for a precondition refusal. Inspect `library_read`/`plc_read` before retrying.
+
+### V21 libraries in TIA Portal V21.1
+
+TIA Portal V21.1 opens V21 (`.al21`) global libraries directly but saves a change only in the V21.1
+format. Native probe cases (L11, G1–G7, kept with the [legacy `.ap21` probe evidence](../superpowers/acceptance/reports/inputs/2026-12-09-legacy-ap21-probe/README.md)
+and the [V21 library probe evidence](../superpowers/acceptance/reports/inputs/2026-12-11-legacy-al21-probe/README.md)):
+
+- After a change, `Save(ProjectSaveMode.None)` throws `EngineeringProjectVersionException` and writes
+  nothing. `save_global`, and `close_global` with `closeAction:"save"`, then fail as
+  `engineering_rejected` with that `engineeringError` type, and the message adds the way out: save with
+  `saveAsNewVersion:true`, or close with `closeAction:"discard"`. An unchanged V21 library saves as a no-op.
+- `save_global` with `saveAsNewVersion:true` saves with `ProjectSaveMode.SaveAsNewVersion`. Portal
+  replaces `X.al21` with `X.al21_1` in the same folder; the library stays open at the new path and
+  unmodified, and later saves and archives use it. TIA Portal V21 cannot open the result (Portal states
+  the minimum required version becomes V21.1; a V21 re-open was tested for projects only). The result
+  reports the new `library` identity and `upgradedFromPath`, the former `.al21` path; any other path
+  change fails `postcondition_failed` with `libraryWriteOutcome.saved:true`. On an unchanged library
+  the opt-in does nothing and the library stays `.al21`. Only `save_global` takes the opt-in.
+- Previews (and read-write prompting calls) of `save_global` or saving `close_global` on a changed or
+  unknown-state V21 library fire the info guard `library_version_upgrade` (with the opt-in; a plan note
+  names the destination) or `library_save_requires_upgrade` (without it). The read-write confirmation
+  names the upgrade.
+- Portal refuses to archive any library with unsaved changes. A compressed archive keeps the requested
+  name for V21 libraries too (a bare name gets no extension; `.zal21_1` stays `.zal21_1`), so
+  `archive_global` naming is unchanged. Archives of V21 libraries retrieve as `.al21`, unmodified.
+- Discarding (`closeAction:"discard"`) leaves the `.al21` file untouched.
+
+See [ADR-0032](../adr/0032-explicit-v21-library-upgrade.md).
 
 ### Other behavior and limits
 

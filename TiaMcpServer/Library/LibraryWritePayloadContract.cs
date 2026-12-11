@@ -16,16 +16,15 @@ public static class LibraryWritePayloadContract
         {
             if (!result.Success)
             {
+                var error = WithUpgradeRemediation(item, result, result.Error ?? "The library write failed.");
                 if (result.LibraryWriteOutcome is not { } outcome)
                     return StructuredOperationItem.Failed(item,
-                        result.FailureCategory ?? WorkerFailureCategories.WorkerOperationFailed,
-                        result.Error ?? "The library write failed.", result.Warnings);
+                        result.FailureCategory ?? WorkerFailureCategories.WorkerOperationFailed, error, result.Warnings);
                 ValidateIdentity(outcome.Library);
                 ValidateType(outcome.Type);
                 ValidateMetadataChange(outcome.MetadataChange, item);
                 return new(item.OperationId, item.Operation, OperationBatchStatus.Failed, CanonicalJson.ToElement(outcome),
-                    new(result.FailureCategory ?? WorkerFailureCategories.WorkerOperationFailed,
-                        result.Error ?? "The library write failed."), null, null, result.Warnings);
+                    new(result.FailureCategory ?? WorkerFailureCategories.WorkerOperationFailed, error), null, null, result.Warnings);
             }
             var (_, _, element) = CanonicalJson.NormalizeWorkerPayload<LibraryWriteResultInfo>(result.Payload, value =>
             {
@@ -43,6 +42,22 @@ public static class LibraryWritePayloadContract
             return StructuredOperationItem.Failed(item, WorkerFailureCategories.ProtocolError,
                 "The library worker payload did not match its declared result contract and was rejected.", result.Warnings);
         }
+    }
+
+    /// <summary>
+    /// Adds the way out of Portal's version refusal (ADR-0032): Portal V21.1 saves
+    /// changes to a V21 library only with ProjectSaveMode.SaveAsNewVersion. The Siemens type decides, never the text.
+    /// </summary>
+    internal static string WithUpgradeRemediation(LibraryWriteItem item, WorkerCallResult result, string error)
+    {
+        if (item.Operation is not ("save_global" or "close_global")
+            || result.EngineeringError?.Type?.EndsWith("EngineeringProjectVersionException", StringComparison.Ordinal) != true)
+            return error;
+        return error + " TIA Portal V21.1 saves changes to a V21 library only in the V21.1 format: "
+            + (item.Operation == "close_global"
+                ? "call save_global with saveAsNewVersion:true first, or close with closeAction:discard to discard the changes."
+                : "call save_global with saveAsNewVersion:true to upgrade it (V21 can no longer open it afterwards), "
+                    + "or close_global with closeAction:discard to discard the changes.");
     }
 
     internal static void ValidateIdentity(LibraryIdentityInfo? identity)

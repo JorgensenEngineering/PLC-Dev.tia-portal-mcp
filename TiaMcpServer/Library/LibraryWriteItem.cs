@@ -40,6 +40,10 @@ public sealed class LibraryWriteItem : IOperationBatchItem
     public string? OpenMode { get; set; }
     [Description("close_global: save or discard. Discard always reports possible loss of changes.")]
     public string? CloseAction { get; set; }
+    [Description("save_global only: true saves with ProjectSaveMode.SaveAsNewVersion. TIA Portal V21.1 saves changes to a V21 "
+        + EngineeringFileExtensions.LegacyGlobalLibrary + " library only this way: it replaces the file with the "
+        + EngineeringFileExtensions.GlobalLibrary + " sibling, which TIA Portal V21 cannot open. An unchanged library stays as it is.")]
+    public bool? SaveAsNewVersion { get; set; }
     [Description("PLC software or owning-device selector for master-copy and type create/instantiate operations.")]
     public string? PlcName { get; set; }
     [Description("create_master_copy source: block, plcType or tagTable. create_type/create_type_version source: block or plcType. instantiate_master_copy destination: blockGroup, typeGroup or tagTableGroup.")]

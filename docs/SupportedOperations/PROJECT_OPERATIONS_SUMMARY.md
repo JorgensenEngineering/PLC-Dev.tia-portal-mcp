@@ -309,9 +309,10 @@ for `save_project_as`. On an unchanged or already current project the flag chang
 session rejects the flag with `validation_error` before any worker request.
 
 `save_project_as` of a V21 project writes a V21.1 (`.ap21_1`) copy; the source file stays V21.
-Global libraries behave the same way (`.al21` is refused after a change); `close_global` with save of
-a changed `.al21` library fails, and an upgrade option for libraries is not offered yet. The evidence
-is the M2.0 native probe ([ADR-0031](../adr/0031-explicit-v21-project-upgrade.md)).
+Global libraries behave the same way (`.al21` is refused after a change); `library_write` `save_global`
+takes the same `saveAsNewVersion` opt-in, see
+[V21 libraries in TIA Portal V21.1](LIBRARY_OPERATIONS_SUMMARY.md#v21-libraries-in-tia-portal-v211). The
+project evidence is the M2.0 native probe ([ADR-0031](../adr/0031-explicit-v21-project-upgrade.md)).
 
 ### Argument strictness
 

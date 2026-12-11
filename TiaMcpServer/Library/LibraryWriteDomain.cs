@@ -34,7 +34,10 @@ public sealed class LibraryWriteDomain(OpennessWorkerClient client)
                     + (item.Author is null ? "." : $", author '{item.Author}'."),
                 "open_global" => $"open_global: file '{item.FilePath}', mode '{item.OpenMode}'.",
                 "retrieve_global" => $"retrieve_global: archive '{item.FilePath}', destination directory '{item.Directory}', mode '{item.OpenMode}'.",
-                "save_global" => $"save_global: library '{item.LibraryPath ?? item.LibraryName}'.",
+                "save_global" => $"save_global: library '{item.LibraryPath ?? item.LibraryName}'."
+                    + (item.SaveAsNewVersion == true
+                        ? " saveAsNewVersion: a changed V21 library is upgraded to the V21.1 format and moves to its V21.1 file; TIA Portal V21 cannot open it afterwards."
+                        : ""),
                 "close_global" => $"close_global: library '{item.LibraryPath ?? item.LibraryName}', action '{item.CloseAction}'.",
                 "archive_global" => $"archive_global: library '{item.LibraryPath ?? item.LibraryName}', destination directory '{item.Directory}', name '{item.Name}'.",
                 _ => throw new InvalidOperationException("Unknown library lifecycle operation.")

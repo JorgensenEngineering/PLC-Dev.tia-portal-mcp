@@ -237,6 +237,75 @@ public sealed class LibraryWriterTests
     }
 
     [Fact]
+    public void SaveGlobal_SaveAsNewVersion_ChangedV21Library_FollowsItsV211Sibling()
+    {
+        var directory = Directory.CreateTempSubdirectory("library-upgrade-").FullName;
+        try
+        {
+            var legacy = Path.Combine(directory, "Fixture.al21");
+            var upgraded = legacy + "_1";
+            var library = AddLibrary(legacy);
+            library.SaveAction = () => { File.WriteAllText(upgraded, ""); library.Path = new FileInfo(upgraded); };
+            var item = Item("save_global");
+            item.SaveAsNewVersion = true;
+
+            var result = Write(item);
+
+            Assert.Equal(Siemens.Engineering.ProjectSaveMode.SaveAsNewVersion, library.LastSaveMode);
+            Assert.True(result.Saved);
+            Assert.Equal(upgraded, result.Library.LibraryPath);
+            Assert.Equal(legacy, result.UpgradedFromPath);
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Theory]
+    [InlineData(@"C:\Libraries\Fixture.al21")]
+    [InlineData(@"C:\Libraries\Fixture.al21_1")]
+    public void SaveGlobal_SaveAsNewVersion_UnchangedOrCurrentLibrary_StaysInPlace(string path)
+    {
+        var library = AddLibrary(path);
+        library.SaveAction = () => { };
+        var item = Item("save_global");
+        item.SaveAsNewVersion = true;
+
+        var result = Write(item);
+
+        Assert.Equal(Siemens.Engineering.ProjectSaveMode.SaveAsNewVersion, library.LastSaveMode);
+        Assert.Equal(path, result.Library.LibraryPath);
+        Assert.Null(result.UpgradedFromPath);
+        Assert.DoesNotContain("upgradedFromPath", System.Text.Json.JsonSerializer.Serialize(result, TiaMcpServer.Contracts.Json.WorkerJson.ExplicitNullPayload));
+    }
+
+    [Theory]
+    [InlineData(false, @"C:\Libraries\Fixture.al21_1")]
+    [InlineData(true, @"C:\Libraries\Elsewhere.al21_1")]
+    [InlineData(true, @"C:\Libraries\Fixture.al21_1")]
+    public void SaveGlobal_UnexpectedPathAfterSave_PostconditionFailedWithSavedOutcome(bool optIn, string reported)
+    {
+        var library = AddLibrary();
+        library.SaveAction = () => library.Path = new FileInfo(reported);
+        var item = Item("save_global");
+        item.SaveAsNewVersion = optIn ? true : null;
+
+        // The third row reports the right sibling, but no such file exists.
+        var failure = Assert.Throws<WorkerOperationException>(() => Write(item));
+
+        Assert.Equal(WorkerFailureCategories.PostconditionFailed, failure.FailureCategory);
+        Assert.True(failure.LibraryWriteOutcome!.Saved);
+        Assert.Equal(reported, failure.LibraryWriteOutcome.Library!.LibraryPath);
+    }
+
+    [Fact]
+    public void SaveGlobal_VersionRefusal_IsEngineeringRejectedWithItsType()
+    {
+        AddLibrary().SaveAction = () => throw new EngineeringProjectVersionException("Refused: minimum required version");
+        var response = WorkerExecution.Execute(() => { Write(Item("save_global")); return new WorkerResponse { Success = true }; }, () => 0, true);
+        Assert.Equal(WorkerFailureCategories.EngineeringRejected, response.FailureCategory);
+        Assert.EndsWith(nameof(EngineeringProjectVersionException), response.EngineeringError!.Type);
+    }
+
+    [Fact]
     public void CloseSave_Dirty_SavesThenClosesWithoutReadingClosedLibrary()
     {
         var library = AddLibrary();

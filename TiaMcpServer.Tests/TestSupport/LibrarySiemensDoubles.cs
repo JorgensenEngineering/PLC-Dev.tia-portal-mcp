@@ -14,7 +14,13 @@ namespace Siemens.Engineering
         IEngineeringObject Create(Type type, IEnumerable<KeyValuePair<string, object>> parameters);
     }
     public enum OpenMode { ReadOnly = 0, ReadWrite = 1 }
-    public enum ProjectSaveMode { None = 0 }
+    public enum ProjectSaveMode { None = 0, SaveAsNewVersion = 1 }
+
+    /// <summary>Portal V21.1's refusal to save a V21 project or library change with <see cref="ProjectSaveMode.None"/>.</summary>
+    public sealed class EngineeringProjectVersionException : EngineeringTargetInvocationException
+    {
+        public EngineeringProjectVersionException(string message) : base(message) { }
+    }
     public sealed class EngineeringSecurityException : EngineeringException
     {
         public EngineeringSecurityException(string message) : base(message) { }

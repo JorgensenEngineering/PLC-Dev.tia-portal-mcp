@@ -60,7 +60,7 @@ public static class LibraryWriteMethods
             "create_global" => "directory name author",
             "open_global" => "filePath openMode",
             "retrieve_global" => "filePath directory openMode",
-            "save_global" => "scope libraryPath libraryName",
+            "save_global" => "scope libraryPath libraryName saveAsNewVersion",
             "close_global" => "scope libraryPath libraryName closeAction",
             "archive_global" => "scope libraryPath libraryName directory name",
             "set_comments" => "scope libraryPath libraryName comments",
@@ -85,6 +85,7 @@ public static class LibraryWriteMethods
         foreach (var member in new (string Name, object? Value)[]
         {
             ("scope", item.Scope), ("libraryPath", item.LibraryPath), ("libraryName", item.LibraryName),
+            ("saveAsNewVersion", item.SaveAsNewVersion),
             ("folderKind", item.FolderKind), ("folderPath", item.FolderPath), ("name", item.Name),
             ("sourceScope", item.SourceScope), ("sourceLibraryPath", item.SourceLibraryPath),
             ("sourceLibraryName", item.SourceLibraryName), ("sourceFolderPath", item.SourceFolderPath),
