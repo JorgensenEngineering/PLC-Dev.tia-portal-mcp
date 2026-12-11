@@ -39,8 +39,10 @@ public sealed class LifecycleResponseBudgetTests
         Assert.True(CanonicalJson.Serialize(effect.SourceStatus).Length < StructuredOperationBatchPayloadBudget.MaxItemChars);
         var guards = GuardDecisions.Decide(domain.EvaluateGuards(new[] { item },
             new[] { ItemPlan<LifecycleEffects>.Resolved(effect) }), ConfirmationMode.Policy, LifecycleWriteDomain.Catalog, dryRun).Guards;
-        Assert.Equal(3, guards.Count);
-        var error = dryRun ? null : new WriteToolError(WorkerFailureCategories.GuardBlocked, "The archive destination is blocked.");
+        // archive_without_save and archive_discards_restorable_data; archive output inside the project folder
+        // has no guard (ADR-0033), so the blocked phase below is a synthetic report.
+        Assert.Equal(2, guards.Count);
+        var error = dryRun ? null : new WriteToolError(WorkerFailureCategories.GuardBlocked, "Synthetic blocked report.");
         var report = new WriteReport<LifecycleEffects, StandaloneToolOutcome<ProjectStatusInfo>>(
             dryRun ? WritePhases.Preview : WritePhases.Blocked, dryRun, error, Array.Empty<string>(),
             guards, new[] { new WriteEffect<LifecycleEffects>(item.OperationId, effect) }, null, null)

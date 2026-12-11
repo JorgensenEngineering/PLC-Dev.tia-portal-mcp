@@ -603,7 +603,7 @@ subnet before starting the transaction and rechecks the identity and type inside
 a nonblank name from the transaction-local object before `Delete()`. See
 [NETWORK_PHASE4_SUBNET_LIFECYCLE.md](NETWORK_PHASE4_SUBNET_LIFECYCLE.md).
 
-For a requested subnet rename, `update_subnet` compares the name it already reads inside the transaction with the requested name using ordinal (case-sensitive) equality. A mismatch fails with `postcondition_failed` before `CommitOnDispose()`, leaving the subnet update uncommitted. Portal can silently ignore a colliding rename; the failure includes the requested and actual names and identifies a collision as a possible cause. This check adds no native getter or worker call and does not preflight name collisions.
+For a requested subnet rename, `update_subnet` compares the name it already reads inside the transaction with the requested name using ordinal (case-sensitive) equality. A mismatch fails with `postcondition_failed` before `CommitOnDispose()`, leaving the subnet update uncommitted. Portal silently ignores a colliding rename, including a case variant, inside or outside a transaction (re-verified on V21 and V21.1, [ADR-0033](../adr/0033-v21-1-guard-requalification.md)); the failure includes the requested and actual names and identifies a collision as a possible cause. This check adds no native getter or worker call and does not preflight name collisions.
 
 ### Multi-homed example
 

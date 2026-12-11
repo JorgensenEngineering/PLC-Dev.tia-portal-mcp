@@ -33,7 +33,7 @@ public sealed class VciWriteDomain(OpennessWorkerClient client, VciBreadcrumbLoc
     {
         _items = items.ToArray();
         if (binding.ProjectPath is { } projectPath && items.Any(item => item.Operation == "create_workspace"
-            && item.RootPath is { } rootPath && ArchiveDirectoryGuard.IsWithinProjectFolder(rootPath, projectPath)))
+            && item.RootPath is { } rootPath && ProjectFolderContainment.IsWithinProjectFolder(rootPath, projectPath)))
             return new(WorkerFailureCategories.ValidationError, "rootPath must not be inside the bound project's folder.");
 
         return null;

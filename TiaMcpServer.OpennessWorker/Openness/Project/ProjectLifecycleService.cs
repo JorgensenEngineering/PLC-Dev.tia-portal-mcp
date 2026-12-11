@@ -294,29 +294,6 @@ public static partial class ProjectLifecycleService
     private static bool ProjectPathsEqual(string left, string right)
         => string.Equals(WindowsPath.GetFullPath(left), WindowsPath.GetFullPath(right), StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Rejects before any Siemens-touching call (mirrors the save_project_as rebind=false defense
-    /// above): archiving with the open project's own containing folder as the target always fails
-    /// against a live TIA Portal V21 instance ("A project directory that already exists cannot be
-    /// saved"), and archiving into a subdirectory of that folder was reported to sometimes succeed
-    /// but have TIA Portal silently auto-delete the subdirectory. "Permitted in some cases" is not a
-    /// reason to allow it here - block the whole folder categorically rather than distinguish safe
-    /// from unsafe subdirectories.
-    /// </summary>
-    private static void RequireArchiveDirectoryOutsideProjectFolder(Project project, string archiveDirectory)
-    {
-        var projectFilePath = WindowsPath.FullNameOf(project.Path);
-        if (string.IsNullOrWhiteSpace(projectFilePath)
-            || !ArchiveDirectoryGuard.IsWithinProjectFolder(archiveDirectory, projectFilePath!))
-        {
-            return;
-        }
-
-        throw new WorkerOperationException(
-            WorkerFailureCategories.ValidationError,
-            ArchiveDirectoryGuard.BuildRejectionMessage(archiveDirectory));
-    }
-
     public static ProjectLifecycleResultInfo ArchiveProject(
         TiaPortalSession session,
         string? projectPath,
@@ -327,12 +304,11 @@ public static partial class ProjectLifecycleService
         WorkerSessionIdentity? expectedSessionIdentity)
     {
         var project = EnsureProject(session, projectPath);
-        // Existence is checked further down, AFTER the project-folder guard: a caller pointed at a
-        // non-existent subdirectory of the project's own folder must see the guard's explanation,
-        // not a bare "directory not found" that gives no hint the target is categorically rejected.
+        // A directory inside the project folder reaches Portal, which refuses it for the folder, any
+        // subfolder and every archive mode ("A project directory that already exists cannot be saved"),
+        // on V21 and V21.1 alike, and leaves the folder intact (ADR-0033).
         RequireAbsoluteDirectory(archiveDirectory, "ArchiveDirectory", mustExist: false);
         RequireName(archiveName, "ArchiveName");
-        RequireArchiveDirectoryOutsideProjectFolder(project, archiveDirectory);
         RequireDirectoryExists(archiveDirectory, "ArchiveDirectory");
 
         var mode = ParseArchiveMode(archiveMode);

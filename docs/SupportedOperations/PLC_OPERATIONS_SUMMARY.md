@@ -517,7 +517,8 @@ is rejected, items before N are `applied`, item N is `engineering_rejected`, lat
 [Additional probes](../superpowers/acceptance/reports/inputs/2026-10-26-plc-write-collision-namespace-probes.md) demonstrated four more native rejection directions on one disposable project: creating a tag in a second table against an existing tag name, creating a user constant against that tag name, creating a tag against an existing FC name, and creating a table in an existing child folder against an existing root-table name. The reverse cross-kind directions, cross-group block duplicates and arbitrary folder layouts remain unverified. The source tag and empty tables were checked after the probes; the FC remained readable, without a before/after hash comparison. Cleanup restored the observed inventories and typed tree; unsaved edit history remained.
 
 Portal does not throw for every collision. A rename through `update_tag` to a name another tag in
-the table holds is silently ignored. The worker applies the rename first, reads `Name` back and, if
+the table holds, or to a case variant of it, is silently ignored (re-verified on V21 and V21.1,
+[ADR-0033](../adr/0033-v21-1-guard-requalification.md)). The worker applies the rename first, reads `Name` back and, if
 Portal kept the old name, fails the item `postcondition_failed` before any other property is
 applied ("No other property was changed"). Review identified a separate unsupported-flag risk, not exercised live: an
 `update_tag` that requests an external-access flag the tag cannot take fails mid-update, after a

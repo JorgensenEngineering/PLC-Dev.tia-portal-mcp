@@ -32,7 +32,7 @@ public sealed class LegacyProjectLifecycleTests
         Assert.Equal(("project_save_requires_upgrade", "info"), (guard.GetProperty("id").GetString(), guard.GetProperty("severity").GetString()));
         Assert.Contains("saveAsNewVersion:true", guard.GetProperty("message").GetString());
         Assert.Equal(JsonValueKind.Null, preview.GetProperty("effects").GetProperty("destinationProjectPath").ValueKind);
-        Assert.Equal("2.1", preview.GetProperty("contractVersion").GetString());
+        Assert.Equal("2.2", preview.GetProperty("contractVersion").GetString());
     }
 
     [Fact]
