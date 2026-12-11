@@ -36,6 +36,10 @@ internal static class Program
     private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 256 };
     private static StreamWriter journal;
     private static readonly Dictionary<string, object> Summary = new Dictionary<string, object>(StringComparer.Ordinal);
+    private static string only;
+
+    /// <summary>True when the case runs: no --only filter, or the case id starts with it (for example G7).</summary>
+    private static bool Runs(string caseId) => only == null || caseId.StartsWith(only, StringComparison.Ordinal);
 
     static Program()
     {
@@ -71,8 +75,11 @@ internal static class Program
         const string usage = "Usage: LegacyV21Fixture --make-fixture --scratch <empty dir> --output <empty dir>\n"
             + "       LegacyV21Fixture --open-check --file <project> [--file <project>...] --output <empty dir>";
 #else
+        var libraryCases = args.Contains("--library-cases");
+        var onlyIndex = Array.IndexOf(args, "--only");
+        only = onlyIndex >= 0 && onlyIndex + 1 < args.Length ? args[onlyIndex + 1] : null;
         var valid = output != null && scratch != null && fixture != null && Directory.Exists(fixture);
-        const string usage = "Usage: LegacyAp21Probe --fixture <fixture dir> --scratch <empty dir> --output <empty dir>";
+        const string usage = "Usage: LegacyAp21Probe --fixture <fixture dir> --scratch <empty dir> --output <empty dir> [--library-cases [--only <case prefix>]]";
 #endif
         if (!valid)
         {
@@ -98,7 +105,7 @@ internal static class Program
 #if TIA_V21
                 return makeFixture ? MakeFixture(scratch) : OpenCheck(files);
 #else
-                return RunLegacyCases(fixture, scratch);
+                return libraryCases ? RunLibraryCases(fixture, scratch) : RunLegacyCases(fixture, scratch);
 #endif
             }
             catch (Exception error) { Emit("fatal", "fatal", false, null, error); return 1; }
@@ -435,6 +442,139 @@ internal static class Program
         Step("L11-library", "UserGlobalLibrary.Close", () => { library.Close(); return (object)null; });
         return result;
     }
+
+    // ---- G cases: V21 (.al21) global-library lifecycle paths used by library_write ----
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int RunLibraryCases(string fixture, string scratch)
+    {
+        var fixtureLibrary = Path.Combine(fixture, "libraries", LibraryName);
+        Summary["fixture"] = D("libraryFiles", ListFiles(fixtureLibrary));
+        var portal = Step("G0-environment", "start own V21.1 Portal WithoutUserInterface", () => new TiaPortal(TiaPortalMode.WithoutUserInterface), critical: true);
+        try
+        {
+            var g1Out = Directory.CreateDirectory(Path.Combine(scratch, "G1-out")).FullName;
+            if (Runs("G1-archive-unmodified")) Summary["G1-archive-unmodified"] = LibraryOpenCase(portal, fixtureLibrary, scratch, "G1-archive-unmodified", (library, folder) => D(
+                "bareName", ArchiveStep("G1-archive-unmodified", library, g1Out, "LibBare"),
+                "currentName", ArchiveStep("G1-archive-unmodified", library, g1Out, "LibNamed.zal21_1"),
+                "legacyName", ArchiveStep("G1-archive-unmodified", library, g1Out, "LibLegacy.zal21")));
+
+            var g2Out = Directory.CreateDirectory(Path.Combine(scratch, "G2-out")).FullName;
+            if (Runs("G2-archive-modified")) Summary["G2-archive-modified"] = LibraryOpenCase(portal, fixtureLibrary, scratch, "G2-archive-modified", (library, folder) =>
+            {
+                ChangeLibrary("G2-archive-modified", library, "M4Dirty");
+                return D("archive", ArchiveStep("G2-archive-modified", library, g2Out, "LibDirty.zal21_1"), "state", LibraryState(portal, library, folder));
+            });
+
+            if (Runs("G3-save-new-version-unmodified")) Summary["G3-save-new-version-unmodified"] = LibraryOpenCase(portal, fixtureLibrary, scratch, "G3-save-new-version-unmodified", (library, folder) => D(
+                "native", Step("G3-save-new-version-unmodified", "UserGlobalLibrary.Save(SaveAsNewVersion)", () => { library.Save(ProjectSaveMode.SaveAsNewVersion); return "returned"; }),
+                "state", LibraryState(portal, library, folder)), reopen: true);
+
+            var g4Out = Directory.CreateDirectory(Path.Combine(scratch, "G4-out")).FullName;
+            if (Runs("G4-save-new-version-modified")) Summary["G4-save-new-version-modified"] = LibraryOpenCase(portal, fixtureLibrary, scratch, "G4-save-new-version-modified", (library, folder) =>
+            {
+                ChangeLibrary("G4-save-new-version-modified", library, "M4Upgrade");
+                var native = Step("G4-save-new-version-modified", "UserGlobalLibrary.Save(SaveAsNewVersion)", () => { library.Save(ProjectSaveMode.SaveAsNewVersion); return "returned"; });
+                var state = LibraryState(portal, library, folder);
+                return D("native", native, "state", state,
+                    "saveNoneAfterUpgrade", Step("G4-save-new-version-modified", "second change, then Save(None) on the upgraded library", () =>
+                    {
+                        library.MasterCopyFolder.Folders.Create("M4AfterUpgrade");
+                        library.Save(ProjectSaveMode.None);
+                        return "returned";
+                    }),
+                    "archiveAfterUpgrade", ArchiveStep("G4-save-new-version-modified", library, g4Out, "LibUpgraded.zal21_1"));
+            }, reopen: true);
+
+            if (Runs("G5-close-modified-discard")) Summary["G5-close-modified-discard"] = LibraryOpenCase(portal, fixtureLibrary, scratch, "G5-close-modified-discard", (library, folder) =>
+            {
+                ChangeLibrary("G5-close-modified-discard", library, "M4Discarded");
+                return D("state", LibraryState(portal, library, folder));
+            }, reopen: true);
+
+            var archive = new[] { "LibNamed.zal21_1", "LibNamed.zal21", "LibBare" }.Select(n => Path.Combine(g1Out, n)).FirstOrDefault(File.Exists);
+            if (Runs("G6-retrieve")) Summary["G6-retrieve"] = archive == null ? (object)"no G1 archive" : D(
+                "archive", Path.GetFileName(archive),
+                "retrieve", RetrieveLibraryStep(portal, "Retrieve", archive, Path.Combine(scratch, "G6-retrieve"),
+                    (file, dir) => portal.GlobalLibraries.Retrieve(file, dir, OpenMode.ReadWrite)),
+                "retrieveWithUpgrade", RetrieveLibraryStep(portal, "RetrieveWithUpgrade", archive, Path.Combine(scratch, "G6-retrieve-upgrade"),
+                    (file, dir) => portal.GlobalLibraries.RetrieveWithUpgrade(file, dir, OpenMode.ReadWrite)));
+
+            if (Runs("G7-save-none-unmodified")) Summary["G7-save-none-unmodified"] = LibraryOpenCase(portal, fixtureLibrary, scratch, "G7-save-none-unmodified", (library, folder) => D(
+                "native", Step("G7-save-none-unmodified", "UserGlobalLibrary.Save(ProjectSaveMode.None), unmodified", () => { library.Save(ProjectSaveMode.None); return "returned"; }),
+                "state", LibraryState(portal, library, folder)), reopen: true);
+            return 0;
+        }
+        finally
+        {
+            Step("G9-cleanup", "close remaining libraries without saving", () =>
+            {
+                foreach (var open in portal.GlobalLibraries.OfType<UserGlobalLibrary>().ToList()) open.Close();
+                return (object)null;
+            });
+            Step("G9-cleanup", "dispose own Portal", () => { portal.Dispose(); return (object)null; });
+        }
+    }
+
+    /// <summary>Opens a fresh copy of the fixture library, runs the case, records the state and closes without saving; optionally re-opens the final file.</summary>
+    private static object LibraryOpenCase(TiaPortal portal, string fixtureLibrary, string scratch, string caseId,
+        Func<UserGlobalLibrary, string, object> body, bool reopen = false)
+    {
+        var copy = CopyFolder(fixtureLibrary, Path.Combine(scratch, caseId, LibraryName));
+        var file = Directory.GetFiles(copy, LibraryName + ".al21").Single();
+        var result = D("filesBefore", Listing(copy));
+        var library = Step(caseId, "GlobalLibraries.Open (.al21, ReadWrite)", () => portal.GlobalLibraries.Open(new FileInfo(file), OpenMode.ReadWrite)) as UserGlobalLibrary;
+        result["opened"] = library != null;
+        if (library == null) return result;
+        result["afterOpen"] = LibraryState(portal, library, copy);
+        result["case"] = body(library, copy);
+        var finalPath = Safe(() => library.Path.FullName) as string;
+        Step(caseId, "UserGlobalLibrary.Close (no save)", () => { library.Close(); return (object)null; });
+        result["filesAfterClose"] = Listing(copy);
+        if (reopen)
+        {
+            var reopenPath = finalPath ?? file;
+            var again = Step(caseId, "re-open " + Path.GetFileName(reopenPath), () => portal.GlobalLibraries.Open(new FileInfo(reopenPath), OpenMode.ReadOnly)) as UserGlobalLibrary;
+            result["reopen"] = again == null ? (object)D("file", Path.GetFileName(reopenPath), "opened", false)
+                : D("file", Path.GetFileName(reopenPath), "opened", true, "state", LibraryState(portal, again, Path.GetDirectoryName(reopenPath)));
+            if (again != null) Step(caseId, "re-open Close", () => { again.Close(); return (object)null; });
+        }
+
+        return result;
+    }
+
+    private static void ChangeLibrary(string caseId, UserGlobalLibrary library, string folderName)
+        => Step(caseId, $"change: MasterCopyFolder.Folders.Create {folderName}", () => (object)library.MasterCopyFolder.Folders.Create(folderName).Name);
+
+    private static object ArchiveStep(string caseId, UserGlobalLibrary library, string outDir, string name)
+    {
+        var native = Step(caseId, $"UserGlobalLibrary.Archive(Compressed, \"{name}\")", () =>
+        {
+            library.Archive(new DirectoryInfo(outDir), name, LibraryArchivationMode.Compressed);
+            return "returned";
+        });
+        return D("requestedName", name, "native", native, "outputFiles", Listing(outDir));
+    }
+
+    private static object RetrieveLibraryStep(TiaPortal portal, string label, string archive, string target, Func<FileInfo, DirectoryInfo, GlobalLibrary> retrieve)
+    {
+        var dir = Directory.CreateDirectory(target).FullName;
+        var library = Step("G6-retrieve", $"GlobalLibraries.{label} ({Path.GetFileName(archive)})", () => retrieve(new FileInfo(archive), new DirectoryInfo(dir))) as UserGlobalLibrary;
+        if (library == null) return D("returned", false, "files", Listing(dir));
+        var libraryFolder = Path.GetDirectoryName(Safe(() => library.Path.FullName) as string ?? dir);
+        var state = LibraryState(portal, library, libraryFolder);
+        Step("G6-retrieve", $"{label}: Close", () => { library.Close(); return (object)null; });
+        return D("returned", true, "state", state);
+    }
+
+    private static Dictionary<string, object> LibraryState(TiaPortal portal, UserGlobalLibrary library, string folder) => D(
+        "path", Safe(() => library.Path.FullName),
+        "extension", Safe(() => Path.GetExtension(library.Path.FullName)),
+        "isModified", Safe(() => (object)library.IsModified),
+        "masterCopyFolders", Safe(() => library.MasterCopyFolder.Folders.Select(f => f.Name).ToList()),
+        "stillListedInPortal", Safe(() => (object)portal.GlobalLibraries.Contains(library)),
+        "portalLibraryPaths", Safe(() => portal.GlobalLibraries.Select(l => l.Path?.FullName).ToList()),
+        "files", Listing(folder));
 
     /// <summary>Runs a call that may block; on timeout it kills the probe's own Portal, which ends the blocked call.</summary>
     private static object Watched(string caseId, int portalPid, TimeSpan limit, Func<object> call)

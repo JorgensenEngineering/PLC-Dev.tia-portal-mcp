@@ -70,6 +70,8 @@ internal static class LibraryWritePlanReader
         if (LibraryWriteMethods.LifecycleOperations.Contains(item.Operation, StringComparer.Ordinal))
         {
             plan.AlreadyOpen = true;
+            if (item.Operation == "save_global" || item.Operation == "close_global" && item.CloseAction == "save")
+                UpgradePlan((UserGlobalLibrary)library, identity, item, plan);
             return plan;
         }
 
@@ -314,6 +316,26 @@ internal static class LibraryWritePlanReader
         }
         if (failures.Count != 0) plan.Unverifiable = "Required PLC instance inventory could not be read.";
         return plcs;
+    }
+
+    /// <summary>
+    /// Describes Portal V21.1's handling of a changed V21 (.al21) library: it saves the change only with
+    /// ProjectSaveMode.SaveAsNewVersion, which replaces the file with its .al21_1 sibling (probe cases L11, G3, G4).
+    /// An unreadable modified flag counts as possibly modified; both guards are informational.
+    /// </summary>
+    private static void UpgradePlan(UserGlobalLibrary library, LibraryIdentityInfo identity, LibraryWriteRequestInfo item, LibraryWritePlanInfo plan)
+    {
+        var destination = EngineeringFileExtensions.UpgradedLibraryPath(identity.LibraryPath);
+        if (destination is null) return;
+        bool? modified;
+        try { modified = library.IsModified; }
+        catch (Exception exception) when (OpennessExceptions.IsRecoverablePropertyFailure(exception)) { modified = null; }
+        if (modified == false) return;
+        var upgrade = item.Operation == "save_global" && item.SaveAsNewVersion == true;
+        (plan.GuardIds ??= new()).Add(upgrade ? "library_version_upgrade" : "library_save_requires_upgrade");
+        if (upgrade)
+            (plan.Notes ??= new()).Add($"saveAsNewVersion replaces '{identity.LibraryPath}' with '{destination}'"
+                + (modified is null ? " if the library has unsaved changes; its modified state could not be read." : "."));
     }
 
     private static void Observe(LibraryWritePlanInfo plan, Action read)

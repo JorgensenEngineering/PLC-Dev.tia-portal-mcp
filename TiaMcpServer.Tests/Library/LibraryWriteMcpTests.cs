@@ -132,6 +132,62 @@ public sealed class LibraryWriteMcpTests
     }
 
     [Fact]
+    public async Task Full_V21Library_RefusedSaveCarriesRemediation_OptInUpgradesToItsV211File()
+    {
+        await using var fixture = await Fixture.StartAsync(McpAccessMode.Full);
+        var refused = await CallAsync(fixture, new { operationId = "save", operation = "save_global", scope = "global", libraryName = "LegacyChanged" });
+        var failure = AssertAttemptedFailure(refused, "engineering_rejected").GetProperty("failure");
+        Assert.EndsWith("EngineeringProjectVersionException", failure.GetProperty("engineeringError").GetProperty("type").GetString());
+        Assert.Contains("call save_global with saveAsNewVersion:true", failure.GetProperty("message").GetString());
+        Assert.Contains("closeAction:discard", failure.GetProperty("message").GetString());
+
+        var upgraded = await CallAsync(fixture, new { operationId = "save", operation = "save_global", scope = "global", libraryName = "LegacyChanged", saveAsNewVersion = true });
+        AssertApplied(upgraded, "save_global");
+        var result = Document(upgraded).GetProperty("batch").GetProperty("operations")[0].GetProperty("result");
+        Assert.Equal("C:/Fixture/LegacyChanged/LegacyChanged.al21_1", result.GetProperty("library").GetProperty("libraryPath").GetString());
+        Assert.Equal("C:/Fixture/LegacyChanged/LegacyChanged.al21", result.GetProperty("upgradedFromPath").GetString());
+        Assert.Equal(new[] { "library_global_save_global", "library_global_save_global" }, fixture.Mutations());
+
+        var clean = await CallAsync(fixture, new { operationId = "save", operation = "save_global", scope = "global", libraryName = "LegacyClean", saveAsNewVersion = true });
+        AssertApplied(clean, "save_global");
+        Assert.False(Document(clean).GetProperty("batch").GetProperty("operations")[0].GetProperty("result").TryGetProperty("upgradedFromPath", out _));
+    }
+
+    [Theory]
+    [InlineData(null, "close_global", "library_save_requires_upgrade")]
+    [InlineData(null, "save_global", "library_save_requires_upgrade")]
+    [InlineData(true, "save_global", "library_version_upgrade")]
+    public async Task DryRun_V21Library_DescribesTheUpgradeAsInfo(bool? saveAsNewVersion, string operation, string guard)
+    {
+        var prompts = new List<string>();
+        await using var fixture = await Fixture.StartAsync(McpAccessMode.ReadWrite, Options(prompts));
+        var item = new Dictionary<string, object?> { ["operationId"] = "save", ["operation"] = operation, ["scope"] = "global", ["libraryName"] = "LegacyChanged" };
+        if (saveAsNewVersion is not null) item["saveAsNewVersion"] = saveAsNewVersion;
+        if (operation == "close_global") item["closeAction"] = "save";
+        var reply = await fixture.Harness.Client.CallToolAsync("library_write", new Dictionary<string, object?> { ["operations"] = new[] { item }, ["dryRun"] = true });
+        var root = Document(reply);
+        Assert.True(root.GetProperty("success").GetBoolean(), root.GetRawText());
+        var fired = Assert.Single(root.GetProperty("guards").EnumerateArray());
+        Assert.Equal(guard, fired.GetProperty("id").GetString());
+        Assert.Equal("info", fired.GetProperty("severity").GetString());
+        var notes = root.GetProperty("effects")[0].GetProperty("effect").TryGetProperty("notes", out var value) ? value : default;
+        if (saveAsNewVersion == true)
+            Assert.Contains("LegacyChanged.al21_1", Assert.Single(notes.EnumerateArray()).GetString());
+        Assert.Empty(prompts);
+        Assert.Empty(fixture.Mutations());
+    }
+
+    [Fact]
+    public async Task ReadWrite_UpgradePromptNamesTheV211Format()
+    {
+        var prompts = new List<string>();
+        await using var fixture = await Fixture.StartAsync(McpAccessMode.ReadWrite, Options(prompts));
+        var reply = await CallAsync(fixture, new { operationId = "save", operation = "save_global", scope = "global", libraryName = "LegacyChanged", saveAsNewVersion = true });
+        AssertApplied(reply, "save_global");
+        Assert.Contains("TIA Portal V21 cannot open it afterwards", Assert.Single(prompts));
+    }
+
+    [Fact]
     public async Task Mcp_MetadataUnbound_RefusesBeforeWorker()
     {
         await using var fixture = await Fixture.StartAsync(McpAccessMode.ReadWrite, bound: false);
@@ -699,7 +755,7 @@ public sealed class LibraryWriteMcpTests
     private static JsonElement Document(CallToolResult reply)
     {
         var root = CanonicalToolDocument.Read(reply);
-        Assert.Equal("2.1", root.GetProperty("contractVersion").GetString());
+        Assert.Equal("2.2", root.GetProperty("contractVersion").GetString());
         Assert.Empty(StructuredContractInspector.FindViolations(reply));
         return root;
     }

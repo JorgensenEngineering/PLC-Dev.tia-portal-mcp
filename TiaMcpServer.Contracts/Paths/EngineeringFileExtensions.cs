@@ -52,6 +52,7 @@ public static class EngineeringFileExtensions
 
     public static IReadOnlyList<string> ProjectExtensions { get; } = new[] { Project, LegacyProject };
     private static IReadOnlyList<string> LegacyProjectExtensions { get; } = new[] { LegacyProject };
+    private static IReadOnlyList<string> LegacyGlobalLibraryExtensions { get; } = new[] { LegacyGlobalLibrary };
     public static IReadOnlyList<string> LocalSessionExtensions { get; } = new[] { LocalSession, LegacyLocalSession };
     public static IReadOnlyList<string> LocalEngineeringExtensions { get; } = new[] { LocalEngineering, LegacyLocalEngineering };
     public static IReadOnlyList<string> GlobalLibraryExtensions { get; } = new[] { GlobalLibrary, LegacyGlobalLibrary };
@@ -81,6 +82,20 @@ public static class EngineeringFileExtensions
     public static bool IsLocalEngineering(string? path) => HasExtension(path, LocalEngineeringExtensions);
 
     public static bool IsGlobalLibrary(string? path) => HasExtension(path, GlobalLibraryExtensions);
+
+    /// <summary>
+    /// A V21 global library file (<c>.al21</c>). Portal V21.1 opens it directly but refuses to save a change
+    /// without upgrading it to the V21.1 format (probe cases L11 and G4).
+    /// </summary>
+    public static bool IsLegacyGlobalLibrary(string? path) => HasExtension(path, LegacyGlobalLibraryExtensions);
+
+    /// <summary>
+    /// The path Portal gives a V21 global library after <c>Save(ProjectSaveMode.SaveAsNewVersion)</c>: the same
+    /// folder and name with <see cref="GlobalLibrary"/>, replacing the <c>.al21</c> file. Null for any other path.
+    /// </summary>
+    public static string? UpgradedLibraryPath(string? legacyPath)
+        => IsLegacyGlobalLibrary(legacyPath)
+            ? legacyPath!.Substring(0, legacyPath.Length - LegacyGlobalLibrary.Length) + GlobalLibrary : null;
 
     public static bool IsProjectArchive(string? path) => HasExtension(path, ProjectArchiveExtensions);
 

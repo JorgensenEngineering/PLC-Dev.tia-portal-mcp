@@ -13,6 +13,9 @@ public sealed class LibraryWriteRequestInfo
     public string? LibraryPath { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? LibraryName { get; set; }
+    /// <summary>save_global only: true saves with ProjectSaveMode.SaveAsNewVersion, upgrading a changed V21 library.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public bool? SaveAsNewVersion { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? FolderKind { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
@@ -152,6 +155,9 @@ public sealed class LibraryWriteResultInfo
     public string? ActualName { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public bool? Saved { get; set; }
+    /// <summary>The former V21 library path, present only when save_global saveAsNewVersion:true moved the library to its V21.1 file.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? UpgradedFromPath { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LibraryTypeResultInfo? Type { get; set; }
 }

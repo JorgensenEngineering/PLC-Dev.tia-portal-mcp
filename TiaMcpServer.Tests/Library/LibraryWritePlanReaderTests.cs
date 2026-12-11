@@ -683,6 +683,51 @@ public sealed class LibraryWritePlanReaderTests
             Assert.Throws<WorkerOperationException>(() => LibraryWriteTargets.PlcSource(project, item)).FailureCategory);
     }
 
+    [Theory]
+    [InlineData("save_global", null, true, "library_save_requires_upgrade")]
+    [InlineData("save_global", false, true, "library_save_requires_upgrade")]
+    [InlineData("save_global", true, true, "library_version_upgrade")]
+    [InlineData("close_global", null, true, "library_save_requires_upgrade")]
+    [InlineData("save_global", true, false, null)]
+    [InlineData("save_global", null, false, null)]
+    public void Plan_V21Library_DescribesTheUpgradeWithoutSaving(string operation, bool? saveAsNewVersion, bool modified, string? guard)
+    {
+        var library = AddLibrary();
+        library.Modified = modified;
+        library.SaveAction = () => throw new InvalidOperationException("Preview saved the library.");
+        var item = new LibraryWriteRequestInfo { Operation = operation, Scope = "global", LibraryName = "Fixture",
+            SaveAsNewVersion = saveAsNewVersion, CloseAction = operation == "close_global" ? "save" : null };
+
+        var plan = Plan(item);
+
+        Assert.Equal(guard is null ? null : new[] { guard }, plan.GuardIds);
+        if (guard == "library_version_upgrade")
+            Assert.Equal(new[] { @"saveAsNewVersion replaces 'C:\Libs\Fixture.al21' with 'C:\Libs\Fixture.al21_1'." }, plan.Notes);
+        else Assert.Null(plan.Notes);
+        Assert.Null(library.LastSaveMode);
+    }
+
+    [Theory]
+    [InlineData("save_global", @"C:\Libs\Fixture.al21_1")]
+    [InlineData("close_global", @"C:\Libs\Fixture.al21")]
+    public void Plan_CurrentLibraryOrDiscardingClose_FiresNoUpgradeGuard(string operation, string path)
+    {
+        AddLibrary(path).Modified = true;
+        var item = new LibraryWriteRequestInfo { Operation = operation, Scope = "global", LibraryName = "Fixture",
+            CloseAction = operation == "close_global" ? "discard" : null };
+        Assert.Null(Plan(item).GuardIds);
+    }
+
+    [Fact]
+    public void Plan_V21LibraryWithUnreadableModifiedState_CountsAsPossiblyChanged()
+    {
+        AddLibrary().ModifiedFailure = new EngineeringTargetInvocationException("Unreadable");
+        var plan = Plan(new LibraryWriteRequestInfo { Operation = "save_global", Scope = "global", LibraryName = "Fixture", SaveAsNewVersion = true });
+        Assert.Equal(new[] { "library_version_upgrade" }, plan.GuardIds);
+        Assert.Contains("could not be read", Assert.Single(plan.Notes!));
+        Assert.Null(plan.Unverifiable);
+    }
+
     [Fact]
     public void Plan_CallsNoMutatingMemberOrUnusedFlag()
     {

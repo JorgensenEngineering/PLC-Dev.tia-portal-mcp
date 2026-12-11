@@ -62,6 +62,8 @@ public sealed class ConditionalMemberRegisterTests
         "LibraryEntryInfo.Metadata",
         // Present only after create_global succeeds and reads metadata.
         "LibraryWriteResultInfo.Metadata",
+        // Present only when save_global saveAsNewVersion:true moved a V21 library to its V21.1 file.
+        "LibraryWriteResultInfo.UpgradedFromPath",
         // Present when a metadata operation has a planned or observed comment/language change.
         "LibraryWritePlanInfo.MetadataChange",
         "LibraryWriteResultInfo.MetadataChange",

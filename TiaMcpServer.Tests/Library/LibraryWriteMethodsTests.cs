@@ -14,7 +14,7 @@ public sealed class LibraryWriteMethodsTests
         { "create_global", """{"directory":"C:\\Libraries","name":"Fixture"}""", "Directory Name Author" },
         { "open_global", """{"filePath":"C:\\Libraries\\Fixture.AL21","openMode":"readOnly"}""", "FilePath OpenMode" },
         { "retrieve_global", """{"filePath":"C:\\Archives\\Fixture.ZAL21","directory":"C:\\Libraries","openMode":"readWrite"}""", "FilePath Directory OpenMode" },
-        { "save_global", """{"scope":"global","libraryName":"Fixture"}""", "Scope LibraryPath LibraryName" },
+        { "save_global", """{"scope":"global","libraryName":"Fixture"}""", "Scope LibraryPath LibraryName SaveAsNewVersion" },
         { "close_global", """{"scope":"global","libraryName":"Fixture","closeAction":"discard"}""", "Scope LibraryPath LibraryName CloseAction" },
         { "archive_global", """{"scope":"global","libraryName":"Fixture","directory":"C:\\Archives","name":"Backup"}""", "Scope LibraryPath LibraryName Directory Name" },
         { "create_folder", """{"scope":"project","folderKind":"types","name":"Folder"}""", "Scope LibraryPath LibraryName FolderKind FolderPath Name" },
@@ -45,6 +45,24 @@ public sealed class LibraryWriteMethodsTests
             member.SetValue(item, member.PropertyType == typeof(string) ? "unexpected" : member.PropertyType == typeof(bool?) ? true : member.PropertyType == typeof(List<LibraryCommentInfo>) ? new List<LibraryCommentInfo> { new() { Culture = "en-US", Text = "unexpected" } } : new List<string> { "unexpected" });
             Assert.NotNull(LibraryWriteMethods.Validate(item));
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Validate_SaveGlobalAcceptsTheUpgradeOptIn(bool saveAsNewVersion)
+        => Assert.Null(LibraryWriteMethods.Validate(new LibraryWriteRequestInfo
+            { Operation = "save_global", Scope = "global", LibraryName = "Fixture", SaveAsNewVersion = saveAsNewVersion }));
+
+    [Theory]
+    [InlineData("close_global")]
+    [InlineData("archive_global")]
+    public void Validate_OnlySaveGlobalTakesTheUpgradeOptIn(string operation)
+    {
+        var item = new LibraryWriteRequestInfo { Operation = operation, Scope = "global", LibraryName = "Fixture",
+            CloseAction = operation == "close_global" ? "save" : null, Directory = operation == "archive_global" ? "C:\\Archives" : null,
+            Name = operation == "archive_global" ? "Backup" : null, SaveAsNewVersion = true };
+        Assert.Equal($"saveAsNewVersion is not valid for {operation}.", LibraryWriteMethods.Validate(item));
     }
 
     [Fact]

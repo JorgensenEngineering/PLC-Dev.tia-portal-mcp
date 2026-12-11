@@ -84,9 +84,7 @@ internal static class LibraryWriter
         switch (item.Operation)
         {
             case "save_global":
-                ((UserGlobalLibrary)library).Save(ProjectSaveMode.None);
-                result.Saved = true;
-                return result;
+                return Save((UserGlobalLibrary)library);
             case "close_global":
                 result.Saved = false;
                 var user = (UserGlobalLibrary)library;
@@ -169,6 +167,30 @@ internal static class LibraryWriter
         }
 
         LibraryWriteResultInfo Result(ILibrary root) => new() { Library = LibraryIdentities.Identity(project, root) };
+
+        // Only saveAsNewVersion:true may upgrade; a changed V21 library then moves to exactly its .al21_1
+        // sibling and stays open there (probe cases L11, G3, G4). Any other path change is unexpected.
+        LibraryWriteResultInfo Save(UserGlobalLibrary user)
+        {
+            var before = WindowsPath.FullNameOf(user.Path);
+            user.Save(item.SaveAsNewVersion == true ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None);
+            var saved = Result(user);
+            saved.Saved = true;
+            var after = saved.Library.LibraryPath;
+            if (SamePath(after, before)) return saved;
+            var upgraded = EngineeringFileExtensions.UpgradedLibraryPath(before);
+            if (item.SaveAsNewVersion != true || upgraded is null || !SamePath(after, upgraded) || !File.Exists(upgraded))
+                throw new WorkerOperationException(WorkerFailureCategories.PostconditionFailed,
+                    $"TIA Portal saved the library, but it now reports the path '{after}' instead of '{before}'"
+                    + (upgraded is null ? "" : $" or '{upgraded}'") + ". Inspect it with library_read before retrying.",
+                    libraryWriteOutcome: new LibraryWriteOutcomeInfo { Library = saved.Library, Saved = true });
+            saved.UpgradedFromPath = before;
+            return saved;
+        }
+
+        static bool SamePath(string? left, string? right)
+            => left is not null && right is not null
+                && string.Equals(LibraryReader.CanonicalPath(left), LibraryReader.CanonicalPath(right), StringComparison.OrdinalIgnoreCase);
 
         void RequireAvailableName(string name)
         {

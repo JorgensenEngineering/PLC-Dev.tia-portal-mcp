@@ -1,10 +1,13 @@
-# Legacy `.ap21` native probe (M2)
+# Legacy `.ap21` and `.al21` native probe (M2, M4)
 
 This standalone probe answers how TIA Portal V21.1 treats V21 projects (`.ap21`), archives (`.zap21`)
 and global libraries (`.al21`), before the server decides whether to offer an explicit upgrade on save.
 It references neither the MCP host nor the worker. Its journals are kept in
 [inputs/2026-12-09-legacy-ap21-probe](../../../docs/superpowers/acceptance/reports/inputs/2026-12-09-legacy-ap21-probe/README.md);
-the decision they informed is [ADR-0031](../../../docs/adr/0031-explicit-v21-project-upgrade.md).
+the decision they informed is [ADR-0031](../../../docs/adr/0031-explicit-v21-project-upgrade.md). The global-library
+cases (`--library-cases`) are kept in
+[inputs/2026-12-11-legacy-al21-probe](../../../docs/superpowers/acceptance/reports/inputs/2026-12-11-legacy-al21-probe/README.md)
+and informed [ADR-0032](../../../docs/adr/0032-explicit-v21-library-upgrade.md).
 
 The same `Program.cs` builds twice:
 
@@ -41,6 +44,13 @@ The same `Program.cs` builds twice:
 | X0 | The fixture CPU's type identifier and the firmware versions the V21.1 catalog offers for it. |
 | X1–X5 | One change per fresh copy, then `Save(ProjectSaveMode.None)`: edit a tag address, rename a tag table, create an SCL FB, add a CPU with the fixture's firmware, add a CPU with the newest V21.1 firmware. |
 | V1 | V21 re-opens the V21.1 results (`--open-check`): does a `Save(None)` result stay V21-readable, and is an upgraded project refused? |
+| G1 | `--library-cases`: compressed `UserGlobalLibrary.Archive` of an unmodified `.al21` with a bare, a `.zal21_1` and a `.zal21` name: which file names does Portal write? |
+| G2 | `Archive` after a change. |
+| G3 | `Save(ProjectSaveMode.SaveAsNewVersion)` on an unmodified `.al21`. |
+| G4 | `Save(SaveAsNewVersion)` after a change: path, whether the object stays listed, a later `Save(None)` and archive, re-open. |
+| G5 | `Close()` after a change (discard). |
+| G6 | `Retrieve` and `RetrieveWithUpgrade` of a G1 archive. |
+| G7 | `Save(ProjectSaveMode.None)` on an unmodified `.al21`. |
 
 ## Evidence rules
 
@@ -57,6 +67,7 @@ dotnet build scripts/probes/legacy-ap21/LegacyAp21Probe.csproj -c Release -p:Tia
 
 scripts/probes/legacy-ap21/bin/v21/Release/net48/LegacyV21Fixture.exe --make-fixture --scratch <empty fixture dir> --output <empty dir>
 scripts/probes/legacy-ap21/bin/Release/net48/LegacyAp21Probe.exe --fixture <fixture dir> --scratch <empty dir> --output <empty dir>
+scripts/probes/legacy-ap21/bin/Release/net48/LegacyAp21Probe.exe --library-cases [--only <case prefix, e.g. G7>] --fixture <fixture dir> --scratch <empty dir> --output <empty dir>
 scripts/probes/legacy-ap21/bin/v21/Release/net48/LegacyV21Fixture.exe --open-check --file <project> [--file <project>...] --output <empty dir>
 ```
 
