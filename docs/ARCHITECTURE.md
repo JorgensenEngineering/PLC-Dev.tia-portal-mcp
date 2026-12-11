@@ -686,8 +686,11 @@ gain a per-operation remediation selected by the exception type; previews add th
 `save_as_creates_v21_1_copy` guards, and compressed archives of V21 projects are named `.zap21`.
 See [ADR-0031](adr/0031-explicit-v21-project-upgrade.md).
 
+Lifecycle contract `2.2` retires the `archive_inside_project_folder` guard: Portal V21 and V21.1 refuse
+archive output inside the project folder natively (ADR-0033).
+
 Full-mode apply admits and dispatches without a descriptive plan. Admission retains early
-destination and archive checks, the source-preservation probe for cross-destination open, and the
+destination checks, the source-preservation probe for cross-destination open, and the
 strict dirty-state probe for archive or close without save. The worker keeps the adjacent checks
 before mutation. Open, create and save-as validate the result against the request before publishing
 the new verified binding. Preview and actual read-write calls still describe consequences, and
@@ -1798,7 +1801,7 @@ Rejection of the retired `confirm` and `acknowledge` arguments is covered by the
 Network, PLC and HMI guarded-write MCP tests and `McpToolSchemaTests`, not by the read-only suite.
 
 Lifecycle regressions cover read-write/full binding preparation and stale-revision
-refusal, all seven guards, mode-derived guard satisfaction, client elicitation outcomes, post-prompt
+refusal, every lifecycle guard, mode-derived guard satisfaction, client elicitation outcomes, post-prompt
 state changes, typed attempted failures and verification, canonical audit provenance, and removal
 of public token inputs. Production-surface protocol tests distinguish actual applied lifecycle
 calls from dry-run previews. Network tests cover zero elicitation, exact binding, sparse partial

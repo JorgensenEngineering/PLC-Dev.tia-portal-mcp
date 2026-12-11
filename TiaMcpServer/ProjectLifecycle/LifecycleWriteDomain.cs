@@ -17,7 +17,7 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
 {
     public string ToolName => item.Operation;
     /// <summary>2.1 adds save_project saveAsNewVersion and the V21-project guards (ADR-0031).</summary>
-    public string ContractVersion => "2.1";
+    public string ContractVersion => "2.2";
     public bool ConfirmsEveryCall => true;
     public bool PlansBeforeApply(IReadOnlyList<LifecycleWriteItem> items) => false;
 
@@ -53,7 +53,6 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
         new WriteGuardDefinition("discards_unsaved_changes", WriteGuardSeverities.Acknowledge, "Closing without saving discards unsaved changes."),
         new WriteGuardDefinition("archive_without_save", WriteGuardSeverities.Info, "The modified project will be archived without saving."),
         new WriteGuardDefinition("archive_discards_restorable_data", WriteGuardSeverities.Info, "The archive omits restorable data."),
-        new WriteGuardDefinition("archive_inside_project_folder", WriteGuardSeverities.Block, "An archive cannot be written inside the project folder."),
         new WriteGuardDefinition("target_exists", WriteGuardSeverities.Block, "The destination directory already exists."),
         new WriteGuardDefinition("project_version_upgrade", WriteGuardSeverities.Acknowledge, "Saving upgrades the V21 project to the TIA Portal V21.1 format; Portal replaces the " + EngineeringFileExtensions.LegacyProject + " file with " + EngineeringFileExtensions.Project + " and V21 can no longer open it."),
         new WriteGuardDefinition("project_save_requires_upgrade", WriteGuardSeverities.Info, "TIA Portal V21.1 refuses to save changes to a V21 project unless save_project upgrades it with saveAsNewVersion:true."),
@@ -216,7 +215,7 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
         var guards = new List<FiredGuard>();
         AddSourceGuards(guards, expected.SourcePath, expected.DestinationPath, source.Status?.Context,
             source.Status?.IsModified, source.WillClose, describesConsequences: false);
-        AddDestinationGuards(guards, expected.SourcePath, expected.DestinationDirectory, TargetExists(expected.DestinationDirectory));
+        AddDestinationGuards(guards, expected.DestinationDirectory, TargetExists(expected.DestinationDirectory));
         return guards.Count == 0 ? DirectApplyPreparation.Ready : new(null, guards);
     }
 
@@ -256,7 +255,7 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
                 guards.Add(new("archive_discards_restorable_data", item.OperationId,
                     $"Archive '{effect.ArchivePath}' omits restorable data."));
         }
-        AddDestinationGuards(guards, effect.SourceProjectPath, effect.DestinationDirectory, effect.TargetExists);
+        AddDestinationGuards(guards, effect.DestinationDirectory, effect.TargetExists);
         AddVersionGuards(guards, effect);
         return guards;
     }
@@ -315,12 +314,10 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
                 $"Close '{sourcePath}' without saving and discard its unsaved changes."));
     }
 
-    private void AddDestinationGuards(List<FiredGuard> guards, string? sourcePath, string? destinationDirectory, bool targetExists)
+    // Archive output inside the project folder has no guard: Portal V21 and V21.1 refuse it natively for the
+    // folder, any subfolder and every archive mode, and leave the folder intact (ADR-0033).
+    private void AddDestinationGuards(List<FiredGuard> guards, string? destinationDirectory, bool targetExists)
     {
-        if (item.Operation == "archive_project"
-            && ArchiveDirectoryGuard.IsWithinProjectFolder(item.ArchiveDirectory!, sourcePath ?? string.Empty))
-            guards.Add(new("archive_inside_project_folder", item.OperationId,
-                ArchiveDirectoryGuard.BuildRejectionMessage(item.ArchiveDirectory!)));
         if (targetExists)
             guards.Add(new("target_exists", item.OperationId, $"Destination '{destinationDirectory}' already exists."));
     }

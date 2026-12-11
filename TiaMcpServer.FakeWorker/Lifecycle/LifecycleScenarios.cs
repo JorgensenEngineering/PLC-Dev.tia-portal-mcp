@@ -153,10 +153,9 @@ internal sealed class LifecycleScenarios
                     : """{"success":false,"failureCategory":"worker_operation_failed","error":"save failed"}""");
                 break;
             case "C:\\Projects\\SimpleProject\\SimpleProject.ap21":
-                // Used by the archive-directory-guard preview test: every request (including the
+                // Used by the archive-directory preview test: every request (including the
                 // probe_project_status_for_lifecycle current-state read) reports itself as the
-                // resolvedProjectPath, so the host-side ArchiveDirectoryGuard check has a concrete
-                // project path to classify the caller's archiveDirectory against.
+                // resolvedProjectPath, so the host has a concrete project path for the archive request.
                 Respond("""{"success":true,"payload":"{\"isOpen\":true}","resolvedProjectPath":"C:\\Projects\\SimpleProject\\SimpleProject.ap21"}""");
                 break;
 
@@ -259,6 +258,19 @@ internal sealed class LifecycleScenarios
         if (method is "save_project" or "save_project_as" or "create_project") guardedLifecycleModified = false;
         if (method == "archive_project")
         {
+            // Portal V21 and V21.1 refuse archive output inside the project folder for every mode, after
+            // the worker's save-before-archive has run (guard re-qualification probe, ADR-0033).
+            if (ProjectFolderContainment.IsWithinProjectFolder(ReadField(requestLine, "archiveDirectory")!, path ?? string.Empty))
+            {
+                if (ReadBool(requestLine, "saveBeforeArchive")) guardedLifecycleModified = false;
+                const string refusal = "Unable to archive the project. Archiving failed. A project directory that already exists cannot be saved. Select a different path.";
+                return JsonSerializer.Serialize(new WorkerResponse
+                {
+                    Success = false, FailureCategory = WorkerFailureCategories.WorkerOperationFailed,
+                    Error = "TIA Portal operation failed: " + refusal,
+                    EngineeringError = new EngineeringErrorInfo { Type = "Siemens.Engineering.EngineeringTargetInvocationException", Message = refusal },
+                }, WorkerJson.Envelope);
+            }
             ArchiveModeNames.TryNormalize(ReadField(requestLine, "archiveMode"), out var archiveMode, out _);
             var name = ArchiveModeNames.EnsureArchiveExtension(ReadField(requestLine, "archiveName")!, archiveMode, path);
             var target = WindowsPath.Combine(ReadField(requestLine, "archiveDirectory")!, name);

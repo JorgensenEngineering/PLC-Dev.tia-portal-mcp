@@ -255,7 +255,7 @@ public sealed class WritePreviewOperationMatrixTests
         await using var harness = await McpProtocolTestHarness.StartProductionSurfaceAsync(
             mode, audit.Path, startupProjectPath: source, clientOptions: Confirmation(prompts));
 
-        var applied = await PreviewAndApplyAsync(harness, tool, "2.1", fixture.Arguments(tool), prompts,
+        var applied = await PreviewAndApplyAsync(harness, tool, "2.2", fixture.Arguments(tool), prompts,
             expectedPrompts, requests, audit.Path, applyByReference);
         Assert.Equal("succeeded", applied.Document.GetProperty("result").GetProperty("status").GetString());
         Assert.Equal("succeeded", applied.Document.GetProperty("verification").GetProperty("status").GetString());

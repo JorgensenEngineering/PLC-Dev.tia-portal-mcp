@@ -110,16 +110,15 @@ public sealed class LifecycleGuardedBehaviorTests
     [InlineData("discards_unsaved_changes", "close_project", true, WriteGuardSeverities.Acknowledge)]
     [InlineData("archive_without_save", "archive_project", true, WriteGuardSeverities.Info)]
     [InlineData("archive_discards_restorable_data", "archive_project", false, WriteGuardSeverities.Info)]
-    [InlineData("archive_inside_project_folder", "archive_project", false, WriteGuardSeverities.Block)]
     [InlineData("target_exists", "create_project", false, WriteGuardSeverities.Block)]
     [InlineData("target_exists", "save_project_as", false, WriteGuardSeverities.Block)]
-    public void AcceptedGuardTable_AllSevenRulesAreRepresented(string id, string operation, bool modified, string severity)
+    public void AcceptedGuardTable_AllSixRulesAreRepresented(string id, string operation, bool modified, string severity)
     {
         var source = Path.Combine(Path.GetTempPath(), "guarded-source", "Source.ap21");
         var item = new LifecycleWriteItem(operation)
         {
             SaveBeforeArchive = false, SaveBeforeClose = false,
-            ArchiveDirectory = id == "archive_inside_project_folder" ? Path.GetDirectoryName(source) : Path.GetTempPath()
+            ArchiveDirectory = Path.GetTempPath()
         };
         var effects = new LifecycleEffects(source, source + ".other", Path.GetTempPath(),
             new ProjectStatusInfo { IsOpen = true, Path = source, IsModified = modified }, true,

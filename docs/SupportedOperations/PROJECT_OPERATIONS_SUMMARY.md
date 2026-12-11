@@ -296,8 +296,9 @@ nothing is upgraded until a save. Saving a **changed** V21 project needs the V21
 saves with `ProjectSaveMode.None`, so Portal refuses: `save_project`, `close_project` with
 `saveBeforeClose` and `archive_project` with `saveBeforeArchive` fail as `worker_operation_failed`
 (lifecycle methods are not ProjectMutation, so the shared classifier does not report
-`engineering_rejected`) with `engineeringError.type` `Siemens.Engineering.EngineeringProjectVersionException`,
-write nothing and leave the project modified. The failure message adds the way out per operation:
+`engineering_rejected`), write nothing and leave the project modified. The worker's typed
+`EngineeringProjectVersionException` selects the remediation; the lifecycle failure document itself
+carries only the category and message. The failure message adds the way out per operation:
 upgrade with `save_project` `saveAsNewVersion:true`, or discard the changes. Portal also refuses to
 archive any project with unsaved changes, so a changed V21 project cannot be archived until it is
 upgraded or its changes are discarded. Saving an unchanged V21 project is a no-op.
@@ -405,7 +406,6 @@ possible mutation before deciding whether to request another preview or submit a
 | `discards_unsaved_changes` | Close with `saveBeforeClose:false` would discard modified project state. | `acknowledge` |
 | `archive_without_save` | Archive with `saveBeforeArchive:false` observes modified project state. | `info` |
 | `archive_discards_restorable_data` | Archive mode is `DiscardRestorableData` or `DiscardRestorableDataAndCompressed`. | `info` |
-| `archive_inside_project_folder` | Archive destination is the project folder or a descendant. | `block` |
 | `target_exists` | A file or directory already exists at the create or save-as destination. | `block` |
 | `local_session_requires_terminal_operation` | A different open would replace a worker-owned local session, including a clean one. | `block` |
 | `local_session_source_preservation_unproved` | A borrowed local source or duplicate destination cannot be proved preserved. | `block` |
@@ -438,8 +438,8 @@ elicitation; full policy confirmation does not establish absence of vendor UI.
 
 ### Structured lifecycle response
 
-All six tools declare a concrete output schema with `tool`, `contractVersion:"2.1"` (2.1 added
-`saveAsNewVersion` and the V21-project guards), `success`,
+All six tools declare a concrete output schema with `tool`, `contractVersion:"2.2"` (2.1 added
+`saveAsNewVersion` and the V21-project guards; 2.2 retired `archive_inside_project_folder`), `success`,
 `error`, `warnings`, `phase`, `guards`, `effects`, `result`, and `verification`. A qualifying preview
 adds `previewId`. One canonical
 serialization supplies both MCP text and `structuredContent`. Read objects directly; the old
@@ -520,7 +520,11 @@ tool, including a dry run. Server elicitation asks once per actual read-write li
 - Binding preparation and mutation/verification/audit use one pinned revision; stale revisions fail closed instead of redirecting an operation to another project.
 - Open/create may start unbound. Other lifecycle writes require the appropriate active source; recovery grounds that exact source before proceeding.
 - `save_project_as` requires rebinding because Siemens `SaveAs` switches the active project to the copy.
-- Archive output is rejected when the archive directory is inside the project folder.
+- Archive output inside the project folder (the folder itself or any subfolder) has no server guard: Portal
+  refuses it for every archive mode with "A project directory that already exists cannot be saved", writes
+  no archive and leaves the folder intact, so the call fails as `worker_operation_failed` with that text.
+  With `saveBeforeArchive:true` the save has already run when Portal refuses. Verified on V21 and V21.1
+  ([ADR-0033](../adr/0033-v21-1-guard-requalification.md)).
 - After a timeout or worker crash, inspect the current project state before deciding whether another call is safe; the server does not automatically retry lifecycle writes.
 - `get_project_status` takes no arguments, is non-binding and never switches. Content tools are gated on the verified binding and may also read Portal-scope global libraries of the bound Portal; with no verified binding (a configured `--project` is grounded by status first) they fail closed with `binding_conflict`; call `bind_project` first. Use `bind_project` to select an already-open project, or `open_project` to open one deliberately.
 

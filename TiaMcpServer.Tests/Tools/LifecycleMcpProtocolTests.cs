@@ -88,7 +88,7 @@ public sealed class LifecycleMcpProtocolTests
         Assert.Equal(applies, document.GetProperty("success").GetBoolean());
         Assert.Equal(!applies, result.IsError == true);
         Assert.Equal(applies ? "applied" : "blocked", document.GetProperty("phase").GetString());
-        Assert.Equal("2.1", document.GetProperty("contractVersion").GetString());
+        Assert.Equal("2.2", document.GetProperty("contractVersion").GetString());
         Assert.Empty(StructuredContractInspector.FindViolations(result));
         var trace = requests.Methods();
         var methods = trace.Skip(traceStart).Where(method => method != "hello").ToArray();
@@ -384,8 +384,10 @@ public sealed class LifecycleMcpProtocolTests
         Assert.True(File.Exists(Path.Combine(fixture.ArchiveDirectory, "Fixture.zap21_1")));
     }
 
-    [Fact]
-    public async Task Full_ArchiveInsideSourceFolder_BlocksBeforeSaveOrArchive()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Full_ArchiveInsideSourceFolder_ReachesPortalWhichRefusesIt(bool saveBeforeArchive)
     {
         using var audit = new TempAuditDirectory();
         using var fixture = new LifecycleProtocolFixture("-modified");
@@ -397,17 +399,25 @@ public sealed class LifecycleMcpProtocolTests
         var arguments = fixture.Arguments("archive_project");
         var sourceDirectory = Path.GetDirectoryName(fixture.SourcePath)!;
         arguments["archiveDirectory"] = sourceDirectory;
+        arguments["saveBeforeArchive"] = saveBeforeArchive;
+
+        var preview = await harness.Client.CallToolAsync("archive_project",
+            new Dictionary<string, object?>(arguments) { ["dryRun"] = true });
+        Assert.DoesNotContain("archive_inside_project_folder", CanonicalToolDocument.Read(preview).GetRawText());
 
         var result = await harness.Client.CallToolAsync("archive_project", arguments);
 
-        LifecycleTestCalls.Rejected(result, WorkerFailureCategories.GuardBlocked);
+        // No server guard: Portal refuses the folder, any subfolder and every mode (ADR-0033).
+        Assert.False(result.IsError == true);
         var document = CanonicalToolDocument.Read(result);
-        Assert.Equal(JsonValueKind.Null, document.GetProperty("effects").ValueKind);
-        var guard = Assert.Single(document.GetProperty("guards").EnumerateArray());
-        Assert.Equal("archive_inside_project_folder", guard.GetProperty("id").GetString());
-        Assert.Empty(requests.Methods().Skip(traceStart));
+        Assert.False(document.GetProperty("success").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, document.GetProperty("error").ValueKind);
+        Assert.Empty(document.GetProperty("guards").EnumerateArray().Where(guard => guard.GetProperty("severity").GetString() == "block"));
+        var failure = document.GetProperty("result").GetProperty("failure");
+        Assert.Equal(WorkerFailureCategories.WorkerOperationFailed, failure.GetProperty("category").GetString());
+        Assert.Contains("A project directory that already exists cannot be saved", failure.GetProperty("message").GetString());
+        Assert.Contains("archive_project", requests.Methods().Skip(traceStart));
         Assert.Equal(fixture.SourcePath, Assert.Single(Directory.EnumerateFileSystemEntries(sourceDirectory)));
-        AssertAudit(audit.Path, result, null, confirmationBy: "none", checkDirectItem: true);
     }
 
     [Theory]

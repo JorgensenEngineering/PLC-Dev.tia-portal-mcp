@@ -27,9 +27,16 @@ scope and five `plc_write` unit and relation operations. Open:
 
 From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
 
-- **Re-qualify V21-evidence guards on V21.1.** The VCI SimaticSD safety-OB refusal, the
-  archive-inside-project block, the Network subnet-rename read-back and the `update_tag` rename
-  read-back rest on V21 observations. They stay in place until probed on V21.1.
+- **VCI `SimaticSD` guard on a real-project OB.** ADR-0033 kept the safety-OB guard: a synthetic runtime
+  group's OB crashed V21 and was refused cleanly by V21.1, but the historical real-project OB was not
+  re-tested on V21.1. Retire the guard only with that evidence.
+- **Compile hang after a VCI export of a main safety block.** In one V21.1 probe run, compiling an F-PLC
+  right after exporting its main safety block as `SimaticSD` left the probe's headless Portal idle for
+  seven minutes until it was stopped; the same compile without the prior export took 30 s. Unattributed;
+  reproduce before acting (guard re-qualification probe, `v211-vci`).
+- **Lifecycle failure documents omit `engineeringError`.** Lifecycle failures carry category and message
+  only, although the worker reports the typed Siemens exception (used internally for the V21 upgrade
+  remediation). Decide whether the lifecycle contract should expose it like the item-based write tools.
 - **Pre-V21 projects.** `OpenWithUpgrade`/`RetrieveWithUpgrade` behave like `Open`/`Retrieve` for V21
   artifacts; projects from V20 and older are unprobed and not opened by the server.
 - **V21.1 features not yet used:** `UserGlobalLibrary` Author/Copyright/Family/Version,

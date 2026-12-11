@@ -55,6 +55,7 @@ To add one, copy [TEMPLATE.md](TEMPLATE.md) to `NNNN-<slug>.md` with the next fr
 | [0030](0030-software-unit-support.md) | Standard and safety software units resolve through one locator, with Portal as the authority | Accepted | plc | 2026-12-09 |  |
 | [0031](0031-explicit-v21-project-upgrade.md) | V21 projects are upgraded to the V21.1 format only on an explicit save_project opt-in | Accepted | platform | 2026-12-09 |  |
 | [0032](0032-explicit-v21-library-upgrade.md) | V21 global libraries are upgraded to the V21.1 format only on an explicit save_global opt-in | Accepted | platform | 2026-12-11 |  |
+| [0033](0033-v21-1-guard-requalification.md) | V21.1 re-qualification retires the archive containment guard and keeps three native-behavior guards | Accepted | write-safety | 2026-12-11 |  |
 
 `Record` links an original plan or spec kept verbatim under `records/` because it holds material no ADR carries.
 
