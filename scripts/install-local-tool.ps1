@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    # Overrides the version derived from `git describe` (<tag>-local.<ahead>.g<sha>).
+    # Overrides the derived version: `git describe` (<tag>-local.<ahead>.g<sha>), or without a version tag
+    # the project Version (<version>-local.<commits>.g<sha>).
     [ValidateNotNullOrEmpty()]
     [string] $Version,
 
@@ -19,7 +20,9 @@ param(
     [switch] $SkipPackageVerification
 )
 
-# Installs the current checkout as the `tia-mcp` global tool (docs/development/packaging.md).
+# Installs the current checkout as the `tia-mcp` global tool, package JorgensenEngineering.TiaMcpServer
+# (docs/development/packaging.md). nuget.org's TiaMcpServer is the upstream V21 build; both provide the
+# `tia-mcp` command, so an installed TiaMcpServer is uninstalled first.
 # Run from PowerShell: Git Bash rewrites /p:... MSBuild switches and breaks the version overrides.
 
 Set-StrictMode -Version Latest
@@ -46,11 +49,25 @@ try {
     }
 
     if (-not $Version) {
-        $described = (git describe --tags --long --match 'v[0-9]*').Trim()
-        if ($described -notmatch '^v?(?<base>\d+\.\d+\.\d+)-(?<ahead>\d+)-g(?<sha>[0-9a-f]+)$') {
-            throw "Cannot derive a version from 'git describe' output '$described'. Pass -Version."
+        # Checked first because `git describe` fails without a matching tag, and redirecting a native
+        # command's stderr throws under ErrorActionPreference Stop in Windows PowerShell 5.1.
+        if (git tag --list 'v[0-9]*') {
+            $described = (git describe --tags --long --match 'v[0-9]*').Trim()
+            if ($described -notmatch '^v?(?<base>\d+\.\d+\.\d+)-(?<ahead>\d+)-g(?<sha>[0-9a-f]+)$') {
+                throw "Cannot derive a version from 'git describe' output '$described'. Pass -Version."
+            }
+            $Version = "$($Matches.base)-local.$($Matches.ahead).g$($Matches.sha)"
         }
-        $Version = "$($Matches.base)-local.$($Matches.ahead).g$($Matches.sha)"
+        else {
+            # No version tag (the fork has none): the project Version plus the commit count and hash.
+            $projectVersion = (dotnet msbuild TiaMcpServer/TiaMcpServer.csproj -getProperty:Version -nologo).Trim()
+            $commits = (git rev-list --count HEAD).Trim()
+            $sha = (git rev-parse --short HEAD).Trim()
+            if ($projectVersion -notmatch '^\d+\.\d+\.\d+$') {
+                throw "Cannot derive a version (project Version '$projectVersion'). Pass -Version."
+            }
+            $Version = "$projectVersion-local.$commits.g$sha"
+        }
     }
     Write-Host "Local package version: $Version"
 
@@ -71,7 +88,8 @@ try {
         '/p:UseTiaPortalReferenceStubs=false',
         "/p:TiaPortalOpennessDir=$TiaPortalOpennessDir")
 
-    $package = Join-Path $OutputDirectory "TiaMcpServer.$Version.nupkg"
+    $packageId = 'JorgensenEngineering.TiaMcpServer'
+    $package = Join-Path $OutputDirectory "$packageId.$Version.nupkg"
     if (-not $SkipPackageVerification) {
         & (Join-Path $PSScriptRoot 'verify-doctor-package.ps1') -PackagePath $package
     }
@@ -80,10 +98,11 @@ try {
         Stop-Process -Id $running.Id -Force
     }
 
-    # Uninstall may fail when nothing is installed yet; that is fine.
+    # Both packages provide the tia-mcp command; uninstall either. Failing when neither is installed is fine.
     dotnet tool uninstall -g TiaMcpServer | Out-Null
-    # --version is required: prerelease versions are otherwise ignored and nuget.org stable is installed.
-    Invoke-Native dotnet @('tool', 'install', '-g', '--add-source', $OutputDirectory, 'TiaMcpServer', '--version', $Version)
+    dotnet tool uninstall -g $packageId | Out-Null
+    # --version is required: prerelease versions are otherwise ignored.
+    Invoke-Native dotnet @('tool', 'install', '-g', '--add-source', $OutputDirectory, $packageId, '--version', $Version)
 
     Invoke-Native dotnet @('tool', 'list', '-g')
     Invoke-Native tia-mcp @('--version')

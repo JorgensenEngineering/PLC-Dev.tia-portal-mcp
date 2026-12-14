@@ -179,10 +179,13 @@ The MCP host keeps one persistent .NET Framework 4.8 worker process attached to 
 
 ## Quick start
 
-Install the server as a .NET global tool, check your environment, and register it with an MCP client:
+This Jorgensen Engineering fork is not published on NuGet: nuget.org's `TiaMcpServer` is the upstream
+V21 build, which cannot attach to TIA Portal V21.1. From a clean clone of this fork, in PowerShell, install
+it as the `JorgensenEngineering.TiaMcpServer` global tool (command `tia-mcp`), check your environment, and
+register it with an MCP client:
 
 ```powershell
-dotnet tool install -g TiaMcpServer
+./scripts/install-local-tool.ps1
 tia-mcp doctor
 tia-mcp install claude-code
 ```

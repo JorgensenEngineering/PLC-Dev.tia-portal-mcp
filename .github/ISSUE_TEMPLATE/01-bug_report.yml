@@ -41,7 +41,7 @@ body:
     attributes:
       label: Installation method
       options:
-        - NuGet global tool (dotnet tool install -g TiaMcpServer)
+        - Local global tool (scripts/install-local-tool.ps1, package JorgensenEngineering.TiaMcpServer)
         - Self-contained win-x64 archive from Releases
         - Built from source
     validations:

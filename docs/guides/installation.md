@@ -53,9 +53,22 @@ tested fixtures; noninteractive/full-offline support is not established by that 
 
 ## Install
 
+This fork is installed from a source checkout; it is not published on NuGet. The nuget.org package
+`TiaMcpServer` is the upstream V21 build: it cannot attach to TIA Portal V21.1 Portals, so do not install
+it. The fork's package id is `JorgensenEngineering.TiaMcpServer`; both packages provide the `tia-mcp`
+command, so only one can be installed.
+
+From a clean clone, in PowerShell (not Git Bash):
+
 ```powershell
-dotnet tool install -g TiaMcpServer
+./scripts/install-local-tool.ps1
 ```
+
+The script packs the checkout against the installed V21.1 Openness assemblies with a traceable local
+version (`<version>-local.<commits>.g<sha>`), verifies the package, uninstalls an installed `TiaMcpServer`
+or `JorgensenEngineering.TiaMcpServer`, and installs the new build. Pass `-StopRunningServer` when an MCP
+client is still running `tia-mcp`. To update, pull the fork and run the script again. Details and the
+manual steps are in [Packaging and local tool install](../development/packaging.md).
 
 Run the installed server:
 

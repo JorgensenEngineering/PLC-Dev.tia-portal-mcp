@@ -88,7 +88,8 @@ public static class InstallCommand
         var serverExePath = resolveServerExe(options.ServerPath);
         if (serverExePath is null)
         {
-            var msg = "tia-mcp executable not found. Install it with: dotnet tool install -g TiaMcpServer";
+            var msg = "tia-mcp executable not found. Install this fork's tool from a source checkout with "
+                + "scripts/install-local-tool.ps1 (package JorgensenEngineering.TiaMcpServer); nuget.org's TiaMcpServer is the upstream V21 build.";
             if (options.Json)
             {
                 output.WriteLine(JsonSerializer.Serialize(new

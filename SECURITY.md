@@ -4,7 +4,7 @@ MCP server for Siemens TIA Portal V21.1, exposing Openness API operations throug
 
 ## Supported Versions
 
-This project is maintained as a single rolling-release NuGet global tool. Only the latest published version receives security updates. No version support matrix is maintained; users should keep the tool updated via `dotnet tool update -g TiaMcpServer`.
+This Jorgensen Engineering fork is maintained as a single rolling release on `main` and installed from a source checkout as the `JorgensenEngineering.TiaMcpServer` global tool (`scripts/install-local-tool.ps1`). Only the latest `main` receives security fixes; update by pulling the fork and running the script again. No version support matrix is maintained.
 
 ## Reporting a Vulnerability
 
