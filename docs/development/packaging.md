@@ -1,11 +1,14 @@
 # Packaging and local tool install
 
 How to build the NuGet package from a source checkout and install that local build as the
-`tia-mcp` global tool, plus how to revert to the published version.
+`tia-mcp` global tool.
 
 ## Local Package Build
 
-The package is already published on NuGet. Use this section only when testing package changes locally before publishing a new version.
+This Jorgensen Engineering fork is not published on NuGet, so a local package build is how it is
+installed. Its package id is `JorgensenEngineering.TiaMcpServer`. The nuget.org package `TiaMcpServer` is
+the upstream V21 build, which cannot attach to TIA Portal V21.1; both provide the `tia-mcp` command, so
+only one can be installed at a time. The scripted install below is the normal route.
 
 Create a local tool package:
 
@@ -13,10 +16,11 @@ Create a local tool package:
 dotnet pack TiaMcpServer\TiaMcpServer.csproj -c Release
 ```
 
-Install from the generated package source:
+Install from the generated package source (uninstall an installed upstream `TiaMcpServer` first):
 
 ```powershell
-dotnet tool install -g TiaMcpServer --add-source .\TiaMcpServer\bin\Release
+dotnet tool uninstall -g TiaMcpServer
+dotnet tool install -g JorgensenEngineering.TiaMcpServer --add-source .\TiaMcpServer\bin\Release
 ```
 
 Run the installed server:
@@ -73,13 +77,15 @@ is running unless you pass `-AllowDirty` or `-StopRunningServer`:
 1. **Check out the branch/commit you want to test** and make sure the working tree
    is clean (`git status`).
 
-2. **Compute a local package version.** Reuse the repo's existing convention —
-   `<latest tag>-local.<commits ahead>.g<short sha>` — so the version is traceable
-   and never collides with a real release:
+2. **Compute a local package version.** With a release tag the convention is
+   `<latest tag>-local.<commits ahead>.g<short sha>`. The fork has no release tags, so the script uses
+   the project `Version` with the total commit count and short hash instead
+   (`1.0.0-local.<commits>.g<short sha>`):
 
    ```powershell
-   git describe --tags --long --match 'v[0-9]*'   # release tags only; archive tags are ignored
-   # v2.3.2-39-ge65dc64  ->  version = 2.3.2-local.39.ge65dc64
+   git describe --tags --long --match 'v[0-9]*'   # release tags only; fails in the fork
+   git rev-list --count HEAD; git rev-parse --short HEAD
+   # 812 and 49ab8d0  ->  version = 1.0.0-local.812.g49ab8d0
    ```
 
 3. **Restore and pack** just the host project (this also builds and embeds the
@@ -87,10 +93,10 @@ is running unless you pass `-AllowDirty` or `-StopRunningServer`:
    targets in `TiaMcpServer.csproj`):
 
    ```powershell
-   cd C:\Users\LCZ\Desktop\RnD\TIA-Portal\tia-portal-mcp
+   cd <your clone of the fork>
    dotnet restore TiaMcpServer.slnx
 
-   $version = "2.3.2-local.39.ge65dc64"   # from step 2
+   $version = "1.0.0-local.812.g49ab8d0"   # from step 2
    dotnet pack TiaMcpServer/TiaMcpServer.csproj -c Release --no-restore `
      -o ./artifacts/phase5-install `
      /p:Version=$version /p:PackageVersion=$version /p:InformationalVersion=$version `
@@ -103,7 +109,7 @@ is running unless you pass `-AllowDirty` or `-StopRunningServer`:
 4. **Verify the package layout** (same check CI runs before publishing):
 
    ```powershell
-   ./scripts/verify-doctor-package.ps1 -PackagePath ./artifacts/phase5-install/TiaMcpServer.$version.nupkg
+   ./scripts/verify-doctor-package.ps1 -PackagePath ./artifacts/phase5-install/JorgensenEngineering.TiaMcpServer.$version.nupkg
    ```
 
 5. **Stop the running `tia-mcp.exe`.** If an MCP client (Claude Code, etc.) currently
@@ -117,12 +123,13 @@ is running unless you pass `-AllowDirty` or `-StopRunningServer`:
    ```
 
 6. **Swap the global tool.** `dotnet tool install` ignores prerelease versions
-   unless you pin one explicitly — omitting `--version` here will silently fetch
-   the latest *stable* release from nuget.org instead of your local build:
+   unless you pin one explicitly, so pass `--version`. Uninstall whichever package currently provides
+   `tia-mcp` (the upstream `TiaMcpServer` or an earlier fork build):
 
    ```powershell
    dotnet tool uninstall -g TiaMcpServer
-   dotnet tool install -g --add-source ./artifacts/phase5-install TiaMcpServer --version $version
+   dotnet tool uninstall -g JorgensenEngineering.TiaMcpServer
+   dotnet tool install -g --add-source ./artifacts/phase5-install JorgensenEngineering.TiaMcpServer --version $version
    ```
 
 7. **Verify:**
@@ -139,11 +146,11 @@ is running unless you pass `-AllowDirty` or `-StopRunningServer`:
    client (e.g. Claude Code's `/mcp` reconnect, or restart the client) to pick up
    the new binary, then use `bind_project` for an already-open project — the previous binding is gone.
 
-### Reverting to the published version
+### Removing the tool
 
 ```powershell
-dotnet tool uninstall -g TiaMcpServer
-dotnet tool install -g TiaMcpServer
+dotnet tool uninstall -g JorgensenEngineering.TiaMcpServer
 ```
 
-This reinstalls the latest stable release from nuget.org.
+There is no published fork release to revert to. Installing nuget.org's `TiaMcpServer` instead gives the
+upstream V21 build, which does not work with TIA Portal V21.1.

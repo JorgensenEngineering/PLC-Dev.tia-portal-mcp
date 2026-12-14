@@ -30,13 +30,32 @@ Configure your MCP client to launch the tool command:
 }
 ```
 
-Without explicit access arguments the server starts in `read-write` with twenty-one tools: edits,
-compilation, and all six lifecycle tools. Each actual lifecycle call asks once through form
-elicitation `accept` with boolean `confirm:true`, even with no guards or only info guards. A client
-without that capability receives `access_denied`; decline, cancel, timeout, or transport failure
+Without explicit access arguments (and without `TIA_MCP_ACCESS_MODE`) the server starts in `read-only`
+with nine tools, including `bind_project`. Set `"args": ["--access-mode", "read-write"]` for twenty-one
+tools: edits, compilation, and all six lifecycle tools. Each actual lifecycle call in read-write asks once
+through form elicitation `accept` with boolean `confirm:true`, even with no guards or only info guards. A
+client without that capability receives `access_denied`; decline, cancel, timeout, or transport failure
 also denies. Set `"args": ["--access-mode", "full"]` for the same twenty-one tools with lifecycle
 policy confirmation and no server elicitation; full adds no tools or operations.
-`tia-mcp install` defaults separately to read-only with nine tools, including `bind_project`.
+`tia-mcp install` also defaults to read-only.
+
+### Claude Code
+
+Install the tool first ([Installation](installation.md#install)), then register it through Claude
+Code's own CLI:
+
+```powershell
+tia-mcp install claude-code                              # read-only
+tia-mcp install claude-code --access-mode read-write     # edits, compile, lifecycle with one prompt per call
+tia-mcp install claude-code --tia-project C:\Projects\Line.ap21_1
+```
+
+Register the server once. A plugin or project `.mcp.json` that already starts `tia-mcp` counts as a
+registration; two registrations start two workers against the same Portal. Give Claude Code a tool
+timeout above the server's worker timeout (five minutes by default), for example
+`MCP_TOOL_TIMEOUT=600000` (see [Response size limits](#response-size-limits) and the timeout notes below).
+The first worker start of each new build makes TIA Portal show its Openness access dialog; answer it
+within the worker timeout, or the call times out.
 Block guards stop the call in every mode. See [Installation](installation.md#access-modes).
 
 Remove the old startup confirmation switch; it is rejected with:

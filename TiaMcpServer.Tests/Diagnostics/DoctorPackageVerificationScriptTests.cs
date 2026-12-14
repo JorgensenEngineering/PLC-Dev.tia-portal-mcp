@@ -64,7 +64,7 @@ public class DoctorPackageVerificationScriptTests
                 packResult.ExitCode == 0,
                 $"Direct pack failed (noBuild={noBuild}).{Environment.NewLine}{packResult.StandardOutput}{Environment.NewLine}{packResult.StandardError}");
 
-            var packagePath = Path.Combine(packageOutput, "TiaMcpServer.3.0.0.nupkg");
+            var packagePath = Path.Combine(packageOutput, "JorgensenEngineering.TiaMcpServer.3.0.0.nupkg");
             Assert.True(File.Exists(packagePath), $"Expected package was not created at {packagePath}.");
             Assert.Equal(
                 EnumerateAuthoritativeWorkerFiles(workerOutput),
@@ -130,7 +130,7 @@ public class DoctorPackageVerificationScriptTests
                 packResult.ExitCode == 0,
                 $"SDK 10 direct pack failed (noBuild={noBuild}).{Environment.NewLine}{packResult.StandardOutput}{Environment.NewLine}{packResult.StandardError}");
 
-            var packagePath = Path.Combine(packageOutput, "TiaMcpServer.3.0.0.nupkg");
+            var packagePath = Path.Combine(packageOutput, "JorgensenEngineering.TiaMcpServer.3.0.0.nupkg");
             Assert.True(File.Exists(packagePath), $"Expected package was not created at {packagePath}.");
             Assert.Equal(
                 EnumerateAuthoritativeWorkerFiles(workerOutput),
