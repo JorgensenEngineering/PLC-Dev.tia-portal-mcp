@@ -42,11 +42,15 @@ From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
 - **V21.1 features not yet used:** `UserGlobalLibrary` Author/Copyright/Family/Version,
   `PlcTagValidationInfo`, `ValidateAndRepairService`, block protection providers, the OPC UA
   client and HMI parameter sets.
-- **VCI `list_mappings` on a migrated project.** On a production project upgraded from V17 to
+- **VCI `list_mappings` "UserTextRangeListData" refusal.** On a production project upgraded from V17 to
   V21.1, `list_mappings` failed with Portal's "The type 'Siemens.Automation.DomainModel.UserTextRangeListData'
-  is not available with openness for the Engineering version V21.1" (2026-12-09 live acceptance);
-  a fresh V21.1 project listed its mappings. Find the mapping that triggers it, compare with V21, and
+  is not available with openness for the Engineering version V21.1" (2026-12-09 live acceptance). A copy of
+  a V18 project migrated to V21 reproduced a different failure, a Portal crash on an unavailable workspace
+  drive, now guarded (ADR-0034); with the drive available, all 327 of its mappings read on V21.1. The
+  production refusal is not reproduced: find the mapping that triggers it (likely a text-list mapping) and
   decide whether one unreadable mapping should fail the whole page.
+- **VCI unavailable-root follow-ups (ADR-0034).** `delete_workspace` on an unavailable drive and roots on an
+  unreachable UNC share are unchecked and untested; probe them before extending the check.
 - **Local-session engineering extension.** `EngineeringFileExtensions` accepts `.amc21_1` as the
   V21.1 local-session engineering path, but no V21.1 local session has been observed; that needs a
   V21.1-compatible Project Server and server project. Confirm the form Portal reports and narrow

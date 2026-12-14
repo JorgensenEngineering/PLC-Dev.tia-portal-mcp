@@ -2,5 +2,5 @@ namespace TiaMcpServer.Vci;
 
 public static class VciContractVersion
 {
-    public const string Current = "1.1";
+    public const string Current = "1.2";
 }

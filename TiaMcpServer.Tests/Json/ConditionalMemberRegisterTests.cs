@@ -56,6 +56,8 @@ public sealed class ConditionalMemberRegisterTests
         "WorkerResponse.ConfigureNetworkDeviceOutcome",
         // vci_write: present after a VCI mutation attempt, including portal_lost.
         "WorkerResponse.VciWriteOutcome",
+        // vci_read list_workspaces: present only when mappingCount is null because the root's drive is unavailable.
+        "VciWorkspaceInfo.Diagnostic",
         // library_write: present after a saved close fails or a master-copy name changes, including portal_lost.
         "WorkerResponse.LibraryWriteOutcome",
         // Present only for global inspect_library with includeMetadata:true.

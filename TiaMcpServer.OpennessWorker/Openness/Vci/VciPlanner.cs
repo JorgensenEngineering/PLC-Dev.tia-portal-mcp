@@ -14,7 +14,8 @@ public static class VciPlanner
     public static VciPlanInfo Plan(Project project, VciWriteRequestInfo write)
         => Plan(project, write, VciSafetyFobExportGuard.ShouldRefuse);
 
-    internal static VciPlanInfo Plan(Project project, VciWriteRequestInfo write, Func<VciLeaf, string, bool> shouldRefuseExport)
+    internal static VciPlanInfo Plan(Project project, VciWriteRequestInfo write, Func<VciLeaf, string, bool> shouldRefuseExport,
+        Func<string, bool>? directoryExists = null)
     {
         var plan = new VciPlanInfo();
         if (!VciMethods.Write.Contains(VciMethods.ForOperation(write.Operation)))
@@ -36,6 +37,8 @@ public static class VciPlanner
             throw new WorkerOperationException(WorkerFailureCategories.ValidationError,
                 "The selected workspace has no root directory.");
         if (write.Operation == "delete_workspace") return plan;
+        // Every remaining operation reads the workspace's mappings; Portal V21.1 terminates on an unavailable root drive.
+        VciReader.RequireAvailableRoot(workspace, directoryExists);
 
         if (write.Operation == "export")
         {

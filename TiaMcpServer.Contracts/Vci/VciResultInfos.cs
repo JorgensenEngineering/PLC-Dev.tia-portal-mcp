@@ -12,7 +12,11 @@ public sealed class VciWorkspaceInfo
 {
     public string Name { get; set; } = string.Empty;
     public string? RootPath { get; set; }
-    public int MappingCount { get; set; }
+    /// <summary>Null when the count is not read because the root's drive is unavailable (see <see cref="Diagnostic"/>).</summary>
+    public int? MappingCount { get; set; }
+    /// <summary>Present only when <see cref="MappingCount"/> is null: why the count was not read.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Diagnostic { get; set; }
 }
 
 public sealed class VciMappingListInfo

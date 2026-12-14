@@ -16,7 +16,7 @@ public static class VciWriter
         => Write(portal, project, method, write, VciSafetyFobExportGuard.ShouldRefuse);
 
     internal static VciWriteOutcomeInfo Write(TiaPortal portal, Project project, string method, VciWriteRequestInfo write,
-        Func<VciLeaf, string, bool> shouldRefuseExport)
+        Func<VciLeaf, string, bool> shouldRefuseExport, Func<string, bool>? directoryExists = null)
     {
         var outcome = new VciWriteOutcomeInfo();
         var log = new VciFailureLog(outcome);
@@ -64,6 +64,8 @@ public static class VciWriter
                 }
                 else
                 {
+                    // Export, sync and delete_mapping read the workspace's mappings; Portal V21.1 terminates on an unavailable root drive.
+                    VciReader.RequireAvailableRoot(workspace, directoryExists);
                     var leaves = VciScopeResolver.Expand(project, write.Scope!);
                     var candidates = new List<(VciFileKey Key, VciLastAttemptedInfo Attempt)>();
                     if (write.Operation == "export") outcome.Leaves = leaves.Count;

@@ -37,7 +37,7 @@ public class VciReadMcpTests
         Assert.Empty(StructuredContractInspector.FindViolations(result));
         var root = result.StructuredContent!.Value;
         Assert.True(root.GetProperty("success").GetBoolean(), root.GetRawText());
-        Assert.Equal("1.1", root.GetProperty("contractVersion").GetString());
+        Assert.Equal("1.2", root.GetProperty("contractVersion").GetString());
         Assert.Equal(root.GetRawText(), Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
         var items = root.GetProperty("batch").GetProperty("operations");
         Assert.Equal("Fixture", items[0].GetProperty("result").GetProperty("workspaces")[0].GetProperty("name").GetString());

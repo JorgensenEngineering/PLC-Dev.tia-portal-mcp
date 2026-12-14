@@ -85,15 +85,15 @@ internal sealed class VciWriteRoundtripScenario
                 _workspaces[w.WorkspaceName!] = new() { Name = w.WorkspaceName!, RootPath = w.RootPath }; outcome.Succeeded = 1; outcome.ProjectModified = true; break;
             case "delete_workspace": _workspaces.Remove(w.WorkspaceName!); outcome.Succeeded = 1; outcome.ProjectModified = true; break;
             case "export":
-                outcome.Skipped.AlreadyMapped = workspace!.MappingCount;
+                outcome.Skipped.AlreadyMapped = workspace!.MappingCount ?? 0;
                 if (w.WorkspaceName == "EmptyUnverifiable") outcome.Leaves = 0;
                 outcome.Failed = w.WorkspaceName == "Fail" ? 1 : 0;
                 outcome.Succeeded = outcome.Leaves - outcome.Skipped.AlreadyMapped - outcome.Failed;
-                workspace.MappingCount += outcome.Succeeded; outcome.ProjectModified = outcome.Succeeded > 0; break;
-            case "delete_mapping": outcome.Leaves = outcome.Succeeded = workspace!.MappingCount; workspace.MappingCount = 0; outcome.ProjectModified = outcome.Succeeded > 0; break;
+                workspace.MappingCount = (workspace.MappingCount ?? 0) + outcome.Succeeded; outcome.ProjectModified = outcome.Succeeded > 0; break;
+            case "delete_mapping": outcome.Leaves = outcome.Succeeded = workspace!.MappingCount ?? 0; workspace.MappingCount = 0; outcome.ProjectModified = outcome.Succeeded > 0; break;
             case "sync_to_workspace":
             case "sync_to_project":
-                outcome.Leaves = outcome.Skipped.Equal = workspace!.MappingCount;
+                outcome.Leaves = outcome.Skipped.Equal = workspace!.MappingCount ?? 0;
                 break;
         }
         _mutated.Add(w.WorkspaceName!);

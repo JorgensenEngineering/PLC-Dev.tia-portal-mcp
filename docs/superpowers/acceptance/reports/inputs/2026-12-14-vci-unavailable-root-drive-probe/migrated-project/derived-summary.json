@@ -1,0 +1,298 @@
+{
+  "note": "Derived from probe runs on a copy of a customer project migrated from V18 to V21 (.ap21). Project, folder, block and file names are removed; paths are replaced by <path>.",
+  "v211-root-drive-unavailable": {
+    "steps": [
+      {
+        "case": "M0-environment",
+        "step": "loaded Openness identity",
+        "nativeOk": true,
+        "elapsedMs": 0,
+        "error": null
+      },
+      {
+        "case": "M0-environment",
+        "step": "copy fixture folder into scratch",
+        "nativeOk": true,
+        "elapsedMs": 164,
+        "error": null
+      },
+      {
+        "case": "M0-environment",
+        "step": "start own V21.1 Portal WithoutUserInterface",
+        "nativeOk": true,
+        "elapsedMs": 33649,
+        "error": null
+      },
+      {
+        "case": "M1-open",
+        "step": "Projects.Open (copy)",
+        "nativeOk": true,
+        "elapsedMs": 78059,
+        "error": null
+      },
+      {
+        "case": "M1-open",
+        "step": "Project.GetService<VersionControlInterface>",
+        "nativeOk": true,
+        "elapsedMs": 119,
+        "error": null
+      },
+      {
+        "case": "M2-workspaces",
+        "step": "WorkspaceGroup.Workspaces",
+        "nativeOk": true,
+        "elapsedMs": 231,
+        "error": null
+      },
+      {
+        "case": "W0",
+        "step": "Workspace.MappedObjects",
+        "nativeOk": false,
+        "elapsedMs": 6258,
+        "error": {
+          "type": "Siemens.Engineering.NonRecoverableException",
+          "message": "Unexpected exception - no exception message available."
+        }
+      },
+      {
+        "case": "M9-cleanup",
+        "step": "Project.Close (no save)",
+        "nativeOk": false,
+        "elapsedMs": 1,
+        "error": {
+          "type": "Siemens.Engineering.EngineeringObjectDisposedException",
+          "message": "Access to a disposed object of type 'Siemens.Engineering.Project' is not possible.\n\nTIA Portal has either been disposed or stopped running."
+        }
+      },
+      {
+        "case": "M9-cleanup",
+        "step": "dispose own Portal",
+        "nativeOk": true,
+        "elapsedMs": 4,
+        "error": null
+      }
+    ],
+    "summary": {
+      "projectExtension": ".ap21",
+      "workspaces": [
+        {
+          "rootExists": false,
+          "mappingCount": null,
+          "stepFailures": null,
+          "errors": {},
+          "objectTypes": null
+        }
+      ]
+    }
+  },
+  "v21-root-drive-unavailable": {
+    "steps": [
+      {
+        "case": "M0-environment",
+        "step": "loaded Openness identity",
+        "nativeOk": true,
+        "elapsedMs": 0,
+        "error": null
+      },
+      {
+        "case": "M0-environment",
+        "step": "copy fixture folder into scratch",
+        "nativeOk": true,
+        "elapsedMs": 161,
+        "error": null
+      },
+      {
+        "case": "M0-environment",
+        "step": "start own V21 Portal WithoutUserInterface",
+        "nativeOk": true,
+        "elapsedMs": 43950,
+        "error": null
+      },
+      {
+        "case": "M1-open",
+        "step": "Projects.Open (copy)",
+        "nativeOk": true,
+        "elapsedMs": 89608,
+        "error": null
+      },
+      {
+        "case": "M1-open",
+        "step": "Project.GetService<VersionControlInterface>",
+        "nativeOk": true,
+        "elapsedMs": 226,
+        "error": null
+      },
+      {
+        "case": "M2-workspaces",
+        "step": "WorkspaceGroup.Workspaces",
+        "nativeOk": true,
+        "elapsedMs": 747,
+        "error": null
+      },
+      {
+        "case": "W0",
+        "step": "Workspace.MappedObjects",
+        "nativeOk": true,
+        "elapsedMs": 823,
+        "error": null
+      },
+      {
+        "case": "W0",
+        "step": "aggregate",
+        "nativeOk": true,
+        "elapsedMs": 0,
+        "error": null
+      },
+      {
+        "case": "M9-cleanup",
+        "step": "Project.Close (no save)",
+        "nativeOk": true,
+        "elapsedMs": 912,
+        "error": null
+      },
+      {
+        "case": "M9-cleanup",
+        "step": "dispose own Portal",
+        "nativeOk": true,
+        "elapsedMs": 54,
+        "error": null
+      }
+    ],
+    "summary": {
+      "projectExtension": ".ap21",
+      "workspaces": [
+        {
+          "rootExists": false,
+          "mappingCount": 327,
+          "stepFailures": {
+            "6-GetStatus": 327
+          },
+          "errors": {
+            "Siemens.Engineering.EngineeringTargetInvocationException: Error when calling method 'GetStatus' of type 'Siemens.Engineering.VersionControl.MappedObject'.\r\n\r\n\"<path>\" is an invalid file path or access to the file path is denied.": 327
+          },
+          "objectTypes": {
+            "Siemens.Engineering.SW.Blocks.FB / SimaticML": {
+              "count": 45,
+              "failed": 45
+            },
+            "Siemens.Engineering.SW.Blocks.FC / SimaticML": {
+              "count": 139,
+              "failed": 139
+            },
+            "Siemens.Engineering.SW.Blocks.GlobalDB / SimaticML": {
+              "count": 20,
+              "failed": 20
+            },
+            "Siemens.Engineering.SW.Blocks.InstanceDB / SimaticML": {
+              "count": 123,
+              "failed": 123
+            }
+          }
+        }
+      ]
+    }
+  },
+  "v211-root-drive-mapped-to-empty-folders": {
+    "steps": [
+      {
+        "case": "M0-environment",
+        "step": "loaded Openness identity",
+        "nativeOk": true,
+        "elapsedMs": 0,
+        "error": null
+      },
+      {
+        "case": "M0-environment",
+        "step": "copy fixture folder into scratch",
+        "nativeOk": true,
+        "elapsedMs": 165,
+        "error": null
+      },
+      {
+        "case": "M0-environment",
+        "step": "start own V21.1 Portal WithoutUserInterface",
+        "nativeOk": true,
+        "elapsedMs": 6439,
+        "error": null
+      },
+      {
+        "case": "M1-open",
+        "step": "Projects.Open (copy)",
+        "nativeOk": true,
+        "elapsedMs": 12976,
+        "error": null
+      },
+      {
+        "case": "M1-open",
+        "step": "Project.GetService<VersionControlInterface>",
+        "nativeOk": true,
+        "elapsedMs": 120,
+        "error": null
+      },
+      {
+        "case": "M2-workspaces",
+        "step": "WorkspaceGroup.Workspaces",
+        "nativeOk": true,
+        "elapsedMs": 2140,
+        "error": null
+      },
+      {
+        "case": "W0",
+        "step": "Workspace.MappedObjects",
+        "nativeOk": true,
+        "elapsedMs": 1890,
+        "error": null
+      },
+      {
+        "case": "W0",
+        "step": "aggregate",
+        "nativeOk": true,
+        "elapsedMs": 0,
+        "error": null
+      },
+      {
+        "case": "M9-cleanup",
+        "step": "Project.Close (no save)",
+        "nativeOk": true,
+        "elapsedMs": 962,
+        "error": null
+      },
+      {
+        "case": "M9-cleanup",
+        "step": "dispose own Portal",
+        "nativeOk": true,
+        "elapsedMs": 47,
+        "error": null
+      }
+    ],
+    "summary": {
+      "projectExtension": ".ap21",
+      "workspaces": [
+        {
+          "rootExists": true,
+          "mappingCount": 327,
+          "stepFailures": {},
+          "errors": {},
+          "objectTypes": {
+            "Siemens.Engineering.SW.Blocks.FB / SimaticML": {
+              "count": 45,
+              "failed": 0
+            },
+            "Siemens.Engineering.SW.Blocks.FC / SimaticML": {
+              "count": 139,
+              "failed": 0
+            },
+            "Siemens.Engineering.SW.Blocks.GlobalDB / SimaticML": {
+              "count": 20,
+              "failed": 0
+            },
+            "Siemens.Engineering.SW.Blocks.InstanceDB / SimaticML": {
+              "count": 123,
+              "failed": 0
+            }
+          }
+        }
+      ]
+    }
+  }
+}

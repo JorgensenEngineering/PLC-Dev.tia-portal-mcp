@@ -1,0 +1,32 @@
+{"utc":"2026-12-14T11:11:47.5518064+00:00","case":"S0-environment","step":"loaded Openness identity","nativeOk":true,"elapsedMs":0,"result":{"api":"V21.1","base":"Siemens.Engineering.Base, Version=21.1.0.0, Culture=neutral, PublicKeyToken=29bfe5fdf4ba5d3b"}}
+{"utc":"2026-12-14T11:11:47.5886034+00:00","case":"S0-environment","step":"subst Z: <scratch>\\drive","nativeOk":true,"elapsedMs":25,"result":"ok"}
+{"utc":"2026-12-14T11:12:23.1799374+00:00","case":"S1-fixture","step":"start own V21.1 Portal WithoutUserInterface","nativeOk":true,"elapsedMs":35592,"result":"Siemens.Engineering.TiaPortal"}
+{"utc":"2026-12-14T11:13:02.8915446+00:00","case":"S1-fixture","step":"Projects.Create","nativeOk":true,"elapsedMs":39711,"result":"Siemens.Engineering.Project"}
+{"utc":"2026-12-14T11:13:40.8058823+00:00","case":"S1-fixture","step":"HardwareCatalog.Find 6ES7 513-1AM03-0AB0","nativeOk":true,"elapsedMs":37877,"result":"System.Collections.Generic.List`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]"}
+{"utc":"2026-12-14T11:14:04.6338673+00:00","case":"S1-fixture","step":"Devices.CreateWithItem OrderNumber:6ES7 513-1AM03-0AB0/V4.2","nativeOk":true,"elapsedMs":23828,"result":"Siemens.Engineering.HW.DeviceImpl"}
+{"utc":"2026-12-14T11:14:06.3880262+00:00","case":"S1-fixture","step":"TagTables.Create ProbeTags with one tag","nativeOk":true,"elapsedMs":834,"result":"Siemens.Engineering.SW.Tags.PlcTagTable"}
+{"utc":"2026-12-14T11:14:09.3353302+00:00","case":"S1-fixture","step":"Workspaces.Create ProbeWs at Z:\\ProbeWs","nativeOk":true,"elapsedMs":2405,"result":"Siemens.Engineering.VersionControl.Workspace"}
+{"utc":"2026-12-14T11:14:16.0572848+00:00","case":"S1-fixture","step":"ExportObject(ProbeTags, \\PLC tags, SimaticML)","nativeOk":true,"elapsedMs":6722,"result":"returned"}
+{"utc":"2026-12-14T11:14:16.0765224+00:00","case":"S1-fixture","step":"Workspaces.Find ProbeWs","nativeOk":true,"elapsedMs":17,"result":"Siemens.Engineering.VersionControl.Workspace"}
+{"utc":"2026-12-14T11:14:16.0907072+00:00","case":"S1-fixture","step":"MappedObjects.Count","nativeOk":true,"elapsedMs":14,"result":"System.Int32"}
+{"utc":"2026-12-14T11:14:16.0940464+00:00","case":"S1-fixture","step":"MappedObjects enumeration","nativeOk":true,"elapsedMs":7,"result":"System.Collections.Generic.List`1[[Siemens.Engineering.VersionControl.MappedObject, Siemens.Engineering.Base, Version=21.1.0.0, Culture=neutral, PublicKeyToken=29bfe5fdf4ba5d3b]]"}
+{"utc":"2026-12-14T11:14:16.3532883+00:00","case":"S1-fixture","step":"Project.Save(ProjectSaveMode.None)","nativeOk":true,"elapsedMs":203}
+{"utc":"2026-12-14T11:14:17.4302816+00:00","case":"S1-fixture","step":"Project.Close","nativeOk":true,"elapsedMs":1080}
+{"utc":"2026-12-14T11:14:17.7495988+00:00","case":"S1-fixture","step":"dispose own Portal","nativeOk":true,"elapsedMs":315}
+{"utc":"2026-12-14T11:14:17.7826856+00:00","case":"D1-drive-unreachable","step":"subst Z: /d","nativeOk":true,"elapsedMs":32,"result":"ok"}
+{"utc":"2026-12-14T11:14:26.6034806+00:00","case":"D1-drive-unreachable","step":"start own V21.1 Portal WithoutUserInterface","nativeOk":true,"elapsedMs":8820,"result":"Siemens.Engineering.TiaPortal"}
+{"utc":"2026-12-14T11:14:36.1444933+00:00","case":"D1-drive-unreachable","step":"Projects.Open","nativeOk":true,"elapsedMs":9540,"result":"Siemens.Engineering.Project"}
+{"utc":"2026-12-14T11:14:36.7902746+00:00","case":"D1-drive-unreachable","step":"Workspaces.Find ProbeWs","nativeOk":true,"elapsedMs":652,"result":"Siemens.Engineering.VersionControl.Workspace"}
+{"utc":"2026-12-14T11:14:41.9922069+00:00","case":"D1-drive-unreachable","step":"MappedObjects.Count","nativeOk":false,"elapsedMs":5195,"error":{"type":"Siemens.Engineering.NonRecoverableException","message":"Unexpected exception - no exception message available.","inner":[]}}
+{"utc":"2026-12-14T11:14:41.9932071+00:00","case":"D1-drive-unreachable","step":"MappedObjects enumeration","nativeOk":false,"elapsedMs":0,"error":{"type":"Siemens.Engineering.EngineeringObjectDisposedException","message":"Access to a disposed object of type \u0027Siemens.Engineering.VersionControl.Workspace\u0027 is not possible.\n\nTIA Portal has either been disposed or stopped running.","inner":[]}}
+{"utc":"2026-12-14T11:14:41.9942064+00:00","case":"D1-drive-unreachable","step":"Project.Close (no save)","nativeOk":false,"elapsedMs":0,"error":{"type":"Siemens.Engineering.EngineeringObjectDisposedException","message":"Access to a disposed object of type \u0027Siemens.Engineering.Project\u0027 is not possible.\n\nTIA Portal has either been disposed or stopped running.","inner":[]}}
+{"utc":"2026-12-14T11:14:41.9972819+00:00","case":"D1-drive-unreachable","step":"dispose own Portal","nativeOk":true,"elapsedMs":2}
+{"utc":"2026-12-14T11:14:42.0254241+00:00","case":"D2-drive-restored","step":"subst Z: <scratch>\\drive","nativeOk":true,"elapsedMs":28,"result":"ok"}
+{"utc":"2026-12-14T11:14:50.0921905+00:00","case":"D2-drive-restored","step":"start own V21.1 Portal WithoutUserInterface","nativeOk":true,"elapsedMs":8065,"result":"Siemens.Engineering.TiaPortal"}
+{"utc":"2026-12-14T11:14:58.7402604+00:00","case":"D2-drive-restored","step":"Projects.Open","nativeOk":true,"elapsedMs":8661,"result":"Siemens.Engineering.Project"}
+{"utc":"2026-12-14T11:15:01.9140819+00:00","case":"D2-drive-restored","step":"Workspaces.Find ProbeWs","nativeOk":true,"elapsedMs":3160,"result":"Siemens.Engineering.VersionControl.Workspace"}
+{"utc":"2026-12-14T11:15:03.0561139+00:00","case":"D2-drive-restored","step":"MappedObjects.Count","nativeOk":true,"elapsedMs":1142,"result":"System.Int32"}
+{"utc":"2026-12-14T11:15:03.1039268+00:00","case":"D2-drive-restored","step":"MappedObjects enumeration","nativeOk":true,"elapsedMs":57,"result":"System.Collections.Generic.List`1[[Siemens.Engineering.VersionControl.MappedObject, Siemens.Engineering.Base, Version=21.1.0.0, Culture=neutral, PublicKeyToken=29bfe5fdf4ba5d3b]]"}
+{"utc":"2026-12-14T11:15:05.9700170+00:00","case":"D2-drive-restored","step":"Project.Close (no save)","nativeOk":true,"elapsedMs":783}
+{"utc":"2026-12-14T11:15:06.5259164+00:00","case":"D2-drive-restored","step":"dispose own Portal","nativeOk":true,"elapsedMs":559}
+{"utc":"2026-12-14T11:15:06.5561265+00:00","case":"D9-cleanup","step":"subst Z: /d","nativeOk":true,"elapsedMs":26,"result":"ok"}
