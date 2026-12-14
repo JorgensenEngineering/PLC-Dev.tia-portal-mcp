@@ -39,7 +39,7 @@ public static class LibraryPayloadContract
         var warnings = result.Warnings ?? Array.Empty<string>();
         if (!result.Success)
             return StructuredOperationItem.Failed(item, result.FailureCategory ?? WorkerFailureCategories.WorkerOperationFailed,
-                result.Error ?? $"Library operation '{item.Operation}' failed.", warnings);
+                result.Error ?? $"Library operation '{item.Operation}' failed.", warnings, engineeringError: result.EngineeringError);
         try
         {
             var page = CanonicalJson.NormalizeWorkerPayload<LibraryPageInfo>(result.Payload, ValidatePage).Value;

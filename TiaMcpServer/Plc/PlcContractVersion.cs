@@ -1,9 +1,12 @@
 namespace TiaMcpServer.Plc;
 
-/// <summary>Version of the active PLC read JSON contract; 1.1 adds list_software_units and the unitName selector.</summary>
+/// <summary>
+/// Version of the active PLC read JSON contract; 1.1 adds list_software_units and the unitName selector, and
+/// 1.2 fills engineeringError on failed items.
+/// </summary>
 public static class PlcContractVersion
 {
-    public const string Current = "1.1";
+    public const string Current = "1.2";
 }
 
 /// <summary>

@@ -36,7 +36,7 @@ does not survive detach; a reattached project is treated as UI-owned. Binding le
 open, including unsaved changes. A modified headless project with this worker as its sole
 Openness client blocks detach; that protection is implemented but unqualified by the Oct3 live run.
 
-The canonical standalone envelope (`tool`, `contractVersion:"1.0"`, `success`, `error`, `warnings`,
+The canonical standalone envelope (`tool`, `contractVersion:"1.1"`, `success`, `error`, `warnings`,
 `result`) uses `StandaloneToolOutcome<ProjectBindingResult>`. Its value contains `transition`
 (`bound`, `unchanged`, `switched`, or `none`), non-null `binding` and `previousBinding`, nullable
 `project` status with `metadata:null`, and always-present `portals`. Binding state is `unbound`,
@@ -204,7 +204,7 @@ Per-item Openness degradation is retained in the envelope `warnings` array rathe
 
 ### Standalone status and compilation contract
 
-`get_project_status` and `compile_check` declare concrete MCP output schemas and return the same canonical JSON document in `content` text and `structuredContent`. Both use contract version `1.0` and the envelope `tool`, `contractVersion`, `success`, `error`, `warnings`, and `result`. Inputs and access modes are unchanged (C-0 later removed `get_project_status.projectPath`). This output change breaks legacy clients: replace parsing the JSON string in `payload` with reading the object at `result.value`.
+`get_project_status` and `compile_check` declare concrete MCP output schemas and return the same canonical JSON document in `content` text and `structuredContent`. Both use contract version `1.1` (1.1 fills `engineeringError` on failures caused by a Siemens exception) and the envelope `tool`, `contractVersion`, `success`, `error`, `warnings`, and `result`. Inputs and access modes are unchanged (C-0 later removed `get_project_status.projectPath`). This output change breaks legacy clients: replace parsing the JSON string in `payload` with reading the object at `result.value`.
 
 `result` contains four explicit members: `status` (`succeeded`, `failed`, or `omitted`), `value`, `failure`, and `omission`. The value is the complete `ProjectStatusInfo` (including `metadata`) or `CompileCheckReport`. Optional/unavailable data is represented by explicit nulls, including within nested metadata. A no-project read succeeds with `result.value.isOpen:false` and does not bind an unbound host session.
 

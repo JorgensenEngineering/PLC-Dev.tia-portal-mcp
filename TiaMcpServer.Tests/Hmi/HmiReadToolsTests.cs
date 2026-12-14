@@ -141,7 +141,7 @@ public class HmiReadToolsTests
         Assert.True(result.IsError);
         var root = Assert.IsType<JsonElement>(result.StructuredContent);
         Assert.Equal("hmi_read", root.GetProperty("tool").GetString());
-        Assert.Equal("1.1", root.GetProperty("contractVersion").GetString());
+        Assert.Equal("1.2", root.GetProperty("contractVersion").GetString());
         Assert.False(root.GetProperty("success").GetBoolean());
         Assert.Equal(WorkerFailureCategories.ValidationError, root.GetProperty("error").GetProperty("category").GetString());
         Assert.Equal(JsonValueKind.Null, root.GetProperty("batch").ValueKind);

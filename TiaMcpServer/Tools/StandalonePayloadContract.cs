@@ -13,9 +13,13 @@ internal static class StandalonePayloadContract
 {
     internal const string ProtocolFailureMessage = "The worker payload did not match the declared standalone result contract.";
 
+    /// <summary>
+    /// A failed single-result read. The worker's typed Siemens exception, when one caused the failure, travels as
+    /// the conditional engineeringError, as for the batch reads and the write tools.
+    /// </summary>
     internal static StructuredOperationFailure Failure(WorkerCallResult result)
         => new(result.FailureCategory ?? WorkerFailureCategories.ProtocolError,
-            result.Error ?? "The worker operation failed.");
+            result.Error ?? "The worker operation failed.", EngineeringError: result.EngineeringError);
 
     internal static StructuredOperationFailure? Rejection(WorkerCallResult result)
         => !result.Success && !result.IsPostOperationFailure && (result.DispatchState == WorkerDispatchState.NotSent

@@ -426,7 +426,7 @@ public sealed class ToolOutputContractConformanceTests
         if (probe.Tool == "network_read")
         {
             var document = result.StructuredContent!.Value;
-            Assert.Equal("1.0", document.GetProperty("contractVersion").GetString());
+            Assert.Equal("1.1", document.GetProperty("contractVersion").GetString());
             Assert.Equal(System.Text.Json.JsonValueKind.Array, document.GetProperty("warnings").ValueKind);
             if (probe.ExpectIsError)
             {
@@ -436,7 +436,7 @@ public sealed class ToolOutputContractConformanceTests
         if (probe.Tool is "plc_read" or "vci_read" or "library_read")
         {
             var document = result.StructuredContent!.Value;
-            Assert.Equal(probe.Tool == "plc_read" ? "1.1" : "1.0", document.GetProperty("contractVersion").GetString());
+            Assert.Equal(probe.Tool == "plc_read" ? "1.2" : "1.1", document.GetProperty("contractVersion").GetString());
             Assert.Equal(System.Text.Json.JsonValueKind.Array, document.GetProperty("warnings").ValueKind);
             Assert.Equal(
                 probe.ExpectIsError ? System.Text.Json.JsonValueKind.Null : System.Text.Json.JsonValueKind.Object,
@@ -446,7 +446,7 @@ public sealed class ToolOutputContractConformanceTests
         {
             var document = result.StructuredContent!.Value;
             Assert.Equal("hmi_read", document.GetProperty("tool").GetString());
-            Assert.Equal("1.1", document.GetProperty("contractVersion").GetString());
+            Assert.Equal("1.2", document.GetProperty("contractVersion").GetString());
             Assert.Equal(System.Text.Json.JsonValueKind.Array, document.GetProperty("warnings").ValueKind);
             Assert.Equal(
                 probe.ExpectIsError ? System.Text.Json.JsonValueKind.Null : System.Text.Json.JsonValueKind.Object,
@@ -497,7 +497,7 @@ public sealed class ToolOutputContractConformanceTests
         if (probe.Tool == "read_cross_references")
         {
             var document = result.StructuredContent!.Value;
-            Assert.Equal("1.0", document.GetProperty("contractVersion").GetString());
+            Assert.Equal("1.1", document.GetProperty("contractVersion").GetString());
             Assert.Equal(System.Text.Json.JsonValueKind.Array, document.GetProperty("warnings").ValueKind);
             if (probe.ExpectIsError)
             {

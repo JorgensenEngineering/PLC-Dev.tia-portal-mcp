@@ -44,7 +44,7 @@ public class NetworkStructuredProtocolTests
 
         var structured = CanonicalToolDocument.Read(result);
         Assert.False(result.IsError);
-        Assert.Equal("1.0", structured.GetProperty("contractVersion").GetString());
+        Assert.Equal("1.1", structured.GetProperty("contractVersion").GetString());
         Assert.Equal(JsonValueKind.Array, structured.GetProperty("warnings").ValueKind);
         Assert.Equal(JsonValueKind.Null, structured.GetProperty("error").ValueKind);
         var textDocument = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
@@ -70,7 +70,7 @@ public class NetworkStructuredProtocolTests
         var rejectedIsError = result.IsError == true;
         Assert.True(rejectedIsError);
         Assert.Equal(JsonValueKind.Null, rejected.GetProperty("batch").ValueKind);
-        Assert.Equal("1.0", rejected.GetProperty("contractVersion").GetString());
+        Assert.Equal("1.1", rejected.GetProperty("contractVersion").GetString());
         Assert.Equal(JsonValueKind.Array, rejected.GetProperty("warnings").ValueKind);
         Assert.Equal(WorkerFailureCategories.ValidationError,
             rejected.GetProperty("error").GetProperty("category").GetString());

@@ -20,7 +20,7 @@ public sealed class StandaloneStatusToolTests
         using var client = FakeWorkerClients.Create(binding: binding);
         var root = CanonicalToolDocument.Read(await ProjectReadTools.GetProjectStatus(client));
         Assert.Equal("get_project_status", root.GetProperty("tool").GetString());
-        Assert.Equal("1.0", root.GetProperty("contractVersion").GetString());
+        Assert.Equal("1.1", root.GetProperty("contractVersion").GetString());
         Assert.True(root.GetProperty("success").GetBoolean());
         Assert.Equal(JsonValueKind.Null, root.GetProperty("error").ValueKind);
         var value = root.GetProperty("result").GetProperty("value");

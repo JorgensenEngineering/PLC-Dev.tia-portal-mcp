@@ -34,10 +34,9 @@ From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
   right after exporting its main safety block as `SimaticSD` left the probe's headless Portal idle for
   seven minutes until it was stopped; the same compile without the prior export took 30 s. Unattributed;
   reproduce before acting (guard re-qualification probe, `v211-vci`).
-- **Single-result read tools omit `engineeringError`.** `get_project_status`, `compile_check`,
-  `read_cross_references` and `bind_project` build failures through `StandalonePayloadContract.Failure`,
-  which drops the worker's typed Siemens exception. Lifecycle contract 2.3 fills it for the lifecycle tools;
-  decide whether these read contracts should do the same.
+- **`browse_project_tree` failures omit `engineeringError`.** Every other read and write tool now carries the
+  worker's typed Siemens exception on failures; the project tree keeps its own `BrowseProjectTreeFailure
+  {category, message}` shape. Add it when the tree moves to the shared envelope in its next major contract.
 - **Pre-V21 projects.** `OpenWithUpgrade`/`RetrieveWithUpgrade` behave like `Open`/`Retrieve` for V21
   artifacts; projects from V20 and older are unprobed and not opened by the server.
 - **V21.1 features not yet used:** `UserGlobalLibrary` Author/Copyright/Family/Version,

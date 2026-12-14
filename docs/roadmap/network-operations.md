@@ -1,6 +1,6 @@
 # Network Operations Roadmap
 
-Current Network writes use contract `3.0`, and `network_read` stays `1.0`. Apply resolves current
+Current Network writes use contract `3.0`, and `network_read` uses `1.1`. Apply resolves current
 targets per item in the worker. Preview uses one hardware snapshot and reports deletion
 consequences. Installed acceptance of contract 3.0 is pending.
 

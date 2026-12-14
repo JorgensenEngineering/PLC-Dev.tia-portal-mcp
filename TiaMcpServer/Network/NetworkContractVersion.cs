@@ -1,9 +1,9 @@
 namespace TiaMcpServer.Network;
 
-/// <summary>Version of the active Network JSON contract.</summary>
+/// <summary>Version of the active Network read JSON contract; 1.1 fills engineeringError on failed items.</summary>
 public static class NetworkContractVersion
 {
-    public const string Current = "1.0";
+    public const string Current = "1.1";
 }
 
 /// <summary>Version of the guarded Network write contract.</summary>

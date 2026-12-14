@@ -50,7 +50,8 @@ public static class NetworkPayloadContract
         if (!workerResult.Success && outcome is null)
             return StructuredOperationItem.Failed(operation,
                 workerResult.FailureCategory ?? WorkerFailureCategories.WorkerOperationFailed,
-                workerResult.Error ?? $"Network operation '{operation.Operation}' failed.", warnings);
+                workerResult.Error ?? $"Network operation '{operation.Operation}' failed.", warnings,
+                engineeringError: workerResult.EngineeringError);
 
         JsonElement result;
         try
@@ -69,7 +70,8 @@ public static class NetworkPayloadContract
             workerResult.Success ? OperationBatchStatus.Succeeded : OperationBatchStatus.Failed, result,
             workerResult.Success ? null : new StructuredOperationFailure(
                 workerResult.FailureCategory ?? WorkerFailureCategories.WorkerOperationFailed,
-                workerResult.Error ?? $"Network operation '{operation.Operation}' failed."),
+                workerResult.Error ?? $"Network operation '{operation.Operation}' failed.",
+                EngineeringError: workerResult.EngineeringError),
             Omission: null, SkipReason: null, warnings);
     }
 
