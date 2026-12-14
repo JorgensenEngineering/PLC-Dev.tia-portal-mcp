@@ -22,7 +22,7 @@ TiaMcpServer.OpennessWorker (net48 worker)
     |
     | Siemens Openness / .NET Remoting
     v
-TIA Portal V21
+TIA Portal V21.1
 ```
 
 The host owns the MCP protocol, dependency injection, tool registration,
@@ -35,7 +35,7 @@ response, failure-category, path-normalization, and access-policy contracts
 shared by both processes.
 
 The source-owned references under `reference-stubs/` generate the two compile-only `ref/`
-assemblies and retain version `21.0.0.0` and public-key token `29bfe5fdf4ba5d3b` using a
+assemblies and carry version `21.1.0.0` and public-key token `29bfe5fdf4ba5d3b` using a
 public-only delay-signing key. Only the net48 worker and compile-only probe reference Siemens;
 the host and shared contracts remain Siemens-free. Generated stubs are never runtime inputs,
 and all Siemens binaries are excluded from packages; the worker loads installed real DLLs.

@@ -1,7 +1,8 @@
 # Troubleshooting
 
-Common failures and their causes, plus TIA Portal V21 behaviors verified against a real
-installation that are surprising but expected.
+Common failures and their causes, plus TIA Portal behaviors verified against a real
+installation that are surprising but expected. The behaviors below were recorded on TIA Portal V21;
+the server now targets V21.1, and V21.1 differences are documented in the operation references.
 
 ## Troubleshooting
 
@@ -35,7 +36,7 @@ entities than `pageSize` because the host keeps only the largest complete canoni
 below 60,000 characters; continue until `nextCursor` is absent. The independent response budget (180,000 characters by default)
 can also omit a complete page, so place large hardware reads in their own call.
 
-## Verified TIA Portal V21 behavior
+## Verified TIA Portal behavior
 
 The Phase 5 acceptance record documents the verified recovery guidance for these previously
 problematic paths. Multi-document `update_block_logic` round trips are verified: submit the

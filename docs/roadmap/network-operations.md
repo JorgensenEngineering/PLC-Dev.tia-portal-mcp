@@ -63,7 +63,7 @@ live TIA Portal V21 acceptance run: per the plan's Global Constraints, "a compil
 FakeWorker run, or contract test is not evidence of live TIA behavior." The legacy acceptance
 procedure was removed without being run. This does not block the Phase 2 completion mark, but live
 evidence remains absent until a newly reviewed, separately authorized procedure is run against
-real TIA Portal V21 and its result is recorded.
+real TIA Portal V21.1 and its result is recorded.
 
 This document records the architectural direction and delivery sequence. It is not
 a detailed implementation plan. Task-level design, acceptance criteria, and file-by-file
@@ -267,7 +267,7 @@ Verify schemas, access modes, catalogs, field forwarding, FakeWorker behavior, I
 guarded effects/binding, audit records, payload budgets, postconditions, and the stub build. Update
 the supported-operations documentation only as capabilities are actually delivered.
 
-Live TIA Portal V21 acceptance is a separate, explicitly authorized gate. Static tests,
+Live TIA Portal V21.1 acceptance is a separate, explicitly authorized gate. Static tests,
 stub builds, JSON round trips, and compile-result DTOs do not certify runtime Openness or
 commissioning behavior.
 

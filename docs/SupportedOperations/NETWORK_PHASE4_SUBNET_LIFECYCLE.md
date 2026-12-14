@@ -1,7 +1,7 @@
 # Network Operations Phase 4: Subnet Lifecycle
 
 Current `network_write` contract is **3.0**. Apply resolves each subnet when its item executes.
-Installed TIA Portal V21 acceptance for contract 3.0 is pending. The
+Installed TIA Portal V21.1 acceptance for contract 3.0 is pending. The
 [2026-10-29 report](../superpowers/acceptance/reports/2026-10-29-network-write-native-rejections-live-verification.md)
 records all 17 expected outcomes, timing and restoration for the contract 2.0 candidate.
 Dated Phase 4 runs below retain their earlier contracts and evidence limits.
