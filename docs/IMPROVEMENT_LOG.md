@@ -51,6 +51,12 @@ From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
   decide whether one unreadable mapping should fail the whole page.
 - **VCI unavailable-root follow-ups (ADR-0034).** `delete_workspace` on an unavailable drive and roots on an
   unreachable UNC share are unchecked and untested; probe them before extending the check.
+- **Doctor counts Portal's background search process.** With one V21.1 Portal open, `tia-mcp doctor`
+  reported "Multiple TIA Portal processes were detected: 2 processes": the second was Portal's own
+  `Siemens.Automation.Portal.exe -Name=SearchReplaceBackground…` helper, not a project instance (observed
+  2026-12-14). `TiaPortalProcessCheck` matches by process name only; `ProcessInfo` carries no command
+  line. Exclude helper processes (for example by their `-Name=` argument) before counting, and check
+  which other helpers Portal starts.
 - **Local-session engineering extension.** `EngineeringFileExtensions` accepts `.amc21_1` as the
   V21.1 local-session engineering path, but no V21.1 local session has been observed; that needs a
   V21.1-compatible Project Server and server project. Confirm the form Portal reports and narrow
