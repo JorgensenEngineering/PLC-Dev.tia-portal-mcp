@@ -30,11 +30,11 @@ internal static class HardwarePagePayloadContract
         {
             return new HardwarePagePayloadContractResult(
                 Payload: null,
-                Failed(
+                StructuredOperationItem.Failed(
                     operation,
                     workerResult.FailureCategory ?? WorkerFailureCategories.WorkerOperationFailed,
                     workerResult.Error ?? "The hardware-page worker operation failed.",
-                    warnings));
+                    warnings, engineeringError: workerResult.EngineeringError));
         }
 
         try

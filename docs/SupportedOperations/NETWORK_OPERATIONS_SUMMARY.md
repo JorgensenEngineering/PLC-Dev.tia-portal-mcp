@@ -1,6 +1,6 @@
 # TIA Portal Network and Topology Operations
 
-`network_write` uses contract **3.0**, and `network_read` remains **1.0**. Apply resolves each item
+`network_write` uses contract **3.0**, and `network_read` uses **1.1** (1.1 fills `engineeringError` on failed items). Apply resolves each item
 against current engineering objects. Preview uses one descriptive hardware snapshot. Installed
 TIA Portal V21.1 acceptance for contract 3.0 is pending. The
 [2026-10-29 acceptance report](../superpowers/acceptance/reports/2026-10-29-network-write-native-rejections-live-verification.md)
@@ -133,7 +133,7 @@ size/limit metadata and retry guidance. No unsigned fallback or unusable partial
 a terminal page with `nextCursor:null` needs no cursor and can still succeed. Shorten the project
 path and start again, or narrow the request until its result fits one terminal page.
 
-The public read request/result schemas and `network_read` `contractVersion:"1.0"` are unchanged.
+The public read request/result schemas are unchanged by paging.
 
 The [2026-10-23 scoped installed-candidate smoke](../superpowers/acceptance/reports/2026-10-23-c5-network-object-cursors-live-verification.md)
 passed initial/continued paging, tamper rejection, same-owner reverify and a fresh sequence in
@@ -395,7 +395,7 @@ to parse a second time.
 ```jsonc
 {
   "tool": "network_read",
-  "contractVersion": "1.0",
+  "contractVersion": "1.1",
   "warnings": [],
   "success": true,
   "batch": {

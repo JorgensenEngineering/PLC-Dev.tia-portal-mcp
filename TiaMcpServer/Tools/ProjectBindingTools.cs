@@ -59,7 +59,7 @@ public class ProjectBindingTools
         var outcome = await workerClient.BindOpenProjectAsync(projectPath, forceRebind, cancellationToken, portalProcessId).ConfigureAwait(false);
         var failure = outcome.Failure is null ? null : new StructuredOperationFailure(
             outcome.Failure.FailureCategory ?? WorkerFailureCategories.ProtocolError,
-            outcome.Failure.Error ?? "Project binding failed.");
+            outcome.Failure.Error ?? "Project binding failed.", EngineeringError: outcome.Failure.EngineeringError);
         if (outcome.IsRejection)
             return StructuredStandaloneResult.Create<ProjectBindingResult>("bind_project", null, outcome.Warnings, failure);
 

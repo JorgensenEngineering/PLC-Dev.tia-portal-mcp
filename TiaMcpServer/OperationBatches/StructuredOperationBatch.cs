@@ -57,13 +57,14 @@ public sealed record StructuredOperationItem(
         string category,
         string message,
         IReadOnlyList<string> warnings,
-        BlockImportOutcomeInfo? blockImportOutcome = null)
+        BlockImportOutcomeInfo? blockImportOutcome = null,
+        EngineeringErrorInfo? engineeringError = null)
         => new(
             item.OperationId,
             item.Operation,
             OperationBatchStatus.Failed,
             Result: null,
-            new StructuredOperationFailure(category, message, blockImportOutcome),
+            new StructuredOperationFailure(category, message, blockImportOutcome, engineeringError),
             Omission: null,
             SkipReason: null,
             warnings);

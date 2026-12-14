@@ -10,7 +10,7 @@ namespace TiaMcpServer.Tools;
 /// <summary>Renders one typed standalone outcome, bounding complete canonical values and warnings.</summary>
 internal static class StructuredStandaloneResult
 {
-    internal const string Version = "1.0";
+    internal const string Version = "1.1";
 
     internal static CallToolResult Create<TPayload>(
         string tool,
@@ -90,6 +90,16 @@ internal static class StructuredStandaloneResult
                 omittedWarnings++;
                 retainedWarnings[^1] = $"{omittedWarnings} warning entries were omitted to fit the response budget.";
             }
+            text = CanonicalJson.Serialize(Compose());
+        }
+
+        if (text.Length > StructuredOperationBatchPayloadBudget.MaxDocumentChars
+            && (rejection?.EngineeringError is not null || outcome?.Failure?.EngineeringError is not null))
+        {
+            // Whole engineeringError values go before failure messages are shortened.
+            rejection = rejection is null ? null : rejection with { EngineeringError = null };
+            if (outcome?.Failure is { } failure) outcome = outcome with { Failure = failure with { EngineeringError = null } };
+            retainedWarnings.Add("The Siemens engineeringError details were omitted to fit the response budget; the failure category and message are retained.");
             text = CanonicalJson.Serialize(Compose());
         }
 

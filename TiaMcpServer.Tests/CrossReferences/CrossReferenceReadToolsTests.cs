@@ -47,7 +47,7 @@ public class CrossReferenceReadToolsTests
         Assert.False(result.IsError);
         var root = CanonicalToolDocument.Read(result);
         Assert.Equal("read_cross_references", root.GetProperty("tool").GetString());
-        Assert.Equal("1.0", root.GetProperty("contractVersion").GetString());
+        Assert.Equal("1.1", root.GetProperty("contractVersion").GetString());
         Assert.True(root.GetProperty("success").GetBoolean());
         Assert.Equal(JsonValueKind.Array, root.GetProperty("warnings").ValueKind);
         Assert.Equal(JsonValueKind.Null, root.GetProperty("error").ValueKind);

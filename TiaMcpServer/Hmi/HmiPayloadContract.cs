@@ -70,7 +70,7 @@ public static class HmiPayloadContract
                 operation,
                 workerResult.FailureCategory ?? WorkerFailureCategories.WorkerOperationFailed,
                 workerResult.Error ?? $"HMI operation '{operation.Operation}' failed.",
-                warnings);
+                warnings, engineeringError: workerResult.EngineeringError);
         }
 
         try

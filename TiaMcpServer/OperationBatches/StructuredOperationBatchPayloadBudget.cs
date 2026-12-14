@@ -15,8 +15,8 @@ namespace TiaMcpServer.OperationBatches;
 ///
 /// <para>
 /// Evidence has a priority order. Successful results are the first thing dropped, because they can
-/// be fetched again; complete warning entries go next; a failure message is shortened only as a
-/// last resort, and a failure's category and status are never dropped at all. Whatever was changed
+/// be fetched again; complete warning entries go next, then whole engineeringError values; a failure
+/// message is shortened only as a last resort, and a failure's category and status are never dropped at all. Whatever was changed
 /// is reported in <see cref="StructuredBatchTruncation"/> so the caller can see what it is missing.
 /// </para>
 /// </summary>
@@ -169,7 +169,19 @@ public static class StructuredOperationBatchPayloadBudget
             Record(items[index].OperationId);
         }
 
-        // 5. Last resort: shorten failure messages. Category and status always survive.
+        // 5. Whole engineeringError values go before a failure message is shortened.
+        for (var index = 0; index < items.Count && !Fits(); index++)
+        {
+            if (items[index].Failure is not { EngineeringError: not null } failure)
+            {
+                continue;
+            }
+
+            items[index] = items[index] with { Failure = failure with { EngineeringError = null } };
+            Record(items[index].OperationId);
+        }
+
+        // 6. Last resort: shorten failure messages. Category and status always survive.
         foreach (var retained in RetainedFailureMessageChars)
         {
             for (var index = 0; index < items.Count && !Fits(); index++)

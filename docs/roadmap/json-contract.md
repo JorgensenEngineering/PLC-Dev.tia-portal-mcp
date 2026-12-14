@@ -23,7 +23,7 @@ raw outcomes and worker-response carriers before permissive decoding, without re
 worker replacement. Twelve previously failing malformed-wire cases, sixteen new controls and the
 focused 517-test set passed. The worker is unchanged; this follow-up has offline evidence only,
 without new live/timing qualification. See the [scoped report, final offline gate and limits](../superpowers/acceptance/reports/2026-10-29-network-write-native-rejections-live-verification.md).
-HMI writes use contract `3.0` and reads use `1.1`. Apply resolves current targets per item.
+HMI writes use contract `3.0` and reads use `1.2`. Apply resolves current targets per item.
 Initial public-read planning and caller-order simulation provide explicit dry-run previews.
 Shared `TrustedWriteVerifier` and `HmiVerificationPolicy` report `trusted`/`superseded` from
 internal execution evidence without post-write read-back. The
@@ -62,18 +62,18 @@ it without inventing a second mechanism.
 
 | Tool | Current contract | Plan |
 | --- | --- | --- |
-| `network_read`, `network_write` | Read `1.0`, write `3.0`. Both use root warnings and explicit nulls. Writes expose effects, batch, verification and omission. | Direct apply is implemented. Contract `3.0` live acceptance is pending. The [October report](../superpowers/acceptance/reports/2026-10-29-network-write-native-rejections-live-verification.md) covers the `2.0` baseline. |
+| `network_read`, `network_write` | Read `1.1`, write `3.0`. Both use root warnings and explicit nulls. Writes expose effects, batch, verification and omission. | Direct apply is implemented. Contract `3.0` live acceptance is pending. The [October report](../superpowers/acceptance/reports/2026-10-29-network-write-native-rejections-live-verification.md) covers the `2.0` baseline. |
 | `browse_project_tree` | Structured (canonical seam, v3 envelope) | Phase 4: align envelope members |
-| `get_project_status`, `compile_check` | Structured standalone envelope (`1.0`) | Phase 2 implemented; live acceptance pending |
-| `bind_project` | Structured standalone envelope (`1.0`) | Implemented; Task13 live-accepted 2026-10-03 in all three modes, with the separate human read-only dialog observation recorded |
+| `get_project_status`, `compile_check` | Structured standalone envelope (`1.1`) | Phase 2 implemented; live acceptance pending |
+| `bind_project` | Structured standalone envelope (`1.1`) | Implemented; Task13 live-accepted 2026-10-03 in all three modes, with the separate human read-only dialog observation recorded |
 | `open_project`, `create_project`, `save_project`, `save_project_as`, `archive_project`, `close_project` | Structured guarded lifecycle envelope (`1.0`) | Phase 3 implemented; current-candidate full/read-write live matrix passed 2026-10-03 |
-| `plc_read`, `read_cross_references` | Structured (`1.0`, root warnings/explicit nulls; 60,000-character value and 180,000-character document budgets) | Implemented and live-accepted 2026-10-05; replace `execute_read_batch`, which was retired |
+| `plc_read`, `read_cross_references` | Structured (`plc_read` `1.2`, `read_cross_references` `1.1`; root warnings/explicit nulls; 60,000-character value and 180,000-character document budgets) | Implemented and live-accepted 2026-10-05; replace `execute_read_batch`, which was retired |
 | `plc_write` | Structured guarded write envelope (`1.0`; effects, guards, typed batch and verification, omission) | Implemented and live-accepted 2026-10-07; replaces `preview_write_batch` and `apply_write_batch`, which were retired |
-| `hmi_read` | Structured (`1.1`, typed items, opt-in sealed snapshot cursors) | Implemented and live-accepted; see the [HMI reference](../SupportedOperations/HMI_OPERATIONS_SUMMARY.md) |
+| `hmi_read` | Structured (`1.2`, typed items, opt-in sealed snapshot cursors) | Implemented and live-accepted; see the [HMI reference](../SupportedOperations/HMI_OPERATIONS_SUMMARY.md) |
 | `hmi_write` | Structured guarded write envelope (`3.0`), direct apply, preview-only effects and guards, typed native errors and partial outcomes, `trusted`/`superseded` verification | Direct-apply live qualification pending. The [historical scoped report](../superpowers/acceptance/reports/2026-10-30-hmi-write-native-rejections-live-verification.md) covers HMI write 2.0. |
-| `library_read` | Structured (`1.0`, typed pages, sealed snapshot cursors; shared batch-read path) | Implemented, including name/GUID type and number/GUID version selectors; original scoped live acceptance 2026-11-06; see the [library reference](../SupportedOperations/LIBRARY_OPERATIONS_SUMMARY.md) |
+| `library_read` | Structured (`1.1`, typed pages, sealed snapshot cursors; shared batch-read path) | Implemented, including name/GUID type and number/GUID version selectors; original scoped live acceptance 2026-11-06; see the [library reference](../SupportedOperations/LIBRARY_OPERATIONS_SUMMARY.md) |
 | `library_write` | Structured (`2.0`, guarded write envelope; type receipts and conditional planning) | Implemented, 22 operations including versioned PLC types and global comment/language edits with typed `metadataChange` receipts and native in-transaction end-state checking ([ADR-0019](../adr/0019-library-metadata-transactions.md), [metadata acceptance](../superpowers/acceptance/reports/2026-11-09-library-metadata-pr-b-live-verification.md)); original 12-operation scoped live acceptance 2026-11-07; scoped type-operation acceptance, including corrected global deletion previews, is recorded in the [type report](../superpowers/acceptance/reports/2026-11-08-library-types-live-verification.md); see the [library reference](../SupportedOperations/LIBRARY_OPERATIONS_SUMMARY.md#writes-library_write) |
-| `vci_read`, `vci_write` | Structured (`1.0`); `vci_write` uses the guarded write envelope | Implemented; scoped live acceptance 2026-10-16; see the [VCI reference](../SupportedOperations/VCI_OPERATIONS_SUMMARY.md) |
+| `vci_read`, `vci_write` | Structured (`vci_read` `1.1`); `vci_write` uses the guarded write envelope | Implemented; scoped live acceptance 2026-10-16; see the [VCI reference](../SupportedOperations/VCI_OPERATIONS_SUMMARY.md) |
 
 The batch tools were excluded because the
 [ADR-0004 (write-safety redesign)](../adr/0004-guarded-single-call-write-pipeline.md) split them
@@ -263,7 +263,7 @@ which Phase 3 migrates to explicit nulls and strict required-member decoding.
 ### Phase 2: `get_project_status` and `compile_check` — Implemented, Live Acceptance Pending
 
 - Strict worker roots are `ProjectStatusResultInfo` and `CompileCheckReport`; public values are the full `ProjectStatusInfo` (including `ProjectMetadataInfo`) and compiler report.
-- Concrete output schemas use `tool`, `contractVersion: "1.0"`, `success`, rejection-only `error`, `warnings`, and `result: { status, value, failure, omission }` with explicit nulls.
+- Concrete output schemas use `tool`, `contractVersion: "1.1"`, `success`, rejection-only `error`, `warnings`, and `result: { status, value, failure, omission }` with explicit nulls.
 - Whole-value omission replaces substring truncation on these tools: 60,000 canonical value characters and 180,000 document characters, with measured omission metadata and retry guidance. The legacy formatter is retained until Phase 4.
 - Compilation success means compilation passed; compiler errors retain typed diagnostics with `success:false`, `error:null`, and `isError:false`. Attempted worker/protocol/identity failures use `result.failure`; pre-operation rejection sets top-level error and `isError:true`.
 - Both tools leave the legacy register, with success/rejection and malformed/error/omission probes through the real MCP SDK. Inputs, access ceilings, and binding behavior remain; compile authorization runs before binding reads.
@@ -321,7 +321,7 @@ not changed by this documentation task.
 
 ### Phase 4: Align and Retire
 
-- Network uses read `1.0` and write `3.0`. Default apply resolves each item against current targets
+- Network uses read `1.1` and write `3.0`. Default apply resolves each item against current targets
   and returns `effects:[]`. `dryRun:true` plans effects and guards from one hardware snapshot.
   Neither path sends an elicitation. Successful items report `trusted` or `superseded` from observed
   execution identity without a verification read. Failed and skipped items have no verification entry.

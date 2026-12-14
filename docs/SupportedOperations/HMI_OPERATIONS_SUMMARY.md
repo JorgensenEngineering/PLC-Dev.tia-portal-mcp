@@ -2,7 +2,7 @@
 
 `hmi_read` is the read-only WinCC Unified HMI tool. It is registered in every access mode (counts
 9/21/21), never writes, never compiles, and never opens, saves or closes a project. It runs up to
-50 items per call on the structured JSON contract (`contractVersion:"1.1"`); items run
+50 items per call on the structured JSON contract (`contractVersion:"1.2"`; 1.2 fills `engineeringError` on failed items); items run
 independently, so a failing item does not stop later ones. Design background lives in the
 [hmi_read design spec](https://github.com/Czarnak/tia-portal-mcp/blob/docs-archive-2026-10-30/docs/superpowers/specs/2026-10-07-hmi-read-design.md), the
 [spike report](../superpowers/acceptance/reports/2026-10-07-hmi-read-spike.md), the
@@ -270,7 +270,7 @@ verification unchanged. Failed and skipped items have no verification entry, so
 `verification.success:true` can coexist with root `success:false`. Mutation dispatch invalidates
 the selected HMI's read snapshots. Public reads, Validate and HMI UI compile are separate checks.
 
-Write responses use `contractVersion:"3.0"` (reads remain `1.1`), phases `preview`, `applied`,
+Write responses use `contractVersion:"3.0"` (reads use `1.2`), phases `preview`, `applied`,
 `blocked` and `error`, typed effects/results/verification, and explicit nulls. The default
 document/value budgets are 180,000/60,000 characters and can be raised at startup. Admission
 reserves encoded IDs and the actual-apply shape before binding; a `dryRun` whose preview guards and

@@ -634,8 +634,10 @@ registered tool is now structured; the three batch tools were removed rather tha
 - `VciWritePayloadContract` validates success and carried failure outcomes with their bounded typed
   leaf-failure lists. Rejected evidence becomes `protocol_error` and is never echoed. VCI outcome
   evidence remains separate from conditional `failure.engineeringError` and can survive `portal_lost`.
-- Network, PLC and VCI reads use version `1.0`. HMI reads use `1.1`. Network, PLC, HMI and VCI
-  writes use `3.0`, with warnings arrays and explicit nulls.
+- Network, VCI and Library reads use version `1.1`; PLC and HMI reads use `1.2`. Each minor step
+  last added `engineeringError` on failed read items, filled from the worker's typed Siemens exception
+  in each domain's read projection; the batch-read budget drops whole values before shortening failure
+  messages. Network, PLC, HMI and VCI writes use `3.0`, with warnings arrays and explicit nulls.
   `CanonicalWriteSafety`, token preview DTOs, `WriteSafetyService`, `WriteSafetyTooling`,
   `SafetyRead` and the legacy write audit are retired.
 
@@ -650,7 +652,7 @@ reason it has not migrated.
 
 `StandalonePayloadContract` declares one strict worker root per operation: `ProjectStatusResultInfo` for direct `get_project_status` and `CompileCheckReport` for `compile_check`. The dedicated status root preserves the worker's `success`, `operation`, `projectPath`, and `project` fields while writing explicit nulls. Lifecycle and basic/probe status routes use the separate `ProjectLifecycleResultInfo` root, now also writing explicit nulls. Removing the compile root's legacy marker does not change its nested serialization inside the null-omitting `WorkerResponse.BlockImportOutcome` envelope.
 
-`GetProjectStatusResponse` and `CompileCheckResponse` use envelope version `1.0` with `tool`, `contractVersion`, `success`, `error`, `warnings`, and a typed `StandaloneToolOutcome<T>` result (`status`, `value`, `failure`, `omission`). Status projects the full `ProjectStatusInfo`; compilation retains diagnostics even when compilation fails. Known successful/warning states with no errors pass; unknown or unavailable states do not. Compiler totals are checked against PLC totals without equating bounded message lists with exhaustive diagnostics.
+`GetProjectStatusResponse` and `CompileCheckResponse` use envelope version `1.1` with `tool`, `contractVersion`, `success`, `error`, `warnings`, and a typed `StandaloneToolOutcome<T>` result (`status`, `value`, `failure`, `omission`). Status projects the full `ProjectStatusInfo`; compilation retains diagnostics even when compilation fails. Known successful/warning states with no errors pass; unknown or unavailable states do not. Compiler totals are checked against PLC totals without equating bounded message lists with exhaustive diagnostics.
 
 `StructuredStandaloneResult` measures canonical values at 60,000 characters and the complete response at 180,000, using shared structured-budget constants and omission records. It omits whole values and warning entries, records retry guidance, and sends the final canonical text through `StructuredToolResult.CreateCanonical` for identical text/structured delivery. Strict decoding runs before any omission. Top-level `error` is present only on rejection and agrees exactly with MCP `isError`; attempted failures use `result.failure` or report diagnostics. Host-only `WorkerCallResult.IsPostOperationFailure` distinguishes a successful worker operation subsequently rejected by host identity validation from a pre-operation binding rejection.
 
@@ -832,7 +834,7 @@ operations and map to `hmi_write` through `ProjectCapabilityCatalog.OperationFor
 `ProjectBase` roots. Connection creation, compile, save, server refresh and check-in are separate
 actions. Mutation dispatch invalidates the resolved HMI's read snapshots. Tag rows include
 `displayName`/`plcName`; alarm rows include kind-specific `triggerBitAddress`/`triggerAddress`.
-The read contract is `1.1` and the write contract is `3.0`. Both use explicit nulls, shared
+The read contract is `1.2` and the write contract is `3.0`. Both use explicit nulls, shared
 canonical serialization, typed payload decoding and budgets. Writes record exact delivery in
 audit v2. After execution begins, failures keep item state in an `applied` response with root
 `error:null` and MCP `isError:false`.
@@ -864,7 +866,7 @@ single-trace memory-return condition not met. No traversal-saving performance cl
 ### VCI reads and writes
 
 `VciReadCatalog` and `VciWriteCatalog` validate separate strict per-operation fields. Reads use
-contract `1.0` and writes use `3.0`, with canonical delivery, typed worker payload decoding and effective
+contract `1.1` and writes use `3.0`, with canonical delivery, typed worker payload decoding and effective
 response budgets. The worker's `VciScopeResolver` expands Device-rooted PLC and Unified HMI selectors to
 leaves; it resolves HMI mapping paths through Device, `HmiSoftware` and `ScriptModule` ownership.
 Live Openness identities use `object.Equals`; ambiguous or unreadable owners never become guessed
@@ -928,7 +930,7 @@ records the raw probes and read-only identity check separately from candidate qu
 ### Library reads (`library_read`)
 
 `library_read` is registered in every mode through `LibraryReadTools` on the shared batch-read path
-(`BatchReadTool`, `StructuredOperationBatchPayloadBudget`, `OperationBatchReadResponse`, contract `1.0`); there is no
+(`BatchReadTool`, `StructuredOperationBatchPayloadBudget`, `OperationBatchReadResponse`, contract `1.1`); there is no
 parallel response type, budget engine or dispatcher. `LibraryReadCatalog` validates the batch and
 `LibraryReadMethods` (in `TiaMcpServer.Contracts/Library`, Siemens-free) owns the five operations, the
 selector rules and the worker method names: `library_project_*` for the four project-scope operations and
@@ -966,7 +968,7 @@ or Portal-attachment loss and never opens, retrieves, saves, closes or changes a
 
 ### Library writes (`library_write`)
 
-`library_write` is an `IWriteDomain` (`LibraryWriteDomain`) on `Safety/Pipeline`. `LibraryWriteCatalog` validates 1-50 flat `LibraryWriteItem`s through `LibraryWriteMethods.Validate`; the 22 closed operations include global-library lifecycle, folders, master copies, eight type operations and two global metadata operations. There are 16 global mutation methods, 14 project mutation methods and two Observe plan methods (32 total); tool discovery remains 9/21/21. `LibrarySelectorRules` shares library, name/GUID type and number/GUID version selectors with `library_read`. The shared run mutates in caller order, stops at the first failure and never rolls back the batch or replays. Contracts are write `2.2` and read `1.0`.
+`library_write` is an `IWriteDomain` (`LibraryWriteDomain`) on `Safety/Pipeline`. `LibraryWriteCatalog` validates 1-50 flat `LibraryWriteItem`s through `LibraryWriteMethods.Validate`; the 22 closed operations include global-library lifecycle, folders, master copies, eight type operations and two global metadata operations. There are 16 global mutation methods, 14 project mutation methods and two Observe plan methods (32 total); tool discovery remains 9/21/21. `LibrarySelectorRules` shares library, name/GUID type and number/GUID version selectors with `library_read`. The shared run mutates in caller order, stops at the first failure and never rolls back the batch or replays. Contracts are write `2.2` and read `1.1`.
 
 Three hooks preserve the Library behavior in the shared pipeline. `ConfirmsCall(items)` defaults to `ConfirmsEveryCall`, with library calls prompting once only for global-library lifecycle in read-write. `CapabilityOperations(items)` defaults to `[ToolName]`, with library items gated individually as `library_global_*` to `library_write` or `library_project_*` to standalone-only `library_project_write`; any unsupported item refuses the whole call before worker activity. Library opts out of `PlansBeforeApply(items)` and keeps execution checks in its writers. Planning still runs for every dry run and prompting call. See [ADR-0016](adr/0016-library-write-staging-and-lifecycle-prompt.md) and [ADR-0017](adr/0017-library-writes-apply-without-planning.md).
 
@@ -1529,7 +1531,7 @@ can set root delivery success false while item status, verification success and 
 structured content and the exact delivered audit document/hash.
 
 `patch_block_logic` is the fifteenth public PLC write operation, with the same registration and
-access gates; PLC reads stay contract `1.0`. The public operation name and closed request shape
+access gates; PLC reads are unaffected. The public operation name and closed request shape
 are validated and authorized before binding, reads or normalization. A patch supplies a block
 selector, expected hash, optional format (XML by default) and nonempty `edits` containing required
 `oldText`/`newText` strings. Types retain full-document writes.

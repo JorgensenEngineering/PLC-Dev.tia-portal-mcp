@@ -1,6 +1,6 @@
 # TIA Portal Library Operations
 
-`library_read` is the read-only library tool. It is registered in every access mode (counts 9/21/21), never opens, retrieves, saves, closes or changes a library, and runs up to 50 items per call on the structured JSON contract (`contractVersion:"1.0"`). Items run independently, so a failing item does not stop later ones. Every call needs a verified project binding, including a batch made only of global reads: an unbound call fails whole with `binding_conflict`, so call `bind_project` first. Global reads use the bound Portal.
+`library_read` is the read-only library tool. It is registered in every access mode (counts 9/21/21), never opens, retrieves, saves, closes or changes a library, and runs up to 50 items per call on the structured JSON contract (`contractVersion:"1.1"`). Items run independently, so a failing item does not stop later ones. Every call needs a verified project binding, including a batch made only of global reads: an unbound call fails whole with `binding_conflict`, so call `bind_project` first. Global reads use the bound Portal.
 
 This is the read half of issue #218. Library writes are the separate `library_write` tool, described in [Writes](#writes-library_write).
 
@@ -134,7 +134,7 @@ Not verified: local sessions (global reads succeeding and project-library `unsup
 
 ## Writes (`library_write`)
 
-`library_write(operations, dryRun=false)` provides 22 operations in read-write and full (tool counts 9/21/21). Write contract `2.2` (`save_global` `saveAsNewVersion`); `library_read` stays `1.0`. It takes 1-50 items with unique `operationId`s (at most 256 characters), runs them in caller order, stops at the first failure and never rolls back the batch or replays. Every call needs a verified binding, global-only calls included. An unknown or inapplicable member rejects the whole call with canonical `validation_error` and no audit record. Each entered call writes one audit v2 record.
+`library_write(operations, dryRun=false)` provides 22 operations in read-write and full (tool counts 9/21/21). Write contract `2.2` (`save_global` `saveAsNewVersion`); `library_read` is `1.1`. It takes 1-50 items with unique `operationId`s (at most 256 characters), runs them in caller order, stops at the first failure and never rolls back the batch or replays. Every call needs a verified binding, global-only calls included. An unknown or inapplicable member rejects the whole call with canonical `validation_error` and no audit record. Each entered call writes one audit v2 record.
 
 ### Operations and selectors
 

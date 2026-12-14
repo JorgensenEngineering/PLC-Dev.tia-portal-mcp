@@ -49,7 +49,8 @@ public static class PlcPayloadContract
                 workerResult.FailureCategory ?? WorkerFailureCategories.WorkerOperationFailed,
                 workerResult.Error ?? $"PLC operation '{operation.Operation}' failed.",
                 warnings,
-                workerResult.BlockImportOutcome);
+                workerResult.BlockImportOutcome,
+                workerResult.EngineeringError);
         }
 
         try

@@ -290,7 +290,7 @@ public sealed class LibraryReadToolsTests
         var root = result.StructuredContent!.Value;
         Assert.True(root.GetProperty("success").GetBoolean(), root.GetRawText());
         Assert.Equal("library_read", root.GetProperty("tool").GetString());
-        Assert.Equal("1.0", root.GetProperty("contractVersion").GetString());
+        Assert.Equal("1.1", root.GetProperty("contractVersion").GetString());
         Assert.Equal(root.GetRawText(), Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
     }
 

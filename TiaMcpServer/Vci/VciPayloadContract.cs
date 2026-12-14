@@ -28,7 +28,8 @@ public static class VciPayloadContract
     {
         var warnings = result.Warnings ?? Array.Empty<string>();
         if (!result.Success)
-            return StructuredOperationItem.Failed(item, result.FailureCategory ?? WorkerFailureCategories.WorkerOperationFailed, result.Error ?? "VCI read failed.", warnings);
+            return StructuredOperationItem.Failed(item, result.FailureCategory ?? WorkerFailureCategories.WorkerOperationFailed, result.Error ?? "VCI read failed.", warnings,
+                engineeringError: result.EngineeringError);
         try
         {
             if (!ResultTypes.TryGetValue(item.Operation, out var type)) throw new JsonException();

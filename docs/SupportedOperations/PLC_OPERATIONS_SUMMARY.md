@@ -28,7 +28,7 @@ tool counts are 9/21/21. Read-only never opens, creates, saves or closes a proje
 `plc_read(operations)` takes at most 50 items. Each has a unique, non-blank `operationId` of at most
 256 characters, an `operation`, and that operation's parameters. Items run
 in caller order and independently: a failed item does not stop the others. Unknown fields are
-rejected. The response is one structured document (`contractVersion` `1.1`, root `warnings` array,
+rejected. The response is one structured document (`contractVersion` `1.2`, root `warnings` array,
 explicit nulls), delivered identically as text and `structuredContent`. `isError` is true only for a
 rejection before anything ran.
 
@@ -57,6 +57,7 @@ rejection before anything ran.
   `SoftwareUnit`, `NonUnitDB` or `TODB`, in native order). A property that cannot be read is `null`
   with a message and `isComplete:false`. Portal stores a relation's target by name and does not
   require it to exist, so a relation may name a deleted unit or data block.
+- Contract `1.2` fills `engineeringError` on failed items from the worker's typed Siemens exception.
 - Contract `1.1` added `list_software_units` and the `unitName` selector; `1.0` callers see the
   same documents apart from the conditional `unitName` member on unit tables.
 - Content tools are gated on the verified binding and may also read Portal-scope global libraries of the bound Portal; with no verified binding (a configured `--project` is grounded by status first) they fail closed with `binding_conflict`; call `bind_project` first.
@@ -175,7 +176,7 @@ owners themselves; they only enumerate the owners beneath them. See Appendix B o
 ## PLC writes (`plc_write`)
 
 `plc_write(operations, dryRun=false)` runs up to 50 PLC software writes in caller order against one
-verified, already-open project, using write contract `3.1` (`plc_read` is `1.1`). Contract `3.1` added the
+verified, already-open project, using write contract `3.1` (`plc_read` is `1.2`). Contract `3.1` added the
 `unitName` selector on the tag operations, the conditional `unitName` in effect targets and the five
 software-unit management operations. Its 20 operations are listed below. Omitted `dryRun` or `dryRun:false` executes; `dryRun:true` returns
 `phase:preview` with effects, `dependsOn` and guards, without mutation. Actual apply prepares each current
@@ -561,7 +562,7 @@ omittable value: it is dropped whole after content diffs and before verification
 omission points to `compile_check` for fresh evidence. As with other delivery omissions, this can
 make root `success:false` while item status, verification and returned content hashes stay intact.
 
-Verification (write contract `3.1`; `plc_read` is `1.1`) reads back only content:
+Verification (write contract `3.1`; `plc_read` is `1.2`) reads back only content:
 
 - `trusted`: a completed non-content item. The Openness call returned without rejection and nothing
   was read back. The `exists`, `absent`, `values` and `observed` checks of contract `1.0` are gone.

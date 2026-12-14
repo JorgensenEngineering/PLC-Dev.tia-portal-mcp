@@ -11,7 +11,7 @@ namespace TiaMcpServer.Library;
 public class LibraryReadTools
 {
     private const string ToolName = "library_read";
-    internal const string ContractVersion = "1.0";
+    internal const string ContractVersion = "1.1";
 
     [McpServerTool(
         Name = ToolName,

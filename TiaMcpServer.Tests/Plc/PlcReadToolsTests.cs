@@ -39,7 +39,7 @@ public class PlcReadToolsTests
         Assert.False(result.IsError);
         var root = CanonicalToolDocument.Read(result);
         Assert.Equal("plc_read", root.GetProperty("tool").GetString());
-        Assert.Equal("1.1", root.GetProperty("contractVersion").GetString());
+        Assert.Equal("1.2", root.GetProperty("contractVersion").GetString());
         Assert.False(root.GetProperty("success").GetBoolean());
         Assert.Equal(JsonValueKind.Array, root.GetProperty("warnings").ValueKind);
         var items = root.GetProperty("batch").GetProperty("operations");

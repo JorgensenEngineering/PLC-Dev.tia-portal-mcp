@@ -214,7 +214,7 @@ public class NetworkToolsTests
         Assert.True(result.IsError);
         Assert.Contains("at least one", ReadText(result));
         var root = CanonicalToolDocument.Read(result);
-        Assert.Equal("1.0", root.GetProperty("contractVersion").GetString());
+        Assert.Equal("1.1", root.GetProperty("contractVersion").GetString());
         Assert.Equal(JsonValueKind.Array, root.GetProperty("warnings").ValueKind);
         Assert.Equal(JsonValueKind.Null, root.GetProperty("batch").ValueKind);
     }
@@ -249,7 +249,7 @@ public class NetworkToolsTests
         var result = await NetworkRead(client, new[] { ReadHardware("r1") });
 
         var root = CanonicalToolDocument.Read(result);
-        Assert.Equal("1.0", root.GetProperty("contractVersion").GetString());
+        Assert.Equal("1.1", root.GetProperty("contractVersion").GetString());
         Assert.Equal(JsonValueKind.Array, root.GetProperty("warnings").ValueKind);
         Assert.Empty(root.GetProperty("warnings").EnumerateArray());
         var operation = root.GetProperty("batch").GetProperty("operations")[0];
