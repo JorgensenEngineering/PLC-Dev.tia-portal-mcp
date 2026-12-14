@@ -296,9 +296,9 @@ nothing is upgraded until a save. Saving a **changed** V21 project needs the V21
 saves with `ProjectSaveMode.None`, so Portal refuses: `save_project`, `close_project` with
 `saveBeforeClose` and `archive_project` with `saveBeforeArchive` fail as `worker_operation_failed`
 (lifecycle methods are not ProjectMutation, so the shared classifier does not report
-`engineering_rejected`), write nothing and leave the project modified. The worker's typed
-`EngineeringProjectVersionException` selects the remediation; the lifecycle failure document itself
-carries only the category and message. The failure message adds the way out per operation:
+`engineering_rejected`), write nothing and leave the project modified. The failure carries
+`engineeringError` with type `Siemens.Engineering.EngineeringProjectVersionException`, which also selects
+the remediation. The failure message adds the way out per operation:
 upgrade with `save_project` `saveAsNewVersion:true`, or discard the changes. Portal also refuses to
 archive any project with unsaved changes, so a changed V21 project cannot be archived until it is
 upgraded or its changes are discarded. Saving an unchanged V21 project is a no-op.
@@ -438,10 +438,14 @@ elicitation; full policy confirmation does not establish absence of vendor UI.
 
 ### Structured lifecycle response
 
-All six tools declare a concrete output schema with `tool`, `contractVersion:"2.2"` (2.1 added
-`saveAsNewVersion` and the V21-project guards; 2.2 retired `archive_inside_project_folder`), `success`,
+All six tools declare a concrete output schema with `tool`, `contractVersion:"2.3"` (2.1 added
+`saveAsNewVersion` and the V21-project guards; 2.2 retired `archive_inside_project_folder`; 2.3 fills
+`engineeringError` on failed results), `success`,
 `error`, `warnings`, `phase`, `guards`, `effects`, `result`, and `verification`. A qualifying preview
-adds `previewId`. One canonical
+adds `previewId`. A failed `result` or `verification` carries the conditional
+`engineeringError {type, message, inner[]}` when a Siemens exception caused the failure, as item failures
+of the other write tools do; `portal_lost` has none. To fit the document budget, whole `engineeringError`
+values are dropped with a warning before failure messages are shortened. One canonical
 serialization supplies both MCP text and `structuredContent`. Read objects directly; the old
 `operationResult` and `verification.result` JSON strings are removed.
 
@@ -522,7 +526,8 @@ tool, including a dry run. Server elicitation asks once per actual read-write li
 - `save_project_as` requires rebinding because Siemens `SaveAs` switches the active project to the copy.
 - Archive output inside the project folder (the folder itself or any subfolder) has no server guard: Portal
   refuses it for every archive mode with "A project directory that already exists cannot be saved", writes
-  no archive and leaves the folder intact, so the call fails as `worker_operation_failed` with that text.
+  no archive and leaves the folder intact, so the call fails as `worker_operation_failed` with that text and
+  `engineeringError` type `Siemens.Engineering.EngineeringTargetInvocationException`.
   With `saveBeforeArchive:true` the save has already run when Portal refuses. Verified on V21 and V21.1
   ([ADR-0033](../adr/0033-v21-1-guard-requalification.md)).
 - After a timeout or worker crash, inspect the current project state before deciding whether another call is safe; the server does not automatically retry lifecycle writes.

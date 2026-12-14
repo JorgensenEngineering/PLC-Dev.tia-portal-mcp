@@ -32,7 +32,7 @@ public sealed class LegacyProjectLifecycleTests
         Assert.Equal(("project_save_requires_upgrade", "info"), (guard.GetProperty("id").GetString(), guard.GetProperty("severity").GetString()));
         Assert.Contains("saveAsNewVersion:true", guard.GetProperty("message").GetString());
         Assert.Equal(JsonValueKind.Null, preview.GetProperty("effects").GetProperty("destinationProjectPath").ValueKind);
-        Assert.Equal("2.2", preview.GetProperty("contractVersion").GetString());
+        Assert.Equal("2.3", preview.GetProperty("contractVersion").GetString());
     }
 
     [Fact]
@@ -51,6 +51,10 @@ public sealed class LegacyProjectLifecycleTests
         Assert.Equal(WorkerFailureCategories.WorkerOperationFailed, failure.GetProperty("category").GetString());
         Assert.Contains("minimum required version", failure.GetProperty("message").GetString());
         Assert.Contains("saveAsNewVersion:true", failure.GetProperty("message").GetString());
+        // The worker's typed Siemens exception travels with the failure, as for the item-based write tools.
+        var engineeringError = failure.GetProperty("engineeringError");
+        Assert.Equal("Siemens.Engineering.EngineeringProjectVersionException", engineeringError.GetProperty("type").GetString());
+        Assert.Contains("minimum required version", engineeringError.GetProperty("message").GetString());
         Assert.True(File.Exists(fixture.SourcePath));
         Assert.True(harness.WorkerClient.BindingSnapshot.IsVerified);
         Assert.EndsWith(".ap21", harness.WorkerClient.BindingSnapshot.ProjectPath, StringComparison.OrdinalIgnoreCase);

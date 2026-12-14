@@ -686,7 +686,10 @@ gain a per-operation remediation selected by the exception type; previews add th
 `save_as_creates_v21_1_copy` guards, and compressed archives of V21 projects are named `.zap21`.
 See [ADR-0031](adr/0031-explicit-v21-project-upgrade.md).
 
-Lifecycle contract `2.2` retires the `archive_inside_project_folder` guard: Portal V21 and V21.1 refuse
+Lifecycle contract `2.3` fills the conditional `engineeringError` on failed mutation and verification
+outcomes from the worker's typed Siemens exception (`LifecyclePayloadContract.Failure`); the response
+budget drops whole values with a warning before shortening failure messages. Contract `2.2` retired the
+`archive_inside_project_folder` guard: Portal V21 and V21.1 refuse
 archive output inside the project folder natively (ADR-0033).
 
 Full-mode apply admits and dispatches without a descriptive plan. Admission retains early

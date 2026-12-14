@@ -34,9 +34,10 @@ From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
   right after exporting its main safety block as `SimaticSD` left the probe's headless Portal idle for
   seven minutes until it was stopped; the same compile without the prior export took 30 s. Unattributed;
   reproduce before acting (guard re-qualification probe, `v211-vci`).
-- **Lifecycle failure documents omit `engineeringError`.** Lifecycle failures carry category and message
-  only, although the worker reports the typed Siemens exception (used internally for the V21 upgrade
-  remediation). Decide whether the lifecycle contract should expose it like the item-based write tools.
+- **Single-result read tools omit `engineeringError`.** `get_project_status`, `compile_check`,
+  `read_cross_references` and `bind_project` build failures through `StandalonePayloadContract.Failure`,
+  which drops the worker's typed Siemens exception. Lifecycle contract 2.3 fills it for the lifecycle tools;
+  decide whether these read contracts should do the same.
 - **Pre-V21 projects.** `OpenWithUpgrade`/`RetrieveWithUpgrade` behave like `Open`/`Retrieve` for V21
   artifacts; projects from V20 and older are unprobed and not opened by the server.
 - **V21.1 features not yet used:** `UserGlobalLibrary` Author/Copyright/Family/Version,
