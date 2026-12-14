@@ -31,7 +31,7 @@ public class VciReaderTests
 
         Assert.Equal(new[] { f.Workspace.Name, "EmptyFixture" }, result.Workspaces.Select(x => x.Name));
         Assert.Equal(f.Workspace.RootPath.FullName, result.Workspaces[0].RootPath);
-        Assert.Equal(new[] { 1, 0 }, result.Workspaces.Select(x => x.MappingCount));
+        Assert.Equal(new int?[] { 1, 0 }, result.Workspaces.Select(x => x.MappingCount));
         Assert.Equal(0, Assert.Single(f.Workspace.MappedObjects).GetStatusCalls);
     }
 
@@ -49,10 +49,65 @@ public class VciReaderTests
         Assert.Equal(f.Workspace.RootPath.FullName, result.Workspaces[0].RootPath);
         Assert.Null(result.Workspaces[1].RootPath);
         Assert.Equal(Path.GetFullPath(Path.GetTempPath()), result.Workspaces[2].RootPath);
-        Assert.Equal(new[] { 1, 0, 0 }, result.Workspaces.Select(x => x.MappingCount));
+        Assert.Equal(new int?[] { 1, 0, 0 }, result.Workspaces.Select(x => x.MappingCount));
         using var json = JsonDocument.Parse(WorkerJson.SerializePayload(result));
         Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("workspaces")[1].GetProperty("rootPath").ValueKind);
         Assert.Equal(0, Assert.Single(f.Workspace.MappedObjects).GetStatusCalls);
+    }
+
+    // Portal V21.1 terminates (NonRecoverableException) when it counts or enumerates the mappings of a workspace whose
+    // root drive is unavailable; the double throws the same way, so the guard must refuse before any access.
+    private static bool OnlyCAvailable(string driveRoot) => driveRoot == @"C:\";
+
+    [Fact]
+    public void ListWorkspaces_UnavailableRootDrive_SkipsTheCountWithADiagnostic()
+    {
+        var f = new Fixture();
+        f.AddMapping(f.Leaf);
+        var offline = new Workspace { Name = "OfflineFixture", RootPath = new DirectoryInfo(@"Q:\Shares\Ws") };
+        offline.MappedObjects.EnumerationFailure = new NonRecoverableException("Portal terminated");
+        f.Service.WorkspaceGroup.Workspaces.Items.Add(offline);
+
+        var result = VciReader.ListWorkspaces(f.Service, root => root == @"Q:\" ? false : Directory.Exists(root));
+
+        var listed = result.Workspaces.Single(w => w.Name == "OfflineFixture");
+        Assert.Null(listed.MappingCount);
+        Assert.Contains("drive Q: of the workspace root is not available", listed.Diagnostic);
+        Assert.Equal(1, result.Workspaces.Single(w => w.Name == f.Workspace.Name).MappingCount);
+        Assert.Null(result.Workspaces.Single(w => w.Name == f.Workspace.Name).Diagnostic);
+        Assert.Equal(0, offline.MappedObjects.EnumerationStarts);
+        using var json = JsonDocument.Parse(WorkerJson.SerializePayload(result));
+        var offlineJson = json.RootElement.GetProperty("workspaces").EnumerateArray().Single(w => w.GetProperty("name").GetString() == "OfflineFixture");
+        Assert.Equal(JsonValueKind.Null, offlineJson.GetProperty("mappingCount").ValueKind);
+        Assert.False(json.RootElement.GetProperty("workspaces")[0].TryGetProperty("diagnostic", out _));
+    }
+
+    [Fact]
+    public void ListMappings_UnavailableRootDrive_RefusesBeforeReadingMappings()
+    {
+        var f = new Fixture();
+        f.AddMapping(f.Leaf);
+        f.Workspace.RootPath = new DirectoryInfo(@"Q:\Shares\Ws");
+        f.Workspace.MappedObjects.EnumerationFailure = new NonRecoverableException("Portal terminated");
+
+        var ex = Assert.Throws<WorkerOperationException>(() => VciReader.ListMappings(f.Service, f.Project,
+            new VciQueryInfo { WorkspaceName = f.Workspace.Name }, OnlyCAvailable));
+
+        Assert.Equal(WorkerFailureCategories.WorkerOperationFailed, ex.FailureCategory);
+        Assert.Contains("is on drive Q:, which is not available on this computer", ex.Message);
+        Assert.Equal(0, f.Workspace.MappedObjects.EnumerationStarts);
+    }
+
+    [Fact]
+    public void ListMappings_MissingFolderOnAnAvailableDrive_IsReadNormally()
+    {
+        var f = new Fixture();
+        f.Workspace.RootPath = new DirectoryInfo(@"C:\Missing\Ws");
+
+        var result = VciReader.ListMappings(f.Service, f.Project, new VciQueryInfo { WorkspaceName = f.Workspace.Name }, OnlyCAvailable);
+
+        Assert.Equal(0, result.Total);
+        Assert.Equal(1, f.Workspace.MappedObjects.EnumerationStarts);
     }
 
     [Fact]

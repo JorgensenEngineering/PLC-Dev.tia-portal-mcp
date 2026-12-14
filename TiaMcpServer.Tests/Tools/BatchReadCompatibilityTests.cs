@@ -58,7 +58,7 @@ public class BatchReadCompatibilityTests
                 });
                 var text = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
                 Assert.Equal(text, CanonicalJson.Serialize(result.StructuredContent!.Value));
-                Assert.Equal(tool is "hmi_read" or "plc_read" ? "1.2" : "1.1", result.StructuredContent.Value.GetProperty("contractVersion").GetString());
+                Assert.Equal(tool is "hmi_read" or "plc_read" or "vci_read" ? "1.2" : "1.1", result.StructuredContent.Value.GetProperty("contractVersion").GetString());
                 Assert.Equal(!bound, result.IsError == true);
                 Assert.Equal(CanonicalJson.Serialize(expected.GetProperty(name)), text);
                 Assert.Equal(name == "success", result.StructuredContent.Value.GetProperty("success").GetBoolean());

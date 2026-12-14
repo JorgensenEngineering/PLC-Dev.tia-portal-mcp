@@ -12,18 +12,35 @@ using Project = Siemens.Engineering.Project;
 
 public static class VciReader
 {
-    public static VciWorkspaceListInfo ListWorkspaces(VersionControlInterface service)
+    public static VciWorkspaceListInfo ListWorkspaces(VersionControlInterface service, Func<string, bool>? directoryExists = null)
         => new VciWorkspaceListInfo
         {
-            Workspaces = service.WorkspaceGroup.Workspaces.Select(workspace => new VciWorkspaceInfo
+            Workspaces = service.WorkspaceGroup.Workspaces.Select(workspace =>
             {
-                Name = workspace.Name,
-                RootPath = WindowsPath.FullNameOf(workspace.RootPath),
-                MappingCount = workspace.MappedObjects.Count
+                var root = WindowsPath.FullNameOf(workspace.RootPath);
+                // Counting the mappings of a workspace on an unavailable drive terminates Portal V21.1.
+                var drive = VciRootAvailability.UnavailableDrive(root, directoryExists ?? Directory.Exists);
+                return new VciWorkspaceInfo
+                {
+                    Name = workspace.Name,
+                    RootPath = root,
+                    MappingCount = drive is null ? workspace.MappedObjects.Count : null,
+                    Diagnostic = drive is null ? null : VciRootAvailability.CountNotRead(drive),
+                };
             }).ToList()
         };
 
-    public static VciMappingListInfo ListMappings(VersionControlInterface service, Project project, VciQueryInfo query)
+    /// <summary>Refuses before MappedObjects is touched when the workspace root's drive is unavailable (Portal V21.1 terminates otherwise).</summary>
+    internal static void RequireAvailableRoot(Workspace workspace, Func<string, bool>? directoryExists = null)
+    {
+        var root = WindowsPath.FullNameOf(workspace.RootPath);
+        var drive = VciRootAvailability.UnavailableDrive(root, directoryExists ?? Directory.Exists);
+        if (drive is not null)
+            throw new WorkerOperationException(WorkerFailureCategories.WorkerOperationFailed, VciRootAvailability.Refusal(root!, drive));
+    }
+
+    public static VciMappingListInfo ListMappings(VersionControlInterface service, Project project, VciQueryInfo query,
+        Func<string, bool>? directoryExists = null)
     {
         var offset = query.Offset ?? 0;
         var limit = query.Limit ?? 100;
@@ -31,6 +48,7 @@ public static class VciReader
             throw new WorkerOperationException(WorkerFailureCategories.ValidationError,
                 "offset must be nonnegative and limit must be between 1 and 200.");
         var workspace = FindWorkspace(service, query.WorkspaceName);
+        RequireAvailableRoot(workspace, directoryExists);
         // Resolve the scope even when empty, but retain excluded unit/system mappings by matching paths, not expanded leaves.
         if (query.Scope is not null) VciScopeResolver.Expand(project, query.Scope);
         var mappings = workspace.MappedObjects.Select(mapping => new { Mapping = mapping, Path = MappingPath(project, mapping) })

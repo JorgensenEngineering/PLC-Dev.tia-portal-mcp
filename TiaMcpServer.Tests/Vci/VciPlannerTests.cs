@@ -38,6 +38,24 @@ public class VciPlannerTests
         Assert.Equal(0, f.Workspace.DeleteCalls);
     }
 
+    [Theory]
+    [InlineData("export")]
+    [InlineData("sync_to_workspace")]
+    [InlineData("sync_to_project")]
+    [InlineData("delete_mapping")]
+    public void UnavailableRootDrive_RefusesBeforeReadingMappings(string operation)
+    {
+        var f = new Fixture();
+        f.Workspace.RootPath = new DirectoryInfo(@"Q:\Shares\Ws");
+        f.Workspace.MappedObjects.EnumerationFailure = new NonRecoverableException("Portal terminated");
+
+        var ex = Assert.Throws<WorkerOperationException>(() => VciPlanner.Plan(f.Project, f.Write(operation), (_, _) => false, _ => false));
+
+        Assert.Equal(WorkerFailureCategories.WorkerOperationFailed, ex.FailureCategory);
+        Assert.Contains("drive Q:", ex.Message);
+        Assert.Equal(0, f.Workspace.MappedObjects.FindCalls);
+    }
+
     [Fact]
     public void Plan_HasNoCollisionEvidenceAndNeverEnumeratesFiles()
     {

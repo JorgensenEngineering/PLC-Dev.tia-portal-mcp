@@ -2,7 +2,7 @@
 
 `vci_read` is available in every access mode; `vci_write` is available in read-write and full. Both require a verified, already-open **standalone** project. Local sessions and server projects return `unsupported_capability`. These tools manage TIA Portal V21.1 VCI workspaces and mappings; they do not run Git, connect an unlinked file, or save the project automatically. Current discovery counts are **9/21/21** (read-only/read-write/full). The installed connector was not changed by the [scoped candidate acceptance](../superpowers/acceptance/reports/2026-10-16-vci-tools-live-acceptance.md).
 
-Both tools return one canonical JSON document as matching text and `structuredContent`, with typed results, explicit nulls and no nested JSON strings. `vci_read` uses `contractVersion:"1.1"` (1.1 fills `engineeringError` on failed items) and `vci_write` uses `"3.0"`. Calls contain **1–50** operations with unique, nonblank `operationId` values of at most **256 characters**. Unknown operations, missing/extra operation fields, invalid bounds, and malformed scopes fail strict validation. Effective response budgets default to **60,000 characters per value** and **180,000 per document**, and can be raised at startup through the [response size options](../guides/mcp-client-configuration.md#response-size-limits). Whole values may be omitted with narrowing guidance. Inspect `omission` and item status before treating a response as complete.
+Both tools return one canonical JSON document as matching text and `structuredContent`, with typed results, explicit nulls and no nested JSON strings. `vci_read` uses `contractVersion:"1.2"` (1.1 fills `engineeringError` on failed items; 1.2 makes `mappingCount` nullable with a `diagnostic` for an unavailable root drive) and `vci_write` uses `"3.0"`. Calls contain **1–50** operations with unique, nonblank `operationId` values of at most **256 characters**. Unknown operations, missing/extra operation fields, invalid bounds, and malformed scopes fail strict validation. Effective response budgets default to **60,000 characters per value** and **180,000 per document**, and can be raised at startup through the [response size options](../guides/mcp-client-configuration.md#response-size-limits). Whole values may be omitted with narrowing guidance. Inspect `omission` and item status before treating a response as complete.
 
 ## Reads
 
@@ -10,7 +10,7 @@ Each read item has `operationId` and `operation`; the call acts on the bound pro
 
 | Operation | Allowed fields beyond the common fields | Result |
 | --- | --- | --- |
-| `list_workspaces` | None | `workspaces[]` with `name`, nullable `rootPath`, and `mappingCount` |
+| `list_workspaces` | None | `workspaces[]` with `name`, nullable `rootPath`, and `mappingCount` (null, with a conditional `diagnostic`, when the root's drive is unavailable) |
 | `list_mappings` | Required `workspaceName`; optional `scope`, `withStatus` (default `false`), `offset` (default `0`), `limit` (default `100`, range **1–200**) | `total`, `offset`, `limit`, and `mappings[]`: relative `fileKey` (`directory`, `fileName` stem), `format`, nullable selector `path`, nullable raw `status` (`compareState`, `details`) |
 | `supported_formats` | Required `scope` naming exactly one leaf; optional `workspaceName` | `formats[]` exactly as the selected workspace's `GetSupportedFileFormats` returns them |
 
@@ -27,6 +27,18 @@ Export mirrors each leaf under `<relativeDirectory>/<owner>/<category>/<user gro
 The requested `format`, if supported by that leaf, wins (case-insensitive match, native spelling retained). Otherwise the tool uses `SimaticML` if supported, then the sole supported format. Each substitution from `format ?? "SimaticML"` increments `formatFallbacks`. PLC leaves require an explicit supported `SimaticSD` request, while a Unified script can use its sole `SimaticSD` format. The tool does not read global or workspace export settings.
 
 An effective `SimaticSD` export of an SCL safety cyclic-interrupt OB is refused when the owning CPU's Safety service uniquely associates the selected OB with a runtime group by its native FOB name and number. The item reports the affected leaf as `worker_operation_failed` without a Siemens exception type. Other leaves in the item remain eligible for processing. The observed exporter failure and ownership checks are recorded in the [V21.0 native evidence report](../superpowers/acceptance/reports/2026-12-02-vci-direct-apply-native-evidence.md). A synthetic safety runtime group's OB matching this predicate reproduced the V21 crash (`NonRecoverableException`), while TIA Portal V21.1 refused the same export, before and after a clean compile, with "Object '…' is not exportable". The guard stays: on V21.1 it changes only the refusal text, and the historical real-project OB is not re-tested on V21.1 ([ADR-0033](../adr/0033-v21-1-guard-requalification.md)).
+
+**Workspace on an unavailable drive.** TIA Portal V21.1 terminates (`NonRecoverableException`) when it counts
+or enumerates the mappings of a workspace whose root lies on a drive letter that is not available on this
+computer, for example an unmapped network drive. The crash happens inside Portal's VCI layer
+(`GetWorkspaceMappedObjects` → `HandleInvalidOperationException` → "Sequence contains no elements") and would
+take down the attached Portal. V21 reads the same mappings and only refuses `GetStatus` with "invalid file
+path". A missing folder on an available drive is read normally by both versions. So, before any mapping access,
+the worker checks the root's drive: `list_workspaces` returns `mappingCount: null` with a `diagnostic` for that
+workspace and still lists the others; `list_mappings`, write previews and `export`, `sync_to_workspace`,
+`sync_to_project` and `delete_mapping` refuse with `worker_operation_failed` naming the drive. Connect the drive
+and retry. `delete_workspace` and roots on an unreachable UNC share are not checked and untested
+([ADR-0034](../adr/0034-vci-unavailable-root-drive.md)).
 
 `rootPath` for a new workspace must be an absolute local-drive path with an existing parent. Drive roots, the user-profile root, a path inside the bound project folder, UNC/device paths, alternate data streams, traversal and reparse-point ancestors are rejected. An existing directory, including a Git repository root, is allowed. Workspace conflict protection compares **exact roots only**, case-insensitively with trailing separators ignored; nested roots are allowed. Duplicate workspace names reach Portal's native creation, whose rejection can leave a newly created empty root.
 

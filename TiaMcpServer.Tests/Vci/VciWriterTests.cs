@@ -34,6 +34,31 @@ public class VciWriterTests
         Assert.Equal(2, f.Workspace.ExportCalls.Count);
     }
 
+    [Theory]
+    [InlineData("export")]
+    [InlineData("sync_to_workspace")]
+    [InlineData("sync_to_project")]
+    [InlineData("delete_mapping")]
+    public void UnavailableRootDrive_FailsTheItemBeforeReadingMappings(string operation)
+    {
+        using var f = new Fixture();
+        f.Map(f.First);
+        f.Workspace.RootPath = new DirectoryInfo(@"Q:\Shares\Ws");
+        f.Workspace.MappedObjects.EnumerationFailure = new NonRecoverableException("Portal terminated");
+        f.Request.Operation = operation;
+
+        // Portal V21.1 terminates when it reads the mappings of a workspace on an unavailable drive.
+        var ex = Assert.Throws<WorkerOperationException>(() => VciWriter.Write(f.Portal, f.Project,
+            VciMethods.ForOperation(operation), f.Request, (_, _) => false, _ => false));
+
+        Assert.Equal(WorkerFailureCategories.WorkerOperationFailed, ex.FailureCategory);
+        Assert.Contains("drive Q:", ex.Message);
+        Assert.Null(ex.EngineeringError);
+        Assert.Equal(0, f.Workspace.MappedObjects.FindCalls);
+        Assert.Equal(0, f.Workspace.MappedObjects.EnumerationStarts);
+        Assert.Empty(f.Workspace.ExportCalls);
+    }
+
     [Fact]
     public void ExportLeafTargetInvocation_IsEngineeringRejectedWithEvidenceAndContinues()
     {

@@ -866,9 +866,12 @@ single-trace memory-return condition not met. No traversal-saving performance cl
 ### VCI reads and writes
 
 `VciReadCatalog` and `VciWriteCatalog` validate separate strict per-operation fields. Reads use
-contract `1.1` and writes use `3.0`, with canonical delivery, typed worker payload decoding and effective
+contract `1.2` and writes use `3.0`, with canonical delivery, typed worker payload decoding and effective
 response budgets. The worker's `VciScopeResolver` expands Device-rooted PLC and Unified HMI selectors to
 leaves; it resolves HMI mapping paths through Device, `HmiSoftware` and `ScriptModule` ownership.
+Before any `MappedObjects` access, `VciReader.RequireAvailableRoot` (and the per-workspace count in
+`ListWorkspaces`) checks the workspace root's drive through `VciRootAvailability`: Portal V21.1 terminates
+when it counts or enumerates the mappings of a workspace on an unavailable drive (ADR-0034).
 Live Openness identities use `object.Equals`; ambiguous or unreadable owners never become guessed
 selectors. The public VCI capability is standalone-only: reads and `vci_plan` enter through
 `WithEngineeringRoot`, while all six writes use `WithActiveContext` for Portal access during import.
