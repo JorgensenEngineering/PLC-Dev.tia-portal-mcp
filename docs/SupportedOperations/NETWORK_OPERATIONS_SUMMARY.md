@@ -2,7 +2,7 @@
 
 `network_write` uses contract **3.0**, and `network_read` remains **1.0**. Apply resolves each item
 against current engineering objects. Preview uses one descriptive hardware snapshot. Installed
-TIA Portal V21 acceptance for contract 3.0 is pending. The
+TIA Portal V21.1 acceptance for contract 3.0 is pending. The
 [2026-10-29 acceptance report](../superpowers/acceptance/reports/2026-10-29-network-write-native-rejections-live-verification.md)
 records 17 expected outcomes for the installed contract 2.0 candidate `75c0568`, with its provenance,
 timing, restoration and coverage limits. Older dated evidence applies to its recorded source and contract.

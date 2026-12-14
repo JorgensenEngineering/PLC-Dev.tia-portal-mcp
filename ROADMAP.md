@@ -1,8 +1,8 @@
 # Roadmap
 
-> Directional roadmap, not a release schedule. Priorities may change as Siemens TIA Portal V21 capabilities, licensing, and real-project validation are confirmed.
+> Directional roadmap, not a release schedule. Priorities may change as Siemens TIA Portal V21.1 capabilities, licensing, and real-project validation are confirmed.
 
-- **Maintain a reliable and safe foundation** — keep lifecycle operations, diagnostics, error handling, packaging, documentation, and live TIA Portal V21 acceptance evidence dependable.
+- **Maintain a reliable and safe foundation** — keep lifecycle operations, diagnostics, error handling, packaging, documentation, and live TIA Portal V21.1 acceptance evidence dependable.
 - **Complete live Openness validation** — resolve remaining hardware-gated API questions and add guarded transaction, exclusive-access, event, and diagnostic capabilities where V21 support is verified.
 - **Evolve PLC source exchange** — introduce practical source formats for UDTs, data blocks, and SCL, then assess graphical LAD/FBD editing through real round trips; XML remains the compatibility fallback.
 - **Broaden engineering data exchange** — add generic SimaticML, project graphics, CAx AutomationML, and project-text import/export workflows.

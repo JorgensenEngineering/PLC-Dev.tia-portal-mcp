@@ -14,11 +14,11 @@ reference stubs and running the default test suite also work on Linux and macOS;
 
 ### Stub vs. real TIA Portal
 
-Most code in this project (the MCP host, contracts, tests, docs) can be developed and tested with compile-time reference stubs, without TIA Portal installed. The build system falls back to `ref/` stubs automatically when a local TIA Portal V21 installation is not found.
+Most code in this project (the MCP host, contracts, tests, docs) can be developed and tested with compile-time reference stubs, without TIA Portal installed. The build system falls back to `ref/` stubs automatically when a local TIA Portal V21.1 installation is not found.
 
 **If you are modifying or testing:**
 - Host code (`TiaMcpServer/`), contracts (`TiaMcpServer.Contracts/`), tests (`TiaMcpServer.Tests/`), or docs → you can use the stub build; no TIA Portal installation needed.
-- Openness worker code (`TiaMcpServer.OpennessWorker/`) → you need a real TIA Portal V21 installation with Openness enabled to verify end-to-end behavior.
+- Openness worker code (`TiaMcpServer.OpennessWorker/`) → you need a real TIA Portal V21.1 installation with Openness enabled to verify end-to-end behavior.
 
 External contributors without a TIA Portal license can develop and test host/contract/test changes using the stub build. The maintainer will verify any OpennessWorker changes with a real installation before merging.
 
@@ -134,7 +134,7 @@ builds the solution against the reference stubs, runs the test suite with scoped
 when line coverage drops below 80%. CI has no TIA Portal installation, so it never exercises the
 Openness worker against the real API.
 
-For changes to `TiaMcpServer.OpennessWorker`, ideally test against a real TIA Portal V21
+For changes to `TiaMcpServer.OpennessWorker`, ideally test against a real TIA Portal V21.1
 installation. The pull request template asks whether you did, or whether the change was tested on
 the stub build only.
 
@@ -143,12 +143,12 @@ the stub build only.
 1. Fork the repository and push your branch.
 2. Open a pull request against `main`, with a title in the commit message format above.
 3. Fill in the pull request template: what changed and why, how it was verified (including
-   whether it was tested against a real TIA Portal V21 installation or the stub build only), and
+   whether it was tested against a real TIA Portal V21.1 installation or the stub build only), and
    its impact on tool contracts, write safety, and documentation.
 
 Area labels are added automatically from the paths the pull request changes. A pull request
 labeled `area: worker` touches code that runs in the Openness worker and is verified on a real
-TIA Portal V21 installation before merge.
+TIA Portal V21.1 installation before merge.
 
 ## Reporting bugs or requesting features
 

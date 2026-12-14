@@ -56,7 +56,7 @@ pwsh -NoProfile -File scripts/verify-reference-stubs.ps1 -Configuration Release 
 ```
 
 `-Update` replaces only the three known reference DLLs after validation. Both retain their Siemens
-assembly simple names, version `21.0.0.0`, and public-key token `29bfe5fdf4ba5d3b` through
+assembly simple names, version `21.1.0.0`, and public-key token `29bfe5fdf4ba5d3b` through
 `reference-stubs/Siemens.Engineering.PublicKey.snk`, a public-only key used for delay signing.
 No private Siemens key or proprietary implementation is present; these compile aids must never
 be loaded at runtime.
