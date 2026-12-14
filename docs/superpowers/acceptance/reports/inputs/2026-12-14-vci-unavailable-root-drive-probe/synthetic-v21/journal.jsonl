@@ -1,0 +1,36 @@
+{"utc":"2026-12-14T10:47:11.6711826+00:00","case":"S0-environment","step":"loaded Openness identity","nativeOk":true,"elapsedMs":0,"result":{"api":"V21","base":"Siemens.Engineering.Base, Version=21.0.0.0, Culture=neutral, PublicKeyToken=29bfe5fdf4ba5d3b"}}
+{"utc":"2026-12-14T10:48:05.7245224+00:00","case":"S1-fixture","step":"start own V21 Portal WithoutUserInterface","nativeOk":true,"elapsedMs":54049,"result":"Siemens.Engineering.TiaPortal"}
+{"utc":"2026-12-14T10:48:15.6702131+00:00","case":"S1-fixture","step":"Projects.Create","nativeOk":true,"elapsedMs":9929,"result":"Siemens.Engineering.Project"}
+{"utc":"2026-12-14T10:48:39.4342396+00:00","case":"S1-fixture","step":"HardwareCatalog.Find 6ES7 513-1AM03-0AB0","nativeOk":true,"elapsedMs":23523,"result":"System.Collections.Generic.List`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]"}
+{"utc":"2026-12-14T10:48:52.3670050+00:00","case":"S1-fixture","step":"Devices.CreateWithItem OrderNumber:6ES7 513-1AM03-0AB0/V4.1","nativeOk":true,"elapsedMs":12941,"result":"Siemens.Engineering.HW.DeviceImpl"}
+{"utc":"2026-12-14T10:48:53.1334930+00:00","case":"S1-fixture","step":"TagTables.Create ProbeTags with one tag","nativeOk":true,"elapsedMs":513,"result":"Siemens.Engineering.SW.Tags.PlcTagTable"}
+{"utc":"2026-12-14T10:48:58.3279705+00:00","case":"S1-fixture","step":"PlcSoftware ICompilable.Compile()","nativeOk":true,"elapsedMs":5183,"result":"Success"}
+{"utc":"2026-12-14T10:48:59.2573973+00:00","case":"S1-fixture","step":"Workspaces.Create ProbeWs","nativeOk":true,"elapsedMs":859,"result":"Siemens.Engineering.VersionControl.Workspace"}
+{"utc":"2026-12-14T10:49:02.6172170+00:00","case":"S1-fixture","step":"ExportObject(ProbeTags, \\PLC tags, SimaticML)","nativeOk":true,"elapsedMs":3361,"result":"returned"}
+{"utc":"2026-12-14T10:49:02.8720339+00:00","case":"S1-fixture","step":"Workspaces.Find ProbeWs","nativeOk":true,"elapsedMs":258,"result":"Siemens.Engineering.VersionControl.Workspace"}
+{"utc":"2026-12-14T10:49:02.8880625+00:00","case":"S1-fixture","step":"MappedObjects.Count","nativeOk":true,"elapsedMs":15,"result":"System.Int32"}
+{"utc":"2026-12-14T10:49:02.9037257+00:00","case":"S1-fixture","step":"MappedObjects enumeration","nativeOk":true,"elapsedMs":8,"result":"System.Collections.Generic.List`1[[Siemens.Engineering.VersionControl.MappedObject, Siemens.Engineering.Base, Version=21.0.0.0, Culture=neutral, PublicKeyToken=29bfe5fdf4ba5d3b]]"}
+{"utc":"2026-12-14T10:49:03.1116302+00:00","case":"S1-fixture","step":"Project.Save()","nativeOk":true,"elapsedMs":162}
+{"utc":"2026-12-14T10:49:03.8153139+00:00","case":"S1-fixture","step":"Project.Close","nativeOk":true,"elapsedMs":696}
+{"utc":"2026-12-14T10:49:04.3057372+00:00","case":"S1-fixture","step":"dispose own Portal","nativeOk":true,"elapsedMs":494}
+{"utc":"2026-12-14T10:49:10.1650492+00:00","case":"R1-file-missing","step":"start own V21 Portal WithoutUserInterface","nativeOk":true,"elapsedMs":5866,"result":"Siemens.Engineering.TiaPortal"}
+{"utc":"2026-12-14T10:49:17.7010071+00:00","case":"R1-file-missing","step":"Projects.Open","nativeOk":true,"elapsedMs":7521,"result":"Siemens.Engineering.Project"}
+{"utc":"2026-12-14T10:49:17.8036525+00:00","case":"R1-file-missing","step":"Workspaces.Find ProbeWs","nativeOk":true,"elapsedMs":116,"result":"Siemens.Engineering.VersionControl.Workspace"}
+{"utc":"2026-12-14T10:49:18.1852077+00:00","case":"R1-file-missing","step":"MappedObjects.Count","nativeOk":true,"elapsedMs":381,"result":"System.Int32"}
+{"utc":"2026-12-14T10:49:18.2494290+00:00","case":"R1-file-missing","step":"MappedObjects enumeration","nativeOk":true,"elapsedMs":55,"result":"System.Collections.Generic.List`1[[Siemens.Engineering.VersionControl.MappedObject, Siemens.Engineering.Base, Version=21.0.0.0, Culture=neutral, PublicKeyToken=29bfe5fdf4ba5d3b]]"}
+{"utc":"2026-12-14T10:49:19.5312418+00:00","case":"R1-file-missing","step":"Project.Close (no save)","nativeOk":true,"elapsedMs":550}
+{"utc":"2026-12-14T10:49:19.5629918+00:00","case":"R1-file-missing","step":"dispose own Portal","nativeOk":true,"elapsedMs":22}
+{"utc":"2026-12-14T10:49:25.5929203+00:00","case":"R2-root-missing","step":"start own V21 Portal WithoutUserInterface","nativeOk":true,"elapsedMs":6029,"result":"Siemens.Engineering.TiaPortal"}
+{"utc":"2026-12-14T10:49:32.9033199+00:00","case":"R2-root-missing","step":"Projects.Open","nativeOk":true,"elapsedMs":7322,"result":"Siemens.Engineering.Project"}
+{"utc":"2026-12-14T10:49:33.0320598+00:00","case":"R2-root-missing","step":"Workspaces.Find ProbeWs","nativeOk":true,"elapsedMs":122,"result":"Siemens.Engineering.VersionControl.Workspace"}
+{"utc":"2026-12-14T10:49:33.3814657+00:00","case":"R2-root-missing","step":"MappedObjects.Count","nativeOk":true,"elapsedMs":339,"result":"System.Int32"}
+{"utc":"2026-12-14T10:49:33.4451009+00:00","case":"R2-root-missing","step":"MappedObjects enumeration","nativeOk":true,"elapsedMs":75,"result":"System.Collections.Generic.List`1[[Siemens.Engineering.VersionControl.MappedObject, Siemens.Engineering.Base, Version=21.0.0.0, Culture=neutral, PublicKeyToken=29bfe5fdf4ba5d3b]]"}
+{"utc":"2026-12-14T10:49:35.0306720+00:00","case":"R2-root-missing","step":"Project.Close (no save)","nativeOk":true,"elapsedMs":787}
+{"utc":"2026-12-14T10:49:35.0466584+00:00","case":"R2-root-missing","step":"dispose own Portal","nativeOk":true,"elapsedMs":24}
+{"utc":"2026-12-14T10:49:41.1706438+00:00","case":"R3-restored","step":"start own V21 Portal WithoutUserInterface","nativeOk":true,"elapsedMs":6115,"result":"Siemens.Engineering.TiaPortal"}
+{"utc":"2026-12-14T10:49:48.4441464+00:00","case":"R3-restored","step":"Projects.Open","nativeOk":true,"elapsedMs":7267,"result":"Siemens.Engineering.Project"}
+{"utc":"2026-12-14T10:49:48.5699843+00:00","case":"R3-restored","step":"Workspaces.Find ProbeWs","nativeOk":true,"elapsedMs":140,"result":"Siemens.Engineering.VersionControl.Workspace"}
+{"utc":"2026-12-14T10:49:49.9433726+00:00","case":"R3-restored","step":"MappedObjects.Count","nativeOk":true,"elapsedMs":1368,"result":"System.Int32"}
+{"utc":"2026-12-14T10:49:49.9915523+00:00","case":"R3-restored","step":"MappedObjects enumeration","nativeOk":true,"elapsedMs":48,"result":"System.Collections.Generic.List`1[[Siemens.Engineering.VersionControl.MappedObject, Siemens.Engineering.Base, Version=21.0.0.0, Culture=neutral, PublicKeyToken=29bfe5fdf4ba5d3b]]"}
+{"utc":"2026-12-14T10:49:51.7567232+00:00","case":"R3-restored","step":"Project.Close (no save)","nativeOk":true,"elapsedMs":832}
+{"utc":"2026-12-14T10:49:52.3692036+00:00","case":"R3-restored","step":"dispose own Portal","nativeOk":true,"elapsedMs":617}

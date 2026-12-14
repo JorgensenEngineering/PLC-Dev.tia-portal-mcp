@@ -1,0 +1,1 @@
+{"S1-baseline":{"count":1,"enumerated":1,"status":[{"compareState":"Equal","details":"None"}]},"D1-drive-unreachable":{"driveExists":false,"result":{"count":null,"enumerated":null,"status":null}},"D2-drive-restored":{"driveExists":true,"result":{"count":1,"enumerated":1,"status":[{"compareState":"Equal","details":"None"}]}},"driveRemovedAtEnd":true}

@@ -1,0 +1,35 @@
+{
+  "source": "TIA Portal V21.1 (2101.0.147.1) diagnostic report, Reason=\"Openness\", written when the probe Portal terminated during Workspace.MappedObjects enumeration on the migrated copy",
+  "exception": [
+    {
+      "kind": "Message",
+      "value": "Sequence contains no elements"
+    },
+    {
+      "kind": "Type",
+      "value": "System.InvalidOperationException"
+    },
+    {
+      "kind": "Message",
+      "value": "No exception expected in this code path."
+    },
+    {
+      "kind": "Type",
+      "value": "System.InvalidOperationException"
+    }
+  ],
+  "topFrames": [
+    "System.Linq.Enumerable.First(IEnumerable`1 source)",
+    "Siemens.Automation.Vci.Openness.OpennessUtilityHelper.CreateMappedWorkspaceObjectBrowsable(IWorkspaceEntry workspaceEntry, IBrowsable workspaceEntryBrowsable, IBrowsable parentBrowsable, DirectoryInfo directoryInfo, IndividualObjectCompareResult individualObjectCompareResult)",
+    "Siemens.Automation.Vci.Openness.ProjectNavigationExtensionProvider.HandleInvalidOperationException(IWorkspaceEntry workspaceEntry, IBrowsable parentBrowsable, IBrowsable workspaceEntryBrowsable, String rootPath)",
+    "Siemens.Automation.Vci.Openness.ProjectNavigationExtensionProvider.GetWorkspaceMappedObjects(IBrowsable parent)",
+    "Siemens.Automation.Vci.Openness.ProjectNavigationExtensionProvider.GetChildren(IBrowsable parent, String[] relationNames, IBrowsingFilter filter, IBrowsingSorter sorter, BrowsableCollectionBehavior collectionBehavior)",
+    "Siemens.Automation.Openness.Mapper.BrowsableCollectionProvider.GetBrowsableCollection(IBrowsable browsable, IWorkingContext workingContext, IRelationDlc relationDlc, BrowsableCollectionBehavior browsableCollectionBehavior)",
+    "Siemens.Automation.Openness.Mapper.BrowsableCollectionProvider.GetBrowsableCollection(IBrowsable browsable, IWorkingContext workingContext, IRelationDlc relationDlc, BrowsableCollectionBehavior browsableCollectionBehavior)",
+    "Siemens.Automation.Openness.Mapper.Composition.GetBrowsableCollection()",
+    "Siemens.Automation.Openness.Mapper.Collection.get_BrowsableCollectionDisposer()",
+    "Siemens.Automation.Openness.Mapper.Collection.get_Count()",
+    "Siemens.Automation.Openness.Mapper.SegmentMapper+ErrorHandler.Siemens.Automation.Openness.Mapper.IErrorHandler.RecoverableErrorHandler(Func`1 func, Func`1 memberName, Func`1 typeName)",
+    "Siemens.Automation.Openness.Mapper.Collection.Siemens.Automation.Openness.Mapper.Internal.ICollection.get_Count()"
+  ]
+}
