@@ -17,7 +17,7 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
 {
     public string ToolName => item.Operation;
     /// <summary>2.1 adds save_project saveAsNewVersion and the V21-project guards (ADR-0031).</summary>
-    public string ContractVersion => "2.2";
+    public string ContractVersion => "2.3";
     public bool ConfirmsEveryCall => true;
     public bool PlansBeforeApply(IReadOnlyList<LifecycleWriteItem> items) => false;
 
@@ -461,6 +461,16 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
                 warnings.RemoveAt(largest.index);
                 warnings[^1] = $"{++omittedWarnings} warning entries were omitted to fit the lifecycle response budget.";
             }
+        }
+        if (CanonicalJson.Serialize(response).Length > StructuredOperationBatchPayloadBudget.MaxDocumentChars
+            && (result?.Failure?.EngineeringError is not null || verification?.Failure?.EngineeringError is not null))
+        {
+            // Whole engineeringError values go before messages are shortened; category and message stay.
+            result = result?.Failure is { EngineeringError: not null } failed ? result with { Failure = failed with { EngineeringError = null } } : result;
+            verification = verification?.Failure is { EngineeringError: not null } unverified
+                ? verification with { Failure = unverified with { EngineeringError = null } } : verification;
+            warnings.Add("The Siemens engineeringError details were omitted to fit the lifecycle response budget; the failure category and message are retained.");
+            response = response with { Result = result, Verification = verification };
         }
         if (CanonicalJson.Serialize(response).Length > StructuredOperationBatchPayloadBudget.MaxDocumentChars)
         {

@@ -151,6 +151,44 @@ public sealed class LifecycleResponseBudgetTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
+    [Fact]
+    public void OversizedEngineeringError_IsOmittedBeforeTheFailureMessageIsShortened()
+    {
+        var item = new LifecycleWriteItem("save_project");
+        using var client = new OpennessWorkerClient(new ProjectSessionBinding(null), accessPolicy: new(McpAccessMode.Full));
+        var domain = new LifecycleWriteDomain(client, item);
+        var error = new EngineeringErrorInfo
+        {
+            Type = "Siemens.Engineering.EngineeringTargetInvocationException",
+            Message = new string('e', StructuredOperationBatchPayloadBudget.MaxDocumentChars),
+        };
+        domain.Project(item, new WorkerCallResult(false, string.Empty, "Portal refused the save.",
+            WorkerFailureCategories.WorkerOperationFailed, Array.Empty<string>()) { EngineeringError = error });
+        var report = new WriteReport<LifecycleEffects, StandaloneToolOutcome<ProjectStatusInfo>>(
+            WritePhases.Applied, false, null, Array.Empty<string>(), Array.Empty<WriteGuardReport>(),
+            Array.Empty<WriteEffect<LifecycleEffects>>(), null, null);
+
+        var response = domain.Compose(report);
+
+        Assert.True(CanonicalJson.Serialize(response).Length <= StructuredOperationBatchPayloadBudget.MaxDocumentChars);
+        var failure = Assert.IsType<StructuredOperationFailure>(response.Result!.Failure);
+        Assert.Null(failure.EngineeringError);
+        Assert.Equal("Portal refused the save.", failure.Message);
+        Assert.Equal(WorkerFailureCategories.WorkerOperationFailed, failure.Category);
+        Assert.Contains(response.Warnings, warning => warning.Contains("engineeringError details were omitted", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void EngineeringError_TravelsWithLifecycleFailures()
+    {
+        var error = new EngineeringErrorInfo { Type = "Siemens.Engineering.EngineeringProjectVersionException", Message = "refused" };
+        var failure = LifecyclePayloadContract.Failure(new WorkerCallResult(false, string.Empty, "refused",
+            WorkerFailureCategories.WorkerOperationFailed, Array.Empty<string>()) { EngineeringError = error });
+        Assert.Same(error, failure.EngineeringError);
+        Assert.Null(LifecyclePayloadContract.Failure(new WorkerCallResult(false, string.Empty, "lost",
+            WorkerFailureCategories.PortalLost, Array.Empty<string>())).EngineeringError);
+    }
+
     private sealed class Audit : IWriteAuditSink
     {
         public List<WriteAuditRecord> Records { get; } = new();

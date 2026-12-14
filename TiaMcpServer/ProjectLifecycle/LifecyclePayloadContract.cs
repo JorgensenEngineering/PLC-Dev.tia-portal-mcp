@@ -90,9 +90,13 @@ public static class LifecyclePayloadContract
         }
     }
 
+    /// <summary>
+    /// A failed lifecycle mutation or verification read. The worker's typed Siemens exception, when one caused
+    /// the failure, travels as the conditional engineeringError, as for the item-based write tools.
+    /// </summary>
     public static StructuredOperationFailure Failure(WorkerCallResult result)
         => new(result.FailureCategory ?? WorkerFailureCategories.WorkerOperationFailed,
-            result.Error ?? "The lifecycle worker operation failed.");
+            result.Error ?? "The lifecycle worker operation failed.", EngineeringError: result.EngineeringError);
 
     public static StandaloneToolOutcome<T> Failed<T>(WorkerCallResult result) where T : class
         => new(OperationBatchStatus.Failed, null, Failure(result), null);

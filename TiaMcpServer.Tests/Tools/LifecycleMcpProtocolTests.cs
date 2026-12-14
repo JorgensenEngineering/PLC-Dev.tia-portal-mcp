@@ -88,7 +88,7 @@ public sealed class LifecycleMcpProtocolTests
         Assert.Equal(applies, document.GetProperty("success").GetBoolean());
         Assert.Equal(!applies, result.IsError == true);
         Assert.Equal(applies ? "applied" : "blocked", document.GetProperty("phase").GetString());
-        Assert.Equal("2.2", document.GetProperty("contractVersion").GetString());
+        Assert.Equal("2.3", document.GetProperty("contractVersion").GetString());
         Assert.Empty(StructuredContractInspector.FindViolations(result));
         var trace = requests.Methods();
         var methods = trace.Skip(traceStart).Where(method => method != "hello").ToArray();
@@ -416,6 +416,8 @@ public sealed class LifecycleMcpProtocolTests
         var failure = document.GetProperty("result").GetProperty("failure");
         Assert.Equal(WorkerFailureCategories.WorkerOperationFailed, failure.GetProperty("category").GetString());
         Assert.Contains("A project directory that already exists cannot be saved", failure.GetProperty("message").GetString());
+        Assert.Equal("Siemens.Engineering.EngineeringTargetInvocationException",
+            failure.GetProperty("engineeringError").GetProperty("type").GetString());
         Assert.Contains("archive_project", requests.Methods().Skip(traceStart));
         Assert.Equal(fixture.SourcePath, Assert.Single(Directory.EnumerateFileSystemEntries(sourceDirectory)));
     }
