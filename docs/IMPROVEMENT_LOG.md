@@ -39,8 +39,9 @@ From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
   {category, message}` shape. Add it when the tree moves to the shared envelope in its next major contract.
 - **Pre-V21 projects: remaining gaps.** `open_project` `upgrade:true` opens V20-and-older projects as an upgraded
   copy ([ADR-0035](adr/0035-explicit-pre-v21-project-upgrade.md)); only the native calls on V18 and V20 sources are
-  probed. Open: a live MCP acceptance run of `open_project` `upgrade:true` (preview, read-write confirmation,
-  apply, save, the 60-minute timeout path); a second collision (`<folder>_V21_1_1` also taken); versions other than
+  probed, and the MCP path is checked live with a 10 MB V18 project
+  ([report](superpowers/acceptance/reports/2026-12-15-pre-v21-open-upgrade-live.md)). Open: an MCP run with a large project and the
+  60-minute timeout path; a second collision (`<folder>_V21_1_1` also taken); versions other than
   V18 and V20, including ones Portal cannot upgrade directly; UMAC-protected projects and missing products;
   global libraries of V20 and older (`GlobalLibraries.OpenWithUpgrade`, `RetrieveWithUpgrade` for
   `retrieve_global`); project archives (`RetrieveWithUpgrade`; the server has no project retrieve tool).

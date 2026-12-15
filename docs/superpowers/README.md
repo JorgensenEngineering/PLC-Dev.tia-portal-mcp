@@ -27,6 +27,7 @@ The PR 5 and PR 6 safety-scope reports (2026-09-05/06) qualified token-bound sna
 
 | Date | Document |
 | --- | --- |
+| 2026-12-15 | [Pre-V21 projects: open_project upgrade:true through the MCP server on a headless V21.1 Portal (V18 project, preview, read-write confirmation, apply, save, suffixed copy)](acceptance/reports/2026-12-15-pre-v21-open-upgrade-live.md) |
 | 2026-12-14 | [VCI workspace on an unavailable drive: Portal V21.1 crash on mapping count/enumeration, root cause, and the server guard checked live](acceptance/reports/2026-12-14-vci-unavailable-root-drive.md) |
 | 2026-12-11 | [Guard re-qualification on V21.1: archive containment retired; tag and subnet rename read-backs and the VCI SimaticSD guard kept, with a V21 control](acceptance/reports/2026-12-11-guard-requalification.md) |
 | 2026-12-11 | [V21 global libraries (M4): explicit V21.1 upgrade on save_global, refused saves with remediation, preview guards, unchanged archive naming](acceptance/reports/2026-12-11-legacy-al21-live.md) |

@@ -322,12 +322,14 @@ TIA Portal V21.1 refuses to `Open` a project of V20 or older ("Compatibility err
 software product of the same version"). The server refuses such a file before Portal with `validation_error`
 unless `open_project` has `upgrade:true`; `upgrade` with a V21/V21.1 project or a local-session file is a
 `validation_error` too. A pre-V21 project file is any `.apNN` or `.apNN_M` with NN below 21; whether Portal can
-upgrade a given version is Portal's decision. Only V18 and V20 sources are qualified.
+upgrade a given version is Portal's decision. Only V18 and V20 sources are qualified natively, and the MCP path
+with a V18 project ([live report](../superpowers/acceptance/reports/2026-12-15-pre-v21-open-upgrade-live.md)).
 
 With `upgrade:true` the worker calls `Projects.OpenWithUpgrade`. Portal writes the upgraded copy into a new
 sibling of the source **folder**, named after that folder: `<parent>\<folder>_V21_1\<folder>_V21_1.ap21_1`, or
 `<folder>_V21_1_1` when `<folder>_V21_1` already exists, which Portal leaves untouched. It also writes a backup
-folder and an upgrade log into `<parent>` and log files under `<folder>\Logs`; the source project file is kept.
+folder into `<parent>` (for some projects also an upgrade log) and log files under `<folder>\Logs`; the source
+project file is kept.
 The copy is opened and the session binds to it, as for `save_project_as`. The worker adopts the returned
 project only if it is an existing `.ap21_1` file in a sibling folder whose name starts with `<folder>_V21_1`;
 otherwise it fails `postcondition_failed` with the copy left open in Portal, and the host refuses to bind
@@ -338,8 +340,8 @@ While it is free, `destinationProjectPath` is the predicted copy; otherwise it i
 suffixed folder. Info guards describe the copy (`project_upgrade_creates_copy`) and an occupied folder name
 (`project_upgrade_destination_exists`); there is no acknowledge or block guard for the upgrade itself.
 
-Observed upgrades took 3 minutes for 126 MB and 12–13 minutes for 1.4 GB and grew the folder to about 2.6 times the
-source size. The upgrading request therefore waits up to 60 minutes regardless of `--worker-timeout-minutes`; set
+Observed upgrades took under a minute for 10 MB, 3 minutes for 126 MB and 12–13 minutes for 1.4 GB and grew the
+folder to about 2.6 times the source size. The upgrading request therefore waits up to 60 minutes regardless of `--worker-timeout-minutes`; set
 the MCP client's tool timeout above that. If it still times out, the worker is restarted and the binding
 invalidated while Portal may still be upgrading: inspect Portal and the parent folder, then `bind_project` to the
 opened copy. The copy may open modified (the V18 source did); save it with `save_project`. Global libraries,
@@ -444,7 +446,7 @@ possible mutation before deciding whether to request another preview or submit a
 | `project_version_upgrade` | `save_project` with `saveAsNewVersion:true` on a changed (or unknown-state) V21 project: Portal replaces `.ap21` with `.ap21_1` and V21 can no longer open it. | `acknowledge` |
 | `project_save_requires_upgrade` | Save, close-with-save or archive-with-save of a changed V21 project without the opt-in: Portal will refuse. | `info` |
 | `save_as_creates_v21_1_copy` | `save_project_as` of a V21 project writes a V21.1 copy. | `info` |
-| `project_upgrade_creates_copy` | `open_project` with `upgrade:true`: Portal writes an upgraded copy next to the source folder, with a backup folder, an upgrade log and source-folder logs; the source is kept. | `info` |
+| `project_upgrade_creates_copy` | `open_project` with `upgrade:true`: Portal writes an upgraded copy next to the source folder, with a backup folder (for some projects also an upgrade log) and source-folder logs; the source is kept. | `info` |
 | `project_upgrade_destination_exists` | `open_project` with `upgrade:true` while `<folder>_V21_1` exists: Portal writes a suffixed folder instead. | `info` |
 
 Info guards appear in warnings; block guards cannot be overridden in any mode. Every actual

@@ -38,10 +38,13 @@ timeout with a warning (a timeout mid-upgrade leaves Portal's state unknown and 
 - Users can open V18/V20 projects without the Portal UI; the binding follows the copy, as for `save_project_as`.
 - The one-timeout-per-request rule has a single exception: an upgrading `open_project`. MCP clients need a tool
   timeout above 60 minutes for large upgrades.
-- Only V18 and V20 sources are qualified. Global libraries (`.al18`/`.al20`), archives (`RetrieveWithUpgrade`),
-  UMAC-protected projects and other versions are unprobed and stay refused or unqualified.
+- Only V18 and V20 sources are qualified natively; the MCP path is qualified live with a V18 project. Portal
+  wrote no upgrade log for that small project, so the log is project-dependent.
+- Global libraries (`.al18`/`.al20`), archives (`RetrieveWithUpgrade`), UMAC-protected projects and other versions
+  are unprobed and stay refused or unqualified.
 
 ## Evidence
 
+- [Live MCP acceptance](../superpowers/acceptance/reports/2026-12-15-pre-v21-open-upgrade-live.md).
 - [Raw probe evidence](../superpowers/acceptance/reports/inputs/2026-12-14-pre-v21-upgrade-probe/README.md); probe
   source `scripts/probes/pre-v21-upgrade/`.

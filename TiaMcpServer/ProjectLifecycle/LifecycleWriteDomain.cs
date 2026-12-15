@@ -66,7 +66,7 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
         new WriteGuardDefinition("project_version_upgrade", WriteGuardSeverities.Acknowledge, "Saving upgrades the V21 project to the TIA Portal V21.1 format; Portal replaces the " + EngineeringFileExtensions.LegacyProject + " file with " + EngineeringFileExtensions.Project + " and V21 can no longer open it."),
         new WriteGuardDefinition("project_save_requires_upgrade", WriteGuardSeverities.Info, "TIA Portal V21.1 refuses to save changes to a V21 project unless save_project upgrades it with saveAsNewVersion:true."),
         new WriteGuardDefinition("save_as_creates_v21_1_copy", WriteGuardSeverities.Info, "The copy of a V21 project is written in the TIA Portal V21.1 format; the source stays a V21 project."),
-        new WriteGuardDefinition("project_upgrade_creates_copy", WriteGuardSeverities.Info, "Opening a pre-V21 project upgrades a copy: TIA Portal V21.1 writes it into a new folder next to the source folder, with a backup folder and an upgrade log there and log files in the source folder; the source project file is kept."),
+        new WriteGuardDefinition("project_upgrade_creates_copy", WriteGuardSeverities.Info, "Opening a pre-V21 project upgrades a copy: TIA Portal V21.1 writes it into a new folder next to the source folder, with a backup folder there (for some projects also an upgrade log) and log files in the source folder; the source project file is kept."),
         new WriteGuardDefinition("project_upgrade_destination_exists", WriteGuardSeverities.Info, "The folder the upgraded copy is named after already exists; TIA Portal does not overwrite it and writes a suffixed folder.")
     });
 
@@ -305,9 +305,9 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
         guards.Add(new("project_upgrade_creates_copy", item.OperationId,
             $"Opening upgrades a copy of pre-V21 project '{Execution.DestinationPath}': TIA Portal V21.1 writes "
             + (effect.DestinationProjectPath is null ? "it into a new suffixed folder" : $"'{effect.DestinationProjectPath}'")
-            + $", a backup folder and an upgrade log in '{parent}', and log files under the source folder's Logs folder. "
-            + "The source project file is kept and the session binds to the copy. Observed upgrades took 3 minutes for 126 MB "
-            + "and 12-13 minutes for 1.4 GB and needed about 2.6 times the source size on disk; this call waits up to 60 minutes."));
+            + $", a backup folder (for some projects also an upgrade log) in '{parent}', and log files under the source folder's Logs folder. "
+            + "The source project file is kept and the session binds to the copy. Observed upgrades took under a minute for 10 MB, "
+            + "3 minutes for 126 MB and 12-13 minutes for 1.4 GB and needed about 2.6 times the source size on disk; this call waits up to 60 minutes."));
         if (effect.TargetExists)
             guards.Add(new("project_upgrade_destination_exists", item.OperationId,
                 $"'{effect.DestinationDirectory}' already exists. TIA Portal does not overwrite it and writes the copy into a "

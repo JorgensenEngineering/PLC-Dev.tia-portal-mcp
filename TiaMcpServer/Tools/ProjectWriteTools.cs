@@ -29,8 +29,8 @@ public class ProjectWriteTools
         [Description("Allow rebinding from the currently bound project.")] bool forceRebind = false,
         [Description("Open " + EngineeringFileExtensions.PreV21ProjectText + " by upgrading a copy to the V21.1 format "
             + "(Projects.OpenWithUpgrade). TIA Portal writes the copy into a new folder next to the source folder, named after it "
-            + "with " + ProjectUpgrade.FolderSuffix + " (a further _1 when that folder exists), adds a backup folder and an upgrade log "
-            + "there and log files in the source folder, and keeps the source project file; the session binds to the copy. "
+            + "with " + ProjectUpgrade.FolderSuffix + " (a further _1 when that folder exists), adds a backup folder there (for some "
+            + "projects also an upgrade log) and log files in the source folder, and keeps the source project file; the session binds to the copy. "
             + "The upgrade can take many minutes; this call waits up to 60. Refused for V21 and V21.1 files.")] bool upgrade = false,
         [Description("Inspect effects and guards without mutation or confirmation.")] bool dryRun = false,
         McpServer? server = null, CancellationToken cancellationToken = default)
