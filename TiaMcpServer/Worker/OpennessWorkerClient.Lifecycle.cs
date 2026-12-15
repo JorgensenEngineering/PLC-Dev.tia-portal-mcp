@@ -98,9 +98,13 @@ public partial class OpennessWorkerClient
             "{}");
     }
 
-    public Task<WorkerCallResult> OpenProjectAsync(string projectPath, bool forceRebind)
+    /// <param name="upgrade">
+    /// Opens a project of TIA Portal V20 or older as an upgraded V21.1 copy (ADR-0035). The binding follows the copy
+    /// Portal returns, accepted only next to the source folder; the request waits <see cref="ProjectUpgrade.RequestTimeout"/>.
+    /// </param>
+    public Task<WorkerCallResult> OpenProjectAsync(string projectPath, bool forceRebind, bool upgrade = false)
         => ExecuteSerializedBindingOperationAsync(
-            () => OpenProjectCoreAsync(projectPath, forceRebind));
+            () => OpenProjectCoreAsync(projectPath, forceRebind, upgrade));
 
     public WorkerCallResult CheckOpenProjectBinding(string projectPath, bool forceRebind)
     {
@@ -128,7 +132,7 @@ public partial class OpennessWorkerClient
         return WorkerCallResult.Ok("{}");
     }
 
-    private async Task<WorkerCallResult> OpenProjectCoreAsync(string projectPath, bool forceRebind)
+    private async Task<WorkerCallResult> OpenProjectCoreAsync(string projectPath, bool forceRebind, bool upgrade)
     {
         var bindingCheck = CheckOpenProjectBinding(projectPath, forceRebind);
         if (!bindingCheck.Success) return bindingCheck with { DispatchState = WorkerDispatchState.NotSent };
@@ -150,6 +154,7 @@ public partial class OpennessWorkerClient
         {
             Method = "open_project",
             ProjectPath = projectPath,
+            Upgrade = upgrade,
             ExpectedSessionIdentity = emptyIdentity ?? bindingBeforeCall.ToWorkerIdentity(),
         };
         var result = await InvokeWorkerAsync(request).ConfigureAwait(false);

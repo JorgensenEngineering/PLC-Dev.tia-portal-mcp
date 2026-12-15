@@ -37,15 +37,13 @@ From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
 - **`browse_project_tree` failures omit `engineeringError`.** Every other read and write tool now carries the
   worker's typed Siemens exception on failures; the project tree keeps its own `BrowseProjectTreeFailure
   {category, message}` shape. Add it when the tree moves to the shared envelope in its next major contract.
-- **Pre-V21 projects.** The server accepts only `.ap21_1`/`.ap21` and refuses older project files before Portal.
-  Probed on V21.1 with copies of a V18 and a V20 project (2026-12-14,
-  [evidence](superpowers/acceptance/reports/inputs/2026-12-14-pre-v21-upgrade-probe/README.md)): `Open`
-  refuses with a typed "Compatibility error … can only be opened with a software product of the same version";
-  `OpenWithUpgrade` succeeds (3 min for 126 MB, 12–13 min for 1.4 GB, beyond the 5-minute default worker timeout)
-  and writes a new sibling project `<folder>_V21_1\<folder>_V21_1.ap21_1` named after the source folder, or
-  `<folder>_V21_1_1` when that folder exists (never overwritten), plus a `.backup` folder and an upgrade log in the
-  parent and log files in the source folder. An `open_project` upgrade opt-in would read the destination from the
-  returned project, as `save_project_as` does. Archives (`RetrieveWithUpgrade`) and other versions are unprobed.
+- **Pre-V21 projects: remaining gaps.** `open_project` `upgrade:true` opens V20-and-older projects as an upgraded
+  copy ([ADR-0035](adr/0035-explicit-pre-v21-project-upgrade.md)); only the native calls on V18 and V20 sources are
+  probed. Open: a live MCP acceptance run of `open_project` `upgrade:true` (preview, read-write confirmation,
+  apply, save, the 60-minute timeout path); a second collision (`<folder>_V21_1_1` also taken); versions other than
+  V18 and V20, including ones Portal cannot upgrade directly; UMAC-protected projects and missing products;
+  global libraries of V20 and older (`GlobalLibraries.OpenWithUpgrade`, `RetrieveWithUpgrade` for
+  `retrieve_global`); project archives (`RetrieveWithUpgrade`; the server has no project retrieve tool).
 - **V21.1 features not yet used:** `UserGlobalLibrary` Author/Copyright/Family/Version,
   `PlcTagValidationInfo`, `ValidateAndRepairService`, block protection providers, the OPC UA
   client and HMI parameter sets.

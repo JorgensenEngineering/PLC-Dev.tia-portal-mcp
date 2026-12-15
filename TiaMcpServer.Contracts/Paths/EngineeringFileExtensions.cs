@@ -69,6 +69,46 @@ public static class EngineeringFileExtensions
     public static bool IsLegacyProject(string? path) => HasExtension(path, LegacyProjectExtensions);
 
     /// <summary>
+    /// For messages and tool descriptions: the project files of TIA Portal V20 and older, which V21.1 opens only
+    /// as an upgraded copy.
+    /// </summary>
+    public const string PreV21ProjectText = "a TIA Portal V20 or older project file such as .ap20 or .ap18";
+
+    private const string ProjectExtensionStem = ".ap";
+    private const int FirstCurrentProjectMajor = 21;
+
+    /// <summary>
+    /// A project file of TIA Portal V20 or older: <c>.apNN</c> or <c>.apNN_M</c> with NN below 21 (for
+    /// example <c>.ap20</c>, <c>.ap18</c>, <c>.ap15_1</c>). Portal V21.1 refuses to <c>Open</c> it and opens only
+    /// an upgraded copy through <c>OpenWithUpgrade</c> (pre-V21 upgrade probe, ADR-0035). Which of these versions
+    /// Portal can upgrade is Portal's decision; V18 and V20 were probed.
+    /// </summary>
+    public static bool IsPreV21Project(string? path)
+    {
+        var extension = WindowsPath.GetExtension(path);
+        if (extension is null || extension.Length < ProjectExtensionStem.Length + 2
+            || !extension.StartsWith(ProjectExtensionStem, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var version = extension.Substring(ProjectExtensionStem.Length);
+        var separator = version.IndexOf('_');
+        var major = separator < 0 ? version : version.Substring(0, separator);
+        var minor = separator < 0 ? null : version.Substring(separator + 1);
+        return major.Length == 2 && AllDigits(major) && int.Parse(major, System.Globalization.CultureInfo.InvariantCulture) < FirstCurrentProjectMajor
+            && (minor is null || minor.Length > 0 && AllDigits(minor));
+    }
+
+    private static bool AllDigits(string text)
+    {
+        foreach (var character in text)
+        {
+            if (character < '0' || character > '9') return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// The path Portal gives a V21 project after <c>Save(ProjectSaveMode.SaveAsNewVersion)</c>: the same
     /// folder and name with <see cref="Project"/>, replacing the <c>.ap21</c> file. Null for any other path.
     /// </summary>

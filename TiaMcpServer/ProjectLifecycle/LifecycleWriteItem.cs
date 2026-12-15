@@ -21,4 +21,5 @@ public sealed record LifecycleWriteItem(string Operation) : IOperationBatchItem
     public bool SaveBeforeArchive { get; init; } = true;
     public bool SaveBeforeClose { get; init; } = true;
     public bool SaveAsNewVersion { get; init; }
+    public bool Upgrade { get; init; }
 }

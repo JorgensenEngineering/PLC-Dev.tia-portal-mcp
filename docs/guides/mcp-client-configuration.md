@@ -199,18 +199,22 @@ Use whole minutes from **5 to 60 inclusive**; the setting is raise-only. Both
 parsed once at startup: command line wins over environment, then the default applies.
 Invalid values reject startup with an error instead of silently falling back.
 
-One value applies to every worker request, including the startup `hello`. Startup stderr
+One value applies to every worker request, including the startup `hello`, except `open_project` with
+`upgrade:true`: opening a project of V20 or older as an upgraded copy waits up to 60 minutes whatever the
+setting, because observed upgrades took 3 to 13 minutes (see
+[Projects older than V21](../SupportedOperations/PROJECT_OPERATIONS_SUMMARY.md#projects-older-than-v21)). Startup stderr
 reports `TIA MCP worker timeout: <n> minutes`; `doctor` reports
 `Worker timeout: <n> minutes (<source>)`, where the source is `default`, `option`, or
 `environment`. Raising the value also delays detection of a worker hung during `hello` or
-startup. There is no per-method override or progress-notification feature.
+startup. There is no configurable per-method override or progress-notification feature.
 
 The server setting cannot override the MCP client's own limits. The
 [MCP TypeScript SDK](https://ts.sdk.modelcontextprotocol.io/v2/api/index/@modelcontextprotocol/client/)
 defaults to a 60-second request timeout unless the caller raises it; this is not a universal
 MCP-client default. Claude Code exposes
 [`MCP_TOOL_TIMEOUT`](https://code.claude.com/docs/en/env-vars) in milliseconds. Give the client
-headroom above the server timeout and check any separate transport or idle limits.
+headroom above the server timeout and check any separate transport or idle limits. To upgrade large
+pre-V21 projects, raise the client limit above 60 minutes, for example `MCP_TOOL_TIMEOUT=3900000`.
 
 A call already dispatched to the worker can keep running after the client abandons it.
 The lifecycle/write audit retains its outcome; inspect the audit and current project state

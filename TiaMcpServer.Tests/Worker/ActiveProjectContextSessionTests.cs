@@ -260,6 +260,70 @@ public sealed class ActiveProjectContextSessionTests
         Assert.Equal(f.PathB, f.Session.CurrentProjectPath);
     }
 
+    [Fact]
+    public void UpgradingOpen_ClosesTheCleanWorkerOwnedSourceAndAdoptsThePortalCopy()
+    {
+        using var f = new Fixture();
+        f.Session.Connect(f.PathA);
+        var source = f.Session.Project!;
+        f.Session.TrackWorkerOpenedProject(source);
+        var old = PreV21Project(f, out var copy);
+        f.A.Portal.Projects.UpgradeDestination = _ => WriteFile(copy);
+        f.A.Portal.Projects.Calls.Clear();
+
+        f.Session.OpenProject(old, upgrade: true);
+
+        Assert.Equal(new[] { "IsModified", "Close", "OpenWithUpgrade" }, f.A.Portal.Projects.Calls);
+        Assert.Equal(0, f.A.Portal.Projects.OpenCalls);
+        Assert.Equal(copy, f.Session.CurrentProjectPath, ignoreCase: true);
+        Assert.True(f.Session.ActiveContext!.Owner.OpenedByWorker);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UpgradingOpen_CopyElsewhereOrMissing_IsNotSelected(bool elsewhere)
+    {
+        using var f = new Fixture();
+        f.Session.Connect(f.PathA);
+        var old = PreV21Project(f, out var copy);
+        var returned = elsewhere ? Path.Combine(Path.GetDirectoryName(f.PathA)!, "Elsewhere", "Copy.ap21_1") : copy;
+        if (elsewhere) WriteFile(returned);
+        f.A.Portal.Projects.UpgradeDestination = _ => new FileInfo(returned);
+
+        var failure = Assert.Throws<WorkerOperationException>(() => f.Session.OpenProject(old, upgrade: true));
+
+        Assert.Equal(WorkerFailureCategories.PostconditionFailed, failure.FailureCategory);
+        Assert.NotEqual(returned, f.Session.CurrentProjectPath, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void PreV21FileWithoutUpgrade_AndCurrentFileWithUpgrade_AreRefusedBeforePortal()
+    {
+        using var f = new Fixture();
+        f.Session.Connect(f.PathA);
+        var old = PreV21Project(f, out _);
+
+        AssertCategory(WorkerFailureCategories.ValidationError, () => f.Session.OpenProject(old));
+        AssertCategory(WorkerFailureCategories.ValidationError, () => f.Session.OpenProject(f.PathB, upgrade: true));
+        Assert.Equal(0, f.A.Portal.Projects.OpenCalls);
+        Assert.Equal(0, f.A.Portal.Projects.OpenWithUpgradeCalls);
+    }
+
+    private static string PreV21Project(Fixture f, out string copy)
+    {
+        var root = Path.GetDirectoryName(f.PathA)!;
+        copy = Path.Combine(root, "Old Line_V21_1", "Old Line_V21_1.ap21_1");
+        return WriteFile(Path.Combine(root, "Old Line", "Machine.ap20")).FullName;
+    }
+
+    private static FileInfo WriteFile(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "offline fixture");
+        return new FileInfo(path);
+    }
+
     [Theory]
     [InlineData(false, WorkerFailureCategories.StateChanged)]
     [InlineData(true, WorkerFailureCategories.WorkerOperationFailed)]

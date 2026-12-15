@@ -88,7 +88,7 @@ public sealed class LifecycleMcpProtocolTests
         Assert.Equal(applies, document.GetProperty("success").GetBoolean());
         Assert.Equal(!applies, result.IsError == true);
         Assert.Equal(applies ? "applied" : "blocked", document.GetProperty("phase").GetString());
-        Assert.Equal("2.3", document.GetProperty("contractVersion").GetString());
+        Assert.Equal("2.4", document.GetProperty("contractVersion").GetString());
         Assert.Empty(StructuredContractInspector.FindViolations(result));
         var trace = requests.Methods();
         var methods = trace.Skip(traceStart).Where(method => method != "hello").ToArray();
@@ -467,6 +467,7 @@ public sealed class LifecycleMcpProtocolTests
     [InlineData("close_project", "saveBeforeClose")]
     [InlineData("open_project", "forceRebind")]
     [InlineData("open_project", "projectPath")]
+    [InlineData("open_project", "upgrade")]
     [InlineData("archive_project", "dryRun")]
     public async Task LifecycleArgumentShapeErrors_AreCanonicalAndUnaudited(string tool, string key)
     {
@@ -491,6 +492,7 @@ public sealed class LifecycleMcpProtocolTests
             "save_project" => new Dictionary<string, object?> { ["confirm"] = true },
             "close_project" => new Dictionary<string, object?> { ["saveBeforeClose"] = null },
             "open_project" when key == "projectPath" => new Dictionary<string, object?> { ["projectPath"] = null },
+            "open_project" when key == "upgrade" => new Dictionary<string, object?> { ["projectPath"] = "C:\\Fixture\\Project.ap20", ["upgrade"] = null },
             "open_project" => new Dictionary<string, object?> { ["projectPath"] = "C:\\Fixture\\Project.ap21", ["forceRebind"] = null },
             _ => new Dictionary<string, object?> { ["archiveDirectory"] = "C:\\Archive", ["archiveName"] = "a", ["dryRun"] = "true" },
         };

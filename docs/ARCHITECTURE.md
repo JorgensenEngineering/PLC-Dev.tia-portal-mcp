@@ -124,7 +124,9 @@ See [response size limits](guides/mcp-client-configuration.md#response-size-limi
 `TIA_MCP_WORKER_TIMEOUT_MINUTES`, then the default of 5 minutes, once at startup. Whole minutes
 from 5 (the floor) to 60 are accepted; invalid values reject startup. `Program` passes the
 effective value to the existing `OpennessWorkerClient(requestTimeout:)` parameter for every
-worker request, including `hello`. Startup stderr reports the minutes; `doctor` reports both
+worker request, including `hello`, with one exception: `PersistentWorkerTransport` waits
+`ProjectUpgrade.RequestTimeout` (60 minutes) for an `open_project` request with `Upgrade`
+(`ProjectUpgrade.TimeoutFor`, ADR-0035). Startup stderr reports the minutes; `doctor` reports both
 the minutes and their source (`default`, `option`, or `environment`). Raising the timeout also
 delays detection of a hung worker startup. See [worker timeout](guides/mcp-client-configuration.md#worker-timeout)
 for client limits and mutation recovery.
@@ -693,6 +695,15 @@ outcomes from the worker's typed Siemens exception (`LifecyclePayloadContract.Fa
 budget drops whole values with a warning before shortening failure messages. Contract `2.2` retired the
 `archive_inside_project_folder` guard: Portal V21 and V21.1 refuse
 archive output inside the project folder natively (ADR-0033).
+
+Lifecycle contract `2.4` adds `open_project` `upgrade` for project files of V20 and older
+(`EngineeringFileExtensions.IsPreV21Project`). The worker request carries `Upgrade`, and the worker calls
+`Projects.OpenWithUpgrade` instead of `Projects.Open`; Portal writes the copy into a new sibling of the source
+folder. `ProjectUpgrade` holds the observed naming rule: previews predict `<folder>_V21_1` and fire the info
+guards `project_upgrade_creates_copy` and `project_upgrade_destination_exists`, and both the worker (before
+adoption, `postcondition_failed`) and the client (before binding, `protocol_error`) accept only an existing
+`.ap21_1` in a sibling folder named after the source folder. The binding follows the returned copy through
+`BindingTransition.BindResolvedPath`. See [ADR-0035](adr/0035-explicit-pre-v21-project-upgrade.md).
 
 Full-mode apply admits and dispatches without a descriptive plan. Admission retains early
 destination checks, the source-preservation probe for cross-destination open, and the
