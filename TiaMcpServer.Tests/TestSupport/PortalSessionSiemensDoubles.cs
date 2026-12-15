@@ -62,6 +62,18 @@ namespace Siemens.Engineering
             Items.Add(project);
             return project;
         }
+        public int OpenWithUpgradeCalls { get; private set; }
+        /// <summary>The upgraded copy's file for a source file; null returns the source file itself.</summary>
+        public Func<FileInfo, FileInfo>? UpgradeDestination { get; set; }
+        public Project OpenWithUpgrade(FileInfo file)
+        {
+            OpenWithUpgradeCalls++; Calls.Add("OpenWithUpgrade");
+            if (OpenFailure is not null) throw OpenFailure;
+            var project = new Project { Path = UpgradeDestination?.Invoke(file) ?? file, Calls = Calls };
+            project.OnClose = () => Items.Remove(project);
+            Items.Add(project);
+            return project;
+        }
         public IEnumerator<Project> GetEnumerator() => Items.GetEnumerator();
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }

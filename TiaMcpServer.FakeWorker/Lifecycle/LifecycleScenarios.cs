@@ -231,6 +231,23 @@ internal sealed class LifecycleScenarios
             path = WindowsPath.Combine(directory, WindowsPath.GetFileName(fakeProjectPath ?? "Project.ap21"));
             File.WriteAllText(path, "FakeWorker copied lifecycle artifact");
         }
+        // An upgrading open models TIA Portal V21.1's OpenWithUpgrade (pre-V21 upgrade probe): a new sibling of the
+        // source folder named after it with _V21_1, suffixed _1 when taken, plus a backup folder; the source is kept.
+        // "-upgrade-elsewhere" models a worker reporting a copy anywhere else.
+        if (method == "open_project" && ReadBool(requestLine, "upgrade"))
+        {
+            var folder = ProjectUpgrade.DestinationFolder(path)!;
+            if (fixture.Contains("-upgrade-elsewhere", StringComparison.OrdinalIgnoreCase))
+                folder = WindowsPath.Combine(WindowsPath.GetDirectoryName(folder)!, "Elsewhere");
+            else if (Directory.Exists(folder))
+                folder += "_1";
+            Directory.CreateDirectory(folder);
+            Directory.CreateDirectory(folder + ".backup");
+            path = WindowsPath.Combine(folder, WindowsPath.GetFileName(folder) + EngineeringFileExtensions.Project);
+            File.WriteAllText(path, "FakeWorker upgraded lifecycle artifact");
+            // Later requests on the copy continue this scenario.
+            guardedLifecycleScenario = path;
+        }
         // "-legacy" fixtures model TIA Portal V21.1 with a V21 project (M2.0 probe): saving changes needs the
         // upgrade, which moves X.ap21 to X.ap21_1; anything else Portal refuses with EngineeringProjectVersionException.
         if (fixture.Contains("-legacy", StringComparison.OrdinalIgnoreCase) && guardedLifecycleModified

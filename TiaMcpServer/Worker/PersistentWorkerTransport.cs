@@ -1,3 +1,4 @@
+using TiaMcpServer.Contracts.Project;
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -151,15 +152,17 @@ public sealed class PersistentWorkerTransport : IDisposable
         }
 
         string? responseLine;
+        // Every request waits the configured timeout, except an upgrading open_project (ADR-0035).
+        var timeout = ProjectUpgrade.TimeoutFor(request, _requestTimeout);
         try
         {
-            responseLine = await process.StandardOutput.ReadLineAsync().WaitAsync(_requestTimeout).ConfigureAwait(false);
+            responseLine = await process.StandardOutput.ReadLineAsync().WaitAsync(timeout).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
             KillProcess();
             throw new TimeoutException(
-                $"TIA Openness worker did not respond within {_requestTimeout.TotalSeconds:N0} seconds. "
+                $"TIA Openness worker did not respond within {timeout.TotalSeconds:N0} seconds. "
                 + "The worker process was terminated and will restart on the next request; retry it.");
         }
 

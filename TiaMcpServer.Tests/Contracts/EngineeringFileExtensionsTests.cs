@@ -136,4 +136,31 @@ public class EngineeringFileExtensionsTests
     [InlineData("Line.zap21", true, "Line.zap21")]
     public void ProjectArchiveExtension_FollowsTheSourceFamily(string name, bool legacySource, string expected)
         => Assert.Equal(expected, EngineeringFileExtensions.EnsureProjectArchiveExtension(name, legacySource));
+
+    [Theory]
+    [InlineData(@"C:\Projects\Line\Line.ap20")]
+    [InlineData(@"C:\Projects\Line\Line.AP18")]
+    [InlineData(@"C:\Projects\Line\Line.ap15_1")]
+    [InlineData(@"C:\Projects\Line\Line.ap13")]
+    [InlineData("Line.ap19")]
+    public void IsPreV21Project_AcceptsOlderProjectFiles(string path)
+        => Assert.True(EngineeringFileExtensions.IsPreV21Project(path));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(@"C:\Projects\Line")]
+    [InlineData(@"C:\Projects\Line.ap21")]
+    [InlineData(@"C:\Projects\Line.ap21_1")]
+    [InlineData(@"C:\Projects\Line.ap22")]
+    [InlineData(@"C:\Projects\Line.ap2")]
+    [InlineData(@"C:\Projects\Line.ap200")]
+    [InlineData(@"C:\Projects\Line.ap20_")]
+    [InlineData(@"C:\Projects\Line.ap20x")]
+    [InlineData(@"C:\Projects\Line.ap1a")]
+    [InlineData(@"C:\Projects\Line.zap20")]
+    [InlineData(@"C:\Projects\Line.als20")]
+    [InlineData(@"C:\Projects\Line.al20")]
+    public void IsPreV21Project_RejectsCurrentAndOtherFiles(string? path)
+        => Assert.False(EngineeringFileExtensions.IsPreV21Project(path));
 }

@@ -226,6 +226,7 @@ namespace Siemens.Engineering
     {
         public global::Siemens.Engineering.Project Create(global::System.IO.DirectoryInfo targetDirectory, string name) => throw new global::System.NotSupportedException();
         public global::Siemens.Engineering.Project Open(global::System.IO.FileInfo path) => throw new global::System.NotSupportedException();
+        public global::Siemens.Engineering.Project OpenWithUpgrade(global::System.IO.FileInfo path) => throw new global::System.NotSupportedException();
         global::Siemens.Engineering.IEngineeringObject global::Siemens.Engineering.IEngineeringComposition.Create(global::System.Type type, global::System.Collections.Generic.IEnumerable<global::System.Collections.Generic.KeyValuePair<string, object>> parameters) => throw new global::System.NotSupportedException();
         global::Siemens.Engineering.IEngineeringObject global::Siemens.Engineering.IEngineeringInstance.Parent => throw new global::System.NotSupportedException();
         public global::System.Collections.Generic.IEnumerator<global::Siemens.Engineering.Project> GetEnumerator() => throw new global::System.NotSupportedException();

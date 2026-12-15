@@ -25,6 +25,12 @@ internal static class WorkerTransportFailureGuidance
     public const string StateAffectingCrash =
         "The TIA Openness worker stopped before completion was confirmed. The project state may have changed. Inspect current state before retrying.";
 
+    /// <summary>An upgrading open_project that exceeded its 60-minute limit (ADR-0035).</summary>
+    public const string UpgradeTimeout =
+        "The upgrading open_project did not finish within 60 minutes. TIA Portal may still be writing or holding the upgraded copy "
+        + "next to the source folder. Wait for TIA Portal, inspect it and the source's parent folder, then bind_project to an "
+        + "opened copy or retry; the binding was invalidated.";
+
     public const string SessionSelectionTimeout =
         "The TIA Openness worker timed out during session selection. The Openness dialog may need an answer in TIA Portal. The previous binding was invalidated; bind_project can be retried.";
 
@@ -295,7 +301,8 @@ public partial class OpennessWorkerClient
             InvalidateVerifiedBinding("the Openness worker timed out and its session outcome is unknown");
             return WorkerCallResult.Fail(
                 WorkerFailureCategories.WorkerTimeout,
-                WorkerTransportFailureGuidance.TimeoutGuidance(request.Method)) with
+                request is { Method: "open_project", Upgrade: true } ? WorkerTransportFailureGuidance.UpgradeTimeout
+                    : WorkerTransportFailureGuidance.TimeoutGuidance(request.Method)) with
             {
                 DispatchState = WorkerDispatchState.Unknown
             };

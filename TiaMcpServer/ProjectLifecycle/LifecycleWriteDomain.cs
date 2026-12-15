@@ -16,8 +16,11 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
     : IWriteDomain<LifecycleWriteItem, LifecycleEffects, StandaloneToolOutcome<ProjectStatusInfo>, LifecycleWriteResponse>
 {
     public string ToolName => item.Operation;
-    /// <summary>2.1 adds save_project saveAsNewVersion and the V21-project guards (ADR-0031).</summary>
-    public string ContractVersion => "2.3";
+    /// <summary>
+    /// 2.1 adds save_project saveAsNewVersion and the V21-project guards (ADR-0031); 2.4 adds open_project upgrade
+    /// for pre-V21 projects and its guards (ADR-0035).
+    /// </summary>
+    public string ContractVersion => "2.4";
     public bool ConfirmsEveryCall => true;
     public bool PlansBeforeApply(IReadOnlyList<LifecycleWriteItem> items) => false;
 
@@ -26,6 +29,12 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
         var effect = plans.Single().Effect!;
         return item.Operation switch
         {
+            "open_project" when item.Upgrade => $"Confirm open_project: upgrade a copy of pre-V21 project '{Execution.DestinationPath}' "
+                + "to TIA Portal V21.1 " + (effect.DestinationProjectPath is null
+                    ? $"in a new suffixed folder next to '{effect.DestinationDirectory}'"
+                    : $"as '{effect.DestinationProjectPath}'")
+                + " and bind this session to the copy. The source project file is kept; the upgrade can take many minutes."
+                + (effect.WillCloseSource ? $" Close source project '{effect.SourceProjectPath}'." : string.Empty),
             "open_project" => $"Confirm open_project: open '{effect.DestinationProjectPath}' and bind this session to it."
                 + (effect.WillCloseSource ? $" Close source project '{effect.SourceProjectPath}'." : string.Empty),
             "create_project" => $"Confirm create_project: create '{effect.DestinationDirectory}' and bind this session to it.",
@@ -56,8 +65,14 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
         new WriteGuardDefinition("target_exists", WriteGuardSeverities.Block, "The destination directory already exists."),
         new WriteGuardDefinition("project_version_upgrade", WriteGuardSeverities.Acknowledge, "Saving upgrades the V21 project to the TIA Portal V21.1 format; Portal replaces the " + EngineeringFileExtensions.LegacyProject + " file with " + EngineeringFileExtensions.Project + " and V21 can no longer open it."),
         new WriteGuardDefinition("project_save_requires_upgrade", WriteGuardSeverities.Info, "TIA Portal V21.1 refuses to save changes to a V21 project unless save_project upgrades it with saveAsNewVersion:true."),
-        new WriteGuardDefinition("save_as_creates_v21_1_copy", WriteGuardSeverities.Info, "The copy of a V21 project is written in the TIA Portal V21.1 format; the source stays a V21 project.")
+        new WriteGuardDefinition("save_as_creates_v21_1_copy", WriteGuardSeverities.Info, "The copy of a V21 project is written in the TIA Portal V21.1 format; the source stays a V21 project."),
+        new WriteGuardDefinition("project_upgrade_creates_copy", WriteGuardSeverities.Info, "Opening a pre-V21 project upgrades a copy: TIA Portal V21.1 writes it into a new folder next to the source folder, with a backup folder there (for some projects also an upgrade log) and log files in the source folder; the source project file is kept."),
+        new WriteGuardDefinition("project_upgrade_destination_exists", WriteGuardSeverities.Info, "The folder the upgraded copy is named after already exists; TIA Portal does not overwrite it and writes a suffixed folder.")
     });
+
+    private const string PreV21Remediation = "TIA Portal V21.1 opens " + EngineeringFileExtensions.PreV21ProjectText
+        + " only as an upgraded copy. Call open_project with upgrade:true: Portal writes the V21.1 copy into a new folder next to "
+        + "the source folder, keeps the source project file, and the session binds to the copy.";
 
     private const string UpgradeRemediationPrefix = "TIA Portal V21.1 saves changes to a V21 project only in the V21.1 format: ";
 
@@ -97,6 +112,8 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
             return Invalid("Exactly one host-supplied lifecycle operation is required.");
         if (item.SaveAsNewVersion && item.Operation != "save_project")
             return Invalid("saveAsNewVersion applies only to save_project.");
+        if (item.Upgrade && item.Operation != "open_project")
+            return Invalid("upgrade applies only to open_project.");
         try
         {
             switch (ToolName)
@@ -105,10 +122,20 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
                     if (string.IsNullOrWhiteSpace(item.ProjectPath)) return Invalid("Project path is required.");
                     if (!WindowsPath.IsPathFullyQualified(item.ProjectPath))
                         return Invalid("ProjectPath must be an absolute path.");
-                    if (!EngineeringFileExtensions.IsProject(item.ProjectPath)
+                    if (item.Upgrade)
+                    {
+                        if (!EngineeringFileExtensions.IsPreV21Project(item.ProjectPath))
+                            return Invalid("upgrade opens only " + EngineeringFileExtensions.PreV21ProjectText + "; open "
+                                + EngineeringFileExtensions.ProjectText + " projects and " + EngineeringFileExtensions.LocalSessionText
+                                + " local sessions without it.");
+                    }
+                    else if (EngineeringFileExtensions.IsPreV21Project(item.ProjectPath))
+                        return Invalid(PreV21Remediation);
+                    else if (!EngineeringFileExtensions.IsProject(item.ProjectPath)
                         && !EngineeringFileExtensions.IsLocalSession(item.ProjectPath))
                         return Invalid("Only an existing " + EngineeringFileExtensions.ProjectText + " project or "
-                            + EngineeringFileExtensions.LocalSessionText + " local-session file can be opened.");
+                            + EngineeringFileExtensions.LocalSessionText + " local-session file can be opened, or "
+                            + EngineeringFileExtensions.PreV21ProjectText + " with upgrade:true.");
                     if (!File.Exists(item.ProjectPath))
                         return Invalid("The destination project file must exist.");
                     break;
@@ -227,12 +254,19 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
 
         // An upgrade moves only a V21 project that has something to save; an unmodified one stays in place.
         var upgradedPath = UpgradeRequested && source.Status?.IsModified != false ? expected.DestinationPath : null;
-        var effect = new LifecycleEffects(expected.SourcePath, upgradedPath ?? (UpgradeRequested ? null : expected.DestinationPath),
-            expected.DestinationDirectory,
+        // An upgrading open describes the folder Portal names the copy after and, while that folder is free, the
+        // copy it writes there; when the folder exists Portal picks a suffixed one (pre-V21 upgrade probe).
+        var upgradeFolder = OpenUpgrade ? ProjectUpgrade.DestinationFolder(expected.DestinationPath) : null;
+        var upgradeFolderExists = TargetExists(upgradeFolder);
+        var destinationPath = OpenUpgrade
+            ? upgradeFolderExists ? null : ProjectUpgrade.PredictedProjectPath(expected.DestinationPath)
+            : upgradedPath ?? (UpgradeRequested ? null : expected.DestinationPath);
+        var effect = new LifecycleEffects(expected.SourcePath, destinationPath,
+            OpenUpgrade ? upgradeFolder : expected.DestinationDirectory,
             source.Status, source.OpenedByWorker, source.WillClose,
             SavesSource,
             item.Operation is "open_project" or "create_project" or "save_project_as" || upgradedPath is not null,
-            TargetExists(expected.DestinationDirectory),
+            OpenUpgrade ? upgradeFolderExists : TargetExists(expected.DestinationDirectory),
             expected.ArchiveMode,
             item.Operation == "archive_project" ? WindowsPath.GetFullPath(WindowsPath.Combine(item.ArchiveDirectory!,
                 ArchiveModeNames.EnsureArchiveExtension(item.ArchiveName!, expected.ArchiveMode!, expected.SourcePath))) : null,
@@ -244,8 +278,8 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
     {
         var effect = plans.Single().Effect!;
         var guards = new List<FiredGuard>();
-        AddSourceGuards(guards, effect.SourceProjectPath, effect.DestinationProjectPath, effect.SourceContext,
-            effect.SourceStatus?.IsModified, effect.WillCloseSource, describesConsequences: true);
+        AddSourceGuards(guards, effect.SourceProjectPath, OpenUpgrade ? Execution.DestinationPath : effect.DestinationProjectPath,
+            effect.SourceContext, effect.SourceStatus?.IsModified, effect.WillCloseSource, describesConsequences: true);
         if (item.Operation == "archive_project")
         {
             if (!item.SaveBeforeArchive && effect.SourceStatus?.IsModified == true)
@@ -255,10 +289,32 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
                 guards.Add(new("archive_discards_restorable_data", item.OperationId,
                     $"Archive '{effect.ArchivePath}' omits restorable data."));
         }
-        AddDestinationGuards(guards, effect.DestinationDirectory, effect.TargetExists);
+        if (OpenUpgrade) AddOpenUpgradeGuards(guards, effect);
+        else AddDestinationGuards(guards, effect.DestinationDirectory, effect.TargetExists);
         AddVersionGuards(guards, effect);
         return guards;
     }
+
+    /// <summary>
+    /// Pre-V21 sources (ADR-0035): what OpenWithUpgrade writes. Portal never overwrites an existing folder, so an
+    /// occupied name is information, not a block.
+    /// </summary>
+    private void AddOpenUpgradeGuards(List<FiredGuard> guards, LifecycleEffects effect)
+    {
+        var parent = WindowsPath.GetDirectoryName(effect.DestinationDirectory);
+        guards.Add(new("project_upgrade_creates_copy", item.OperationId,
+            $"Opening upgrades a copy of pre-V21 project '{Execution.DestinationPath}': TIA Portal V21.1 writes "
+            + (effect.DestinationProjectPath is null ? "it into a new suffixed folder" : $"'{effect.DestinationProjectPath}'")
+            + $", a backup folder (for some projects also an upgrade log) in '{parent}', and log files under the source folder's Logs folder. "
+            + "The source project file is kept and the session binds to the copy. Observed upgrades took under a minute for 10 MB, "
+            + "3 minutes for 126 MB and 12-13 minutes for 1.4 GB and needed about 2.6 times the source size on disk; this call waits up to 60 minutes."));
+        if (effect.TargetExists)
+            guards.Add(new("project_upgrade_destination_exists", item.OperationId,
+                $"'{effect.DestinationDirectory}' already exists. TIA Portal does not overwrite it and writes the copy into a "
+                + $"suffixed folder (observed: '{effect.DestinationDirectory}_1'); the session binds to the copy Portal returns."));
+    }
+
+    private bool OpenUpgrade => item.Operation == "open_project" && item.Upgrade;
 
     /// <summary>V21 (.ap21) sources: Portal V21.1 refuses to save their changes without an upgrade (ADR-0031).</summary>
     private void AddVersionGuards(List<FiredGuard> guards, LifecycleEffects effect)
@@ -331,7 +387,7 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
 
     public Task<WorkerCallResult> MutateAsync(LifecycleWriteItem requestedItem) => item.Operation switch
     {
-        "open_project" => workerClient.OpenProjectAsync(Execution.DestinationPath!, item.ForceRebind),
+        "open_project" => workerClient.OpenProjectAsync(Execution.DestinationPath!, item.ForceRebind, item.Upgrade),
         "create_project" => workerClient.CreateProjectAsync(Execution.DestinationParent!, item.ProjectName!, item.Author, item.Comment),
         "save_project" => workerClient.SaveProjectAsync(item.SaveAsNewVersion),
         "save_project_as" => workerClient.SaveProjectAsAsync(Execution.DestinationParent!, item.TargetName!, item.Rebind),
@@ -352,10 +408,13 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
                 if (item.Operation is "open_project" or "create_project" or "save_project_as" || UpgradeRequested)
                 {
                     payload = LifecyclePayloadContract.DecodeDestination(result, item.Operation,
-                        UpgradeRequested ? null : expected.DestinationPath, expected.DestinationDirectory);
+                        UpgradeRequested || OpenUpgrade ? null : expected.DestinationPath, expected.DestinationDirectory);
                     // An upgrading save stays in place or moves to exactly the .ap21_1 sibling (M2.0 probe).
                     if (UpgradeRequested && !LifecyclePayloadContract.SamePath(payload.ProjectPath, expected.SourcePath)
                         && !LifecyclePayloadContract.SamePath(payload.ProjectPath, expected.DestinationPath))
+                        throw new JsonException(LifecyclePayloadContract.ProtocolFailureMessage);
+                    // An upgrading open binds only the copy Portal wrote next to the source folder (ADR-0035).
+                    if (OpenUpgrade && !ProjectUpgrade.IsUpgradedCopyOf(expected.DestinationPath, payload.ProjectPath))
                         throw new JsonException(LifecyclePayloadContract.ProtocolFailureMessage);
                     var adopted = workerClient.BindingSnapshot;
                     if (!adopted.IsVerified || !LifecyclePayloadContract.SamePath(adopted.ProjectPath, payload.ProjectPath)

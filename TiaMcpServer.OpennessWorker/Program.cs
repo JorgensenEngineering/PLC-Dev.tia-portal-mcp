@@ -468,7 +468,7 @@ internal static partial class Program
         var attachment = ObservedOpenerAttachment(request);
         return ProjectLifecycle(
             request,
-            session => ProjectLifecycleService.OpenProject(session, request.ProjectPath!, attachment),
+            session => ProjectLifecycleService.OpenProject(session, request.ProjectPath!, attachment, request.Upgrade),
             attachment);
     }
 

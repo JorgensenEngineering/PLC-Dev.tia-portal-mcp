@@ -30,6 +30,19 @@ internal sealed class LifecycleProtocolFixture : IDisposable
     public string DestinationPath { get; }
     public string ArchiveDirectory { get; }
 
+    /// <summary>
+    /// A TIA Portal V20 project file in its own folder under <see cref="Root"/>. As in the probe's V20 case, the folder
+    /// and file are named differently; Portal names the upgraded copy after the folder.
+    /// </summary>
+    public string CreatePreV21Project(string folderName = "Old Line", string fileName = "Machine.ap20")
+    {
+        var folder = Path.Combine(Root, folderName);
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, fileName);
+        File.WriteAllText(path, "scripted pre-V21 fixture");
+        return path;
+    }
+
     public Dictionary<string, object?> Arguments(string tool, bool reject = false) => tool switch
     {
         "open_project" => new() { ["projectPath"] = reject ? " " : DestinationPath },

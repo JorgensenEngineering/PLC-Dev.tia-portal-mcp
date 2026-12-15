@@ -84,13 +84,14 @@ public static partial class ProjectLifecycleService
         return GetBasicStatusReadOnly(session, projectPath);
     }
 
+    /// <param name="upgrade">Opens a project of TIA Portal V20 or older as an upgraded V21.1 copy (ADR-0035).</param>
     public static ProjectLifecycleResultInfo OpenProject(TiaPortalSession session, string projectPath,
-        (int ProcessId, long Revision)? openerAttachment = null)
+        (int ProcessId, long Revision)? openerAttachment = null, bool upgrade = false)
     {
         RequireAbsoluteFile(projectPath, "ProjectPath");
 
         if (openerAttachment is null) session.EnsureConnected(projectPath);
-        session.OpenProject(projectPath, openerAttachment);
+        session.OpenProject(projectPath, openerAttachment, upgrade);
 
         if (session.ActiveContext is { Owner: LocalSessionOwner } context)
             return LocalResult("open_project", context);

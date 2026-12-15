@@ -30,7 +30,8 @@ public class LifecycleOpenProjectExtensionTests
 
             Assert.Equal(valid, result.IsValid);
             if (!valid)
-                Assert.Equal("Only an existing .ap21_1/.ap21 project or .als21_1/.als21 local-session file can be opened.",
+                Assert.Equal("Only an existing .ap21_1/.ap21 project or .als21_1/.als21 local-session file can be opened, "
+                    + "or a TIA Portal V20 or older project file such as .ap20 or .ap18 with upgrade:true.",
                     result.Error!.Message);
         }
         finally

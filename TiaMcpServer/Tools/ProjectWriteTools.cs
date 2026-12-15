@@ -1,4 +1,5 @@
 using TiaMcpServer.Contracts.Paths;
+using TiaMcpServer.Contracts.Project;
 using System.ComponentModel;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -18,15 +19,23 @@ public class ProjectWriteTools
 
     [McpServerTool(Name = "open_project", ReadOnly = false, Destructive = true, OpenWorld = true,
         UseStructuredContent = true, OutputSchemaType = typeof(LifecycleWriteResponse))]
-    [Description("Open a TIA Portal project and bind this MCP session to it." + Flow)]
+    [Description("Open a TIA Portal project and bind this MCP session to it. A project of TIA Portal V20 or older opens only "
+        + "with upgrade=true, as an upgraded V21.1 copy." + Flow)]
     public static Task<CallToolResult> OpenProject(
         OpennessWorkerClient workerClient, WriteExecution execution,
         [Description("Absolute path to an existing " + EngineeringFileExtensions.ProjectText + " project file or "
-            + EngineeringFileExtensions.LocalSessionText + " local-session file.")] string projectPath,
+            + EngineeringFileExtensions.LocalSessionText + " local-session file, or with upgrade=true "
+            + EngineeringFileExtensions.PreV21ProjectText + ".")] string projectPath,
         [Description("Allow rebinding from the currently bound project.")] bool forceRebind = false,
+        [Description("Open " + EngineeringFileExtensions.PreV21ProjectText + " by upgrading a copy to the V21.1 format "
+            + "(Projects.OpenWithUpgrade). TIA Portal writes the copy into a new folder next to the source folder, named after it "
+            + "with " + ProjectUpgrade.FolderSuffix + " (a further _1 when that folder exists), adds a backup folder there (for some "
+            + "projects also an upgrade log) and log files in the source folder, and keeps the source project file; the session binds to the copy. "
+            + "The upgrade can take many minutes; this call waits up to 60. Refused for V21 and V21.1 files.")] bool upgrade = false,
         [Description("Inspect effects and guards without mutation or confirmation.")] bool dryRun = false,
         McpServer? server = null, CancellationToken cancellationToken = default)
-        => ExecuteAsync(workerClient, execution, new("open_project") { ProjectPath = projectPath, ForceRebind = forceRebind },
+        => ExecuteAsync(workerClient, execution,
+            new("open_project") { ProjectPath = projectPath, ForceRebind = forceRebind, Upgrade = upgrade },
             Confirmation(server), dryRun, cancellationToken);
 
     [McpServerTool(Name = "create_project", ReadOnly = false, Destructive = true, OpenWorld = false,

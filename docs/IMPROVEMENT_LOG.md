@@ -37,8 +37,14 @@ From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
 - **`browse_project_tree` failures omit `engineeringError`.** Every other read and write tool now carries the
   worker's typed Siemens exception on failures; the project tree keeps its own `BrowseProjectTreeFailure
   {category, message}` shape. Add it when the tree moves to the shared envelope in its next major contract.
-- **Pre-V21 projects.** `OpenWithUpgrade`/`RetrieveWithUpgrade` behave like `Open`/`Retrieve` for V21
-  artifacts; projects from V20 and older are unprobed and not opened by the server.
+- **Pre-V21 projects: remaining gaps.** `open_project` `upgrade:true` opens V20-and-older projects as an upgraded
+  copy ([ADR-0035](adr/0035-explicit-pre-v21-project-upgrade.md)); only the native calls on V18 and V20 sources are
+  probed, and the MCP path is checked live with a 10 MB V18 project
+  ([report](superpowers/acceptance/reports/2026-12-15-pre-v21-open-upgrade-live.md)). Open: an MCP run with a large project and the
+  60-minute timeout path; a second collision (`<folder>_V21_1_1` also taken); versions other than
+  V18 and V20, including ones Portal cannot upgrade directly; UMAC-protected projects and missing products;
+  global libraries of V20 and older (`GlobalLibraries.OpenWithUpgrade`, `RetrieveWithUpgrade` for
+  `retrieve_global`); project archives (`RetrieveWithUpgrade`; the server has no project retrieve tool).
 - **V21.1 features not yet used:** `UserGlobalLibrary` Author/Copyright/Family/Version,
   `PlcTagValidationInfo`, `ValidateAndRepairService`, block protection providers, the OPC UA
   client and HMI parameter sets.

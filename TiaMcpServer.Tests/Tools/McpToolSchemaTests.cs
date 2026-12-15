@@ -135,7 +135,7 @@ public class McpToolSchemaTests
 
     // Exact sets: any extra public input, including a retired confirmation argument, fails here.
     [Theory]
-    [InlineData(nameof(ProjectWriteTools.OpenProject), "dryRun,forceRebind,projectPath")]
+    [InlineData(nameof(ProjectWriteTools.OpenProject), "dryRun,forceRebind,projectPath,upgrade")]
     [InlineData(nameof(ProjectWriteTools.CreateProject), "author,comment,dryRun,projectDirectory,projectName")]
     [InlineData(nameof(ProjectWriteTools.SaveProject), "dryRun,saveAsNewVersion")]
     [InlineData(nameof(ProjectWriteTools.SaveProjectAs), "dryRun,rebind,targetDirectory,targetName")]

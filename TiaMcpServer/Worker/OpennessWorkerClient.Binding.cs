@@ -668,8 +668,11 @@ public partial class OpennessWorkerClient
                 "save_project_as" => WindowsPath.Combine(request.TargetDirectory!, request.TargetName!),
                 _ => null
             };
+            // An upgrading open binds the copy Portal named, never the requested pre-V21 file (ADR-0035).
             LifecyclePayloadContract.DecodeDestination(result, request.Method,
-                request.Method == "open_project" ? request.ProjectPath : null, destinationDirectory);
+                request.Method == "open_project" && !request.Upgrade ? request.ProjectPath : null, destinationDirectory);
+            if (request is { Method: "open_project", Upgrade: true } && !ProjectUpgrade.IsUpgradedCopyOf(request.ProjectPath, resolvedPath))
+                throw new JsonException(LifecyclePayloadContract.ProtocolFailureMessage);
         }
         catch (Exception exception) when (exception is JsonException or ArgumentException or NotSupportedException or PathTooLongException)
         {

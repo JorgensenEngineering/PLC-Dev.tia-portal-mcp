@@ -420,7 +420,12 @@ public class TiaPortalSession : IDisposable
             "The previously observed Portal attachment changed before the lifecycle operation.");
     }
 
-    public void OpenProject(string projectPath, (int ProcessId, long Revision)? openerAttachment = null)
+    /// <param name="upgrade">
+    /// Opens a project of TIA Portal V20 or older with <c>Projects.OpenWithUpgrade</c> (ADR-0035). Portal writes the
+    /// upgraded copy next to the source folder and returns it opened; the copy is adopted only when
+    /// <see cref="ProjectUpgrade.IsUpgradedCopyOf"/> holds and the file exists.
+    /// </param>
+    public void OpenProject(string projectPath, (int ProcessId, long Revision)? openerAttachment = null, bool upgrade = false)
     {
         ThrowIfDisposed();
         if (_activeContext?.ContainerKind == ProjectContainerKinds.ServerProject)
@@ -430,8 +435,14 @@ public class TiaPortalSession : IDisposable
             throw new WorkerOperationException(WorkerFailureCategories.ValidationError,
                 "ProjectPath must be an absolute " + EngineeringFileExtensions.ProjectText + " or "
                 + EngineeringFileExtensions.LocalSessionText + " file path.");
-        var isLocal = EngineeringFileExtensions.IsLocalSession(projectPath);
-        if (!isLocal && !EngineeringFileExtensions.IsProject(projectPath))
+        if (upgrade && !EngineeringFileExtensions.IsPreV21Project(projectPath))
+            throw new WorkerOperationException(WorkerFailureCategories.ValidationError,
+                "upgrade opens only " + EngineeringFileExtensions.PreV21ProjectText + ".");
+        if (!upgrade && EngineeringFileExtensions.IsPreV21Project(projectPath))
+            throw new WorkerOperationException(WorkerFailureCategories.ValidationError,
+                "TIA Portal V21.1 opens " + EngineeringFileExtensions.PreV21ProjectText + " only as an upgraded copy; request upgrade.");
+        var isLocal = !upgrade && EngineeringFileExtensions.IsLocalSession(projectPath);
+        if (!upgrade && !isLocal && !EngineeringFileExtensions.IsProject(projectPath))
             throw new WorkerOperationException(WorkerFailureCategories.ValidationError,
                 "Only " + EngineeringFileExtensions.ProjectText + " project and "
                 + EngineeringFileExtensions.LocalSessionText + " local-session files can be opened.");
@@ -561,8 +572,7 @@ public class TiaPortalSession : IDisposable
                         () =>
                         {
                             SetActiveContext(null);
-                            var openedProject = _tiaPortal!.Projects.Open(new FileInfo(requestedPath));
-                            AdoptProject(openedProject, openedByWorker: true, requestedPath);
+                            OpenAndAdoptStandalone(requestedPath, upgrade);
                         });
                     return;
                 }
@@ -580,8 +590,33 @@ public class TiaPortalSession : IDisposable
 
         }
 
-        var project = _tiaPortal!.Projects.Open(new FileInfo(requestedPath));
-        AdoptProject(project, openedByWorker: true, requestedPath);
+        OpenAndAdoptStandalone(requestedPath, upgrade);
+    }
+
+    /// <summary>
+    /// The native standalone opener. A plain open must return the requested file. An upgrading open returns a new
+    /// copy Portal named after the source folder; it is adopted only when it is a V21.1 file that exists in a
+    /// sibling folder named after the source folder (pre-V21 upgrade probe). Otherwise the copy stays open in
+    /// Portal, unselected, and the caller must inspect.
+    /// </summary>
+    private void OpenAndAdoptStandalone(string requestedPath, bool upgrade)
+    {
+        if (!upgrade)
+        {
+            var project = _tiaPortal!.Projects.Open(new FileInfo(requestedPath));
+            AdoptProject(project, openedByWorker: true, requestedPath);
+            return;
+        }
+
+        var upgraded = _tiaPortal!.Projects.OpenWithUpgrade(new FileInfo(requestedPath));
+        var upgradedPath = ProjectPathNormalization.Canonicalize(TryReadProjectPathForSelection(upgraded));
+        if (upgradedPath is null || !ProjectUpgrade.IsUpgradedCopyOf(requestedPath, upgradedPath) || !File.Exists(upgradedPath))
+            throw new WorkerOperationException(WorkerFailureCategories.PostconditionFailed,
+                $"OpenWithUpgrade opened '{upgradedPath ?? "(no readable path)"}', which is not an upgraded "
+                + $"{EngineeringFileExtensions.Project} copy in a '{ProjectUpgrade.FolderSuffix}' folder next to the folder of '{requestedPath}'. "
+                + "The project was not selected.",
+                warnings: new[] { "TIA Portal may hold the opened project; inspect it and the source's parent folder before retrying." });
+        AdoptProject(upgraded, openedByWorker: true, upgradedPath);
     }
 
     /// <summary>Absolute path of the attached project, or null when nothing is attached.</summary>

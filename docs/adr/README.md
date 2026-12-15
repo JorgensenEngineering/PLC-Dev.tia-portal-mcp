@@ -57,6 +57,7 @@ To add one, copy [TEMPLATE.md](TEMPLATE.md) to `NNNN-<slug>.md` with the next fr
 | [0032](0032-explicit-v21-library-upgrade.md) | V21 global libraries are upgraded to the V21.1 format only on an explicit save_global opt-in | Accepted | platform | 2026-12-11 |  |
 | [0033](0033-v21-1-guard-requalification.md) | V21.1 re-qualification retires the archive containment guard and keeps three native-behavior guards | Accepted | write-safety | 2026-12-11 |  |
 | [0034](0034-vci-unavailable-root-drive.md) | VCI mapping access refuses a workspace whose root drive is unavailable | Accepted | vci | 2026-12-14 |  |
+| [0035](0035-explicit-pre-v21-project-upgrade.md) | Pre-V21 projects open only as an upgraded copy on an explicit open_project opt-in | Accepted | platform | 2026-12-15 |  |
 
 `Record` links an original plan or spec kept verbatim under `records/` because it holds material no ADR carries.
 

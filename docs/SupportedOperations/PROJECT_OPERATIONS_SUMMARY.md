@@ -5,7 +5,8 @@ Engineering-file extensions: every input accepts the V21 and the V21.1 family. A
 path `.amc21` or `.amc21_1`; where this page names the V21 form it means the family. A compressed
 `archive_project` name gets `.zap21_1` appended unless it already ends with `.zap21_1` or `.zap21`;
 for a V21 (`.ap21`) project it gets `.zap21`, which Portal writes for such a project even when
-`.zap21_1` is requested. See [V21 projects in TIA Portal V21.1](#v21-projects-in-tia-portal-v211).
+`.zap21_1` is requested. See [V21 projects in TIA Portal V21.1](#v21-projects-in-tia-portal-v211). Project files of
+V20 and older open only as an upgraded copy; see [Projects older than V21](#projects-older-than-v21).
 
 ## Read operations
 
@@ -280,7 +281,7 @@ switch or open; use `bind_project` for already-open projects and open/create for
 
 | Tool | Behavior | Main inputs |
 |---|---|---|
-| `open_project` | Opens a standalone project or existing local session and binds its verified engineering identity. | Absolute `.ap21`/`.ap21_1` or existing file-only `.als21`/`.als21_1` `projectPath`; optional `forceRebind`. |
+| `open_project` | Opens a standalone project or existing local session and binds its verified engineering identity; with `upgrade`, opens an upgraded V21.1 copy of a project of V20 or older. | Absolute `.ap21`/`.ap21_1` or existing file-only `.als21`/`.als21_1` `projectPath`, or with `upgrade:true` a pre-V21 project file; optional `forceRebind`. |
 | `create_project` | Creates a project and binds the session to it. | Absolute `projectDirectory`, `projectName`; optional `author`, `comment`. |
 | `save_project` | Saves the active project. | Optional `saveAsNewVersion` (upgrade a modified V21 project to the V21.1 format; standalone projects only). |
 | `save_project_as` | Saves a copy and rebinds the session to the copy. | `targetDirectory`, `targetName`; `rebind` must remain `true`. |
@@ -315,12 +316,45 @@ takes the same `saveAsNewVersion` opt-in, see
 [V21 libraries in TIA Portal V21.1](LIBRARY_OPERATIONS_SUMMARY.md#v21-libraries-in-tia-portal-v211). The
 project evidence is the M2.0 native probe ([ADR-0031](../adr/0031-explicit-v21-project-upgrade.md)).
 
+### Projects older than V21
+
+TIA Portal V21.1 refuses to `Open` a project of V20 or older ("Compatibility error … can only be opened with a
+software product of the same version"). The server refuses such a file before Portal with `validation_error`
+unless `open_project` has `upgrade:true`; `upgrade` with a V21/V21.1 project or a local-session file is a
+`validation_error` too. A pre-V21 project file is any `.apNN` or `.apNN_M` with NN below 21; whether Portal can
+upgrade a given version is Portal's decision. Only V18 and V20 sources are qualified natively, and the MCP path
+with a V18 project ([live report](../superpowers/acceptance/reports/2026-12-15-pre-v21-open-upgrade-live.md)).
+
+With `upgrade:true` the worker calls `Projects.OpenWithUpgrade`. Portal writes the upgraded copy into a new
+sibling of the source **folder**, named after that folder: `<parent>\<folder>_V21_1\<folder>_V21_1.ap21_1`, or
+`<folder>_V21_1_1` when `<folder>_V21_1` already exists, which Portal leaves untouched. It also writes a backup
+folder into `<parent>` (for some projects also an upgrade log) and log files under `<folder>\Logs`; the source
+project file is kept.
+The copy is opened and the session binds to it, as for `save_project_as`. The worker adopts the returned
+project only if it is an existing `.ap21_1` file in a sibling folder whose name starts with `<folder>_V21_1`;
+otherwise it fails `postcondition_failed` with the copy left open in Portal, and the host refuses to bind
+(`protocol_error`). A worker-owned clean source closes first, as for any open.
+
+The preview sets `destinationDirectory` to `<parent>\<folder>_V21_1` and `targetExists` to whether it exists.
+While it is free, `destinationProjectPath` is the predicted copy; otherwise it is null and Portal picks the
+suffixed folder. Info guards describe the copy (`project_upgrade_creates_copy`) and an occupied folder name
+(`project_upgrade_destination_exists`); there is no acknowledge or block guard for the upgrade itself.
+
+Observed upgrades took under a minute for 10 MB, 3 minutes for 126 MB and 12–13 minutes for 1.4 GB and grew the
+folder to about 2.6 times the source size. The upgrading request therefore waits up to 60 minutes regardless of `--worker-timeout-minutes`; set
+the MCP client's tool timeout above that. If it still times out, the worker is restarted and the binding
+invalidated while Portal may still be upgrading: inspect Portal and the parent folder, then `bind_project` to the
+opened copy. The copy may open modified (the V18 source did); save it with `save_project`. Global libraries,
+archives (`RetrieveWithUpgrade`) and UMAC-protected projects of older versions are not supported
+([ADR-0035](../adr/0035-explicit-pre-v21-project-upgrade.md), evidence in
+[the pre-V21 upgrade probe](../superpowers/acceptance/reports/inputs/2026-12-14-pre-v21-upgrade-probe/README.md)).
+
 ### Argument strictness
 
 Lifecycle root arguments are strict. An unknown, missing, mistyped or retired argument is
 rejected before the tool runs with the tool's canonical document (`validation_error`,
 `isError:true`) and no audit record. JSON `null` is rejected for non-nullable boolean arguments
-(`dryRun`, `saveBeforeClose`, `forceRebind`, `rebind`, `saveBeforeArchive`); omit the argument
+(`dryRun`, `saveBeforeClose`, `forceRebind`, `upgrade`, `rebind`, `saveBeforeArchive`); omit the argument
 instead. A retired argument such as a lifecycle `projectPath` (other than on `open_project`) is rejected the same way, with no worker request. Non-nullable string
 arguments still accept `null`; see the improvement log.
 
@@ -412,6 +446,8 @@ possible mutation before deciding whether to request another preview or submit a
 | `project_version_upgrade` | `save_project` with `saveAsNewVersion:true` on a changed (or unknown-state) V21 project: Portal replaces `.ap21` with `.ap21_1` and V21 can no longer open it. | `acknowledge` |
 | `project_save_requires_upgrade` | Save, close-with-save or archive-with-save of a changed V21 project without the opt-in: Portal will refuse. | `info` |
 | `save_as_creates_v21_1_copy` | `save_project_as` of a V21 project writes a V21.1 copy. | `info` |
+| `project_upgrade_creates_copy` | `open_project` with `upgrade:true`: Portal writes an upgraded copy next to the source folder, with a backup folder (for some projects also an upgrade log) and source-folder logs; the source is kept. | `info` |
+| `project_upgrade_destination_exists` | `open_project` with `upgrade:true` while `<folder>_V21_1` exists: Portal writes a suffixed folder instead. | `info` |
 
 Info guards appear in warnings; block guards cannot be overridden in any mode. Every actual
 read-write lifecycle call asks once, including info-only calls and calls with no guards. The reply
@@ -438,9 +474,9 @@ elicitation; full policy confirmation does not establish absence of vendor UI.
 
 ### Structured lifecycle response
 
-All six tools declare a concrete output schema with `tool`, `contractVersion:"2.3"` (2.1 added
+All six tools declare a concrete output schema with `tool`, `contractVersion:"2.4"` (2.1 added
 `saveAsNewVersion` and the V21-project guards; 2.2 retired `archive_inside_project_folder`; 2.3 fills
-`engineeringError` on failed results), `success`,
+`engineeringError` on failed results; 2.4 added `open_project` `upgrade` and its guards), `success`,
 `error`, `warnings`, `phase`, `guards`, `effects`, `result`, and `verification`. A qualifying preview
 adds `previewId`. A failed `result` or `verification` carries the conditional
 `engineeringError {type, message, inner[]}` when a Siemens exception caused the failure, as item failures
@@ -537,7 +573,8 @@ tool, including a dry run. Server elicitation asks once per actual read-write li
 
 The current project surface does not provide:
 
-- `OpenWithUpgrade`, `Retrieve`, `RetrieveWithUpgrade`, or project deletion.
+- `Retrieve`, `RetrieveWithUpgrade`, or project deletion (`OpenWithUpgrade` is available only as `open_project`
+  `upgrade:true` for projects of V20 and older).
 - Project language settings and multilingual text import/export (reading is exposed through `get_project_status` metadata; editing is not).
 - Full project attribute editing (copyright, family, comment, and language settings are read-only today).
 - UMAC delegates, authentication events, or explicit primary/secondary `ProjectOpenMode` selection.
