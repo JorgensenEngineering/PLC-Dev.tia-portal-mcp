@@ -50,8 +50,21 @@ tia-mcp install claude-code --access-mode read-write     # edits, compile, lifec
 tia-mcp install claude-code --tia-project C:\Projects\Line.ap21_1
 ```
 
+The same command installs the `tia-portal-mcp` skill, the agent guide to this server's tools
+([source](../../skills/tia-portal-mcp/SKILL.md)): the order of calls, binding, previews, saving V21 and
+upgrading older projects, and the current names of retired tools. It goes to
+`%USERPROFILE%\.claude\skills\tia-portal-mcp\SKILL.md`, or under `CLAUDE_CONFIG_DIR` when that is set.
+Run the install again after updating `tia-mcp` to refresh it; it replaces only a skill file it wrote
+itself and leaves your own `tia-portal-mcp` skill unchanged. `--no-skill` registers the server without
+it, and deleting the folder removes it. Start a new Claude Code session to load a new or updated skill.
+
 Register the server once. A plugin or project `.mcp.json` that already starts `tia-mcp` counts as a
-registration; two registrations start two workers against the same Portal. Give Claude Code a tool
+registration; two registrations start two workers against the same Portal. The
+`totally-integrated-claude` plugin up to 4.5 registers its own `tia-portal` server and ships an
+outdated `tia-portal-mcp` skill that names retired tools such as `execute_read_batch`; version 4.6.0
+removed both. Update the plugin (`claude plugin marketplace update totally-integrated-claude`, then
+`claude plugin update totally-integrated-claude@totally-integrated-claude`) and register this server
+with `tia-mcp install claude-code`. Give Claude Code a tool
 timeout above the server's worker timeout (five minutes by default), for example
 `MCP_TOOL_TIMEOUT=600000` (see [Response size limits](#response-size-limits) and the timeout notes below).
 The first worker start of each new build makes TIA Portal show its Openness access dialog; answer it

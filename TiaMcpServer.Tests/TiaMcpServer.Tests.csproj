@@ -356,6 +356,8 @@
       Link="Block\BlockSourceGenerator.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Block\ObFixtureStore.cs"
       Link="Block\ObFixtureStore.cs" />
+    <EmbeddedResource Include="..\skills\tia-portal-mcp\SKILL.md" LogicalName="TiaMcpServer.Skills.tia-portal-mcp.SKILL.md"
+      Link="Host\Skills\tia-portal-mcp\SKILL.md" />
     <EmbeddedResource Include="..\TiaMcpServer.OpennessWorker\Openness\ObFixtures\*.xml"
       LogicalName="TiaMcpServer.ObFixtures.%(Filename)%(Extension)" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Block\BlockSourceValidator.cs"

@@ -190,6 +190,9 @@ tia-mcp doctor
 tia-mcp install claude-code
 ```
 
+For Claude Code, `tia-mcp install` also installs the `tia-portal-mcp` skill that guides agents through
+the server's tools.
+
 `tia-mcp doctor` validates Windows version, .NET runtimes, the TIA Portal installation, Openness
 assemblies, user-group membership, and host/worker compatibility before you connect anything. Run it
 first — it reports exactly which prerequisite is missing.

@@ -28,6 +28,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The agent guide that 'tia-mcp install claude-code' writes into Claude Code's skills (ClaudeCodeSkill). -->
+    <EmbeddedResource Include="..\skills\tia-portal-mcp\SKILL.md" LogicalName="TiaMcpServer.Skills.tia-portal-mcp.SKILL.md"
+      Link="Skills\tia-portal-mcp\SKILL.md" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="../README.md" Pack="true" PackagePath="/" />
     <None Include="../LICENSE" Pack="true" PackagePath="/" />
   </ItemGroup>

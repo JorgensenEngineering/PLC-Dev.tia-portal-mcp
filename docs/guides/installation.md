@@ -159,7 +159,7 @@ Exit codes: `0` (no blocking failures), `1` (one or more checks failed), `2` (in
 
 ### Register with an MCP client
 
-The `tia-mcp install` command registers the TIA Portal MCP server with a supported MCP client by invoking the client's native CLI. It does not edit configuration files directly.
+The `tia-mcp install` command registers the TIA Portal MCP server with a supported MCP client by invoking the client's native CLI. It does not edit client configuration files directly. For Claude Code it also installs the `tia-portal-mcp` skill, the agent guide to the server's tools, into the user's Claude Code skills folder ([details](mcp-client-configuration.md#claude-code)).
 
 Supported clients: Claude Code, Codex, OpenCode, MiMoCode.
 
@@ -178,7 +178,8 @@ Options:
 - `--access-mode <mode>` - access mode: `read-only`, `read-write`, or `full` (default: `read-only`).
 - `--tia-project <path>` - bind to a specific TIA Portal project; must be an absolute `.ap21`/`.ap21_1` or `.amc21`/`.amc21_1` path.
 - `--server-path <path>` - explicit path to the `tia-mcp` executable.
-- `--dry-run` - print the install command without executing.
+- `--no-skill` - Claude Code only: register the server without installing the `tia-portal-mcp` skill.
+- `--dry-run` - print the install command (and, for Claude Code, the skill path) without executing.
 - `--json` - emit JSON output (not supported with MiMoCode).
 
 Examples:
