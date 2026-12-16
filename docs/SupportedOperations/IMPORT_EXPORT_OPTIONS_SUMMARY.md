@@ -66,8 +66,9 @@ Import success is independent of that subsequent compilation: a completed succes
 successful final read remains a succeeded item when compilation reports errors or is unavailable.
 Its `result.importOutcome.compileStage` and `compileReport` retain the separate compile result, and
 later batch items continue. Successful import does not mean the PLC compiles. Actual import or final
-verification failures still fail the item; observed Portal loss remains `portal_lost`. Compiler
-descriptions in the import outcome remain sanitized; use `compile_check` for compiler messages.
+verification failures still fail the item; observed Portal loss remains `portal_lost`. The outcome
+carries Portal's compiler text, attributed to the written object where it can be recognized; see
+[compile report rows](#compile-report-rows).
 For deferred imports, the root `compilationMode` is `"shared-per-plc"` and `sharedCompilations`
 contains the informational compile results after the mutation loop, before content verification.
 Per-operation calls use `"per-operation"` and `sharedCompilations:null`; shared previews and
@@ -76,12 +77,20 @@ are described in [shared source compilation](PLC_OPERATIONS_SUMMARY.md#shared-so
 
 ### Block-update outcome evidence
 
-`plc_write` reports the non-atomic result of each `update_block_logic` or `patch_block_logic` item as an import outcome
-object. A succeeded item's `result` is `{ format, importOutcome }`; a failed content import carries
-the same object as `failure.blockImportOutcome`. `blockImportOutcome` is a conditional member on
-every structured tool's failure schema and is omitted from unrelated items. The host requires
-worker capability `typed-block-import-outcome-v1` before it sends engineering requests, so an older
-worker is rejected during the capability handshake.
+`plc_write` reports the non-atomic result of each `update_block_logic`, `patch_block_logic` or
+`update_type_content` item as an import outcome object. A succeeded block item's `result` is
+`{ format, importOutcome }`; a succeeded type item's `result` keeps its type fields
+(`typePath`, `typeName`, `format`, `projectNodeRemoved`, `generatedObjectCount`) and adds
+`importOutcome`. A failed content import carries the same object as `failure.blockImportOutcome`.
+`blockImportOutcome` is a conditional member on every structured tool's failure schema and is
+omitted from unrelated items. The host requires worker capabilities `typed-block-import-outcome-v1`
+and `typed-type-import-outcome-v1` before it sends engineering requests, so an older worker is
+rejected during the capability handshake.
+
+Compile scope differs by route. Source block imports and type updates compile the selected PLC, so
+their `compileReport` has `scope:"plc"` and can include errors from unrelated blocks. XML block
+imports compile only the imported block, so they do not report dependents that the change broke;
+run `compile_check` on the PLC for that.
 
 The object uses these fields and closed values:
 
@@ -92,11 +101,11 @@ The object uses these fields and closed values:
 | `targetMutationCommitted` | Nullable Boolean. `false` proves refusal before the target import/generation call; `true` means that call returned normally; `null` means commitment is unknown after invocation started or transport became ambiguous. Presence evidence alone never determines this field. |
 | `compileStage` | `not_started`, `deferred`, `succeeded`, `failed`, or `unavailable`. `deferred` appears only for a completed source import selected for shared compilation and supplies no per-item compile evidence. Warning-only reports are `succeeded`. For per-operation observations, `unavailable` is based on structured target/session/invocation evidence and takes precedence over `failed`, which takes precedence over `succeeded`. |
 | `compileReport` | A nullable bounded copy of the whole aggregate compile report. It is null for deferred compilation, when compilation did not start, and may be null when no report could be established; a partial report is retained when available. Full aggregate error/warning totals are preserved even when detail is omitted. |
-| `compileDetailsOmitted` | `true` when any PLC, message, note, or string detail was omitted or shortened by the bounded projection. |
+| `compileDetailsOmitted` | `true` when any PLC, message, note, or string detail was omitted, shortened or sanitized by the bounded projection; `false` for a complete report. |
 | `finalReadStage` | `not_started`, `succeeded`, or `unavailable`. |
 | `targetPresent` | Nullable Boolean. It is `true` or `false` when the independent fresh resolver establishes presence or absence, and null only when resolution itself is unavailable or unreliable. A later export/read failure can leave `finalReadStage=unavailable` while preserving `targetPresent=true`. Presence does not imply import commitment. |
 | `contentRelation` | Always `unknown` in this contract. The final export is not claimed to equal either the requested content or the prior content. |
-| `temporarySourceState` | `not_applicable`, `not_created`, `removed`, `residue_possible`, or `unknown`. XML uses `not_applicable`; source updates distinguish refusal before `CreateFromFile`, confirmed removal, possible residue, and ambiguous creation/cleanup. No temporary node name or path is exposed. |
+| `temporarySourceState` | `not_applicable`, `not_created`, `removed`, `residue_possible`, or `unknown`. XML uses `not_applicable`; source updates distinguish refusal before `CreateFromFile`, confirmed removal, possible residue, and ambiguous creation/cleanup. This field exposes no temporary node name or path. |
 
 The import fields form a closed matrix: `not_started` requires
 `targetMutationCommitted=false` and `importResultState=unavailable`; `unknown` requires a null
@@ -107,14 +116,53 @@ the open engineering session, plant-accepted, or made byte-equivalent to the req
 
 Compile evidence aggregates the existing selected scope: the exact block target when `blockPath`
 is supplied, the named PLC when only `plcName` is supplied, or all discovered PLCs in deterministic
-order otherwise. The outcome retains at most 8 PLC entries, 20 message rows, 8 diagnostic notes,
-256 decoded characters per string, and 1,024 decoded diagnostic characters across message text,
-paths, and notes. The complete serialized `blockImportOutcome` is limited to 12,000 UTF-16
-characters, including JSON escape expansion and metadata.
+order otherwise. The outcome retains at most 8 PLC entries, 200 message rows and 8 diagnostic
+notes. Compiler text (description, path, object, notes) uses the `compile_check` limits: 1,024
+characters per field and 32,000 across the report; other metadata strings are cut at 256. The
+complete serialized outcome stays under 48,000 UTF-16 characters, including JSON escape expansion,
+which fits the 60,000-character item budget floor. When it would not fit, the lowest-ranked rows
+are removed first, then notes, metadata and PLC entries.
+
+#### Compile report rows
+
+Compiler text passes the same sanitizer as `compile_check`: worker staging names and drive or UNC
+paths become `[removed]`, control characters become spaces, and project labels stay. In an import
+outcome (not in `compile_check` or `sharedCompilations`), container rows with an empty description
+are dropped and each kept row may carry two conditional members:
+
+| Member | Meaning |
+|---|---|
+| `object` | The nearest object label with its user-group chain below the category, for example `Group/Sub/Name (FC1)` or `Folder/Name (UDT)`. Absent for rows outside an object (summary, safety and consistency rows). |
+| `owner` | `target` for rows inside the written object's own node, `other` for every other kept row. Absent when that node was not recognized. |
+
+Each PLC entry adds `targetErrorCount` (error rows owned by the target) and `otherErrorCount`
+(error rows owned by other objects, excluding the summary row). Both are null when the target was
+not recognized or the walk was truncated, and they are not changed by later size trimming. Rows
+are ranked target errors and warnings, other errors and warnings, target information, rest;
+without a recognized target, errors and warnings come first.
+
+The written object is recognized structurally: the PLC node (at the root, or below a root node
+labelled with the PLC's device name), the UI-language category, the target's exact user-group
+chain, then `Name (FC1)`-style labels for blocks or `Name (UDT)` for types. Software-unit targets
+are never tagged, and unrecognized tree shapes leave rows untagged rather than marking them
+`other`. See [ADR-0030](../adr/0030-import-compile-diagnostics-owner-and-exposure.md).
 
 The sequential call remains non-atomic. Processing stops at the first failed item and later items
 are marked `skipped`; the server does not retry, roll back, compensate, save, or download.
-Unsafe exception-derived message text is deliberately replaced by bounded summaries. The pinned
+`error.message` and warnings keep bounded sanitized summaries instead of exception-derived text.
+The server's own fixed `validation_error` refusals of the submitted document are the exception:
+a bundle-format refusal (for example text before the first `--- FILE:` line), a bundle without a
+Simatic ML document, and a companion `.s7dcl`/`.s7res` document that differs from the current
+export are reported with their own text, which names no document or project object. Submit the
+`.xml` document alone to import a block exported from another block or project.
+A recoverable native Siemens exception from the import or generation call itself takes the shared
+classification (`engineering_rejected` for `EngineeringTargetInvocationException`, otherwise
+`worker_operation_failed`) and carries the verbatim, bounded `failure.engineeringError` alongside
+`failure.blockImportOutcome`. Portal's generation message can name the temporary external source
+node (`<block>_tiamcp_<8 hex>`, no file path). Refusals before that call and post-import
+verification failures stay `worker_operation_failed` without `engineeringError`; observed Portal
+loss is `portal_lost` with the outcome and no `engineeringError`
+([ADR-0029](../adr/0029-content-import-native-rejections-expose-engineering-error.md)). The pinned
 project binding, access policy, guards, and audit of the guarded pipeline apply unchanged.
 
 ### Preview evidence

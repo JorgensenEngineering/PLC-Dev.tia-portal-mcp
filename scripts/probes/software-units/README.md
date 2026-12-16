@@ -4,7 +4,7 @@ This standalone probe answers the M3.0 questions of the software-unit plan (comm
 the installed TIA Portal V21.1 Openness API (`PublicAPI\V21.1\net48`). It references neither the MCP
 host nor the worker. Its run-1 journal is kept in
 [inputs/2026-12-09-software-units-probe](../../../docs/superpowers/acceptance/reports/inputs/2026-12-09-software-units-probe/README.md);
-the decisions it informed are in [ADR-0030](../../../docs/adr/0030-software-unit-support.md).
+the decisions it informed are in [F-0002](../../../docs/adr/fork/F-0002-software-unit-support.md).
 
 ## Safety
 

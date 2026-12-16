@@ -1,5 +1,6 @@
 using System.Text.Json;
 using TiaMcpServer.Contracts.Block;
+using TiaMcpServer.Contracts.CrossReferences;
 using TiaMcpServer.Contracts.Json;
 using TiaMcpServer.Contracts.Network;
 using TiaMcpServer.Contracts.Plc;
@@ -21,6 +22,7 @@ namespace TiaMcpServer.FakeWorker.Plc;
 /// <c>driftAtImport</c> edits block content just before an import checks its hash (a TIA UI edit);
 /// <c>driftAfterWrite</c> changes exports after an earlier mutation, exercising a dependent late replan;
 /// <c>skippedBlock</c> makes the tree walker report an unreadable block under PLC_1's program blocks.
+/// <c>failTagReadBack</c> leaves the update applied and reports an error for the final tag read.
 /// Creating the tag <c>RejectedByPortal</c>, or a block, block group or tag table whose name is taken, fails as Portal's own
 /// rejection (<c>engineering_rejected</c> with Siemens evidence): the worker no longer pre-checks those names.
 /// Creating a tag whose name the table already holds returns the live-captured Siemens document verbatim.
@@ -28,12 +30,27 @@ namespace TiaMcpServer.FakeWorker.Plc;
 /// the safety unit cannot be deleted, and a taken unit name or a duplicate relation fails as Portal's rejection.
 /// Source comments <c>// fixture: shared-compile-errors</c>, <c>// fixture: shared-compile-worker-failure</c>,
 /// and <c>// fixture: shared-compile-malformed</c> select the corresponding later compile outcome on that PLC.
+/// Type content containing <c>fixture: type-compile-failed</c> reports a failed whole-PLC compile
+/// (an unrelated broken block, #261) while the type update itself completes.
 /// </summary>
-sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> completedOutcome, bool inventoryIncomplete = false,
-    bool incompleteAfterWrite = false, bool driftAtImport = false, bool skippedBlock = false, bool exportLostAfterWrite = false,
-    bool driftAfterWrite = false, string? importFailure = null, bool invalidImportOutcome = false,
-    bool normalizeReadBackConstant = false, bool transformReadBackOnCompile = false)
+sealed class PlcWriteRoundtripScenario(
+    Func<string, BlockImportOutcomeInfo> completedOutcome,
+    bool inventoryIncomplete = false,
+    bool incompleteAfterWrite = false,
+    bool driftAtImport = false,
+    bool skippedBlock = false,
+    bool exportLostAfterWrite = false,
+    bool driftAfterWrite = false,
+    string? importFailure = null,
+    bool invalidImportOutcome = false,
+    bool normalizeReadBackConstant = false,
+    bool transformReadBackOnCompile = false,
+    bool failTagReadBack = false
+)
 {
+    private const string TagReadBackError =
+        "InvalidOperationException: scripted tag read-back failure";
+
     private const string RejectedTagName = "RejectedByPortal";
 
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
@@ -43,7 +60,8 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
         public string Name { get; } = name;
         public bool IsSystem { get; } = isSystem;
         public List<Group> Groups { get; } = new();
-        public List<(string Name, string Type, string Language, int Number)> Blocks { get; } = new();
+        public List<(string Name, string Type, string Language, int Number)> Blocks { get; } =
+            new();
     }
 
     private sealed class Plc(string software, string device)
@@ -52,7 +70,8 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
         public string Device { get; } = device;
         public List<TagTableInfo> Tables { get; } = new();
         public Group Root { get; } = new("Program blocks");
-        public List<string> Types { get; } = new();
+        public HashSet<string> Types { get; } = new(Names);
+        public Group TypeRoot { get; } = new("PLC data types");
         public List<SoftwareUnitInfo> Units { get; } = new();
     }
 
@@ -66,108 +85,256 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
     public string Handle(string line, string? fallbackProjectPath)
     {
         var request = JsonSerializer.Deserialize<WorkerRequest>(line, WorkerJson.Envelope)!;
-        _execution = IsMutation(request.Method) ? new PlcWriteExecutionInfo { MutationState = PlcWriteMutationStates.None } : null;
+        _execution = IsMutation(request.Method)
+            ? new PlcWriteExecutionInfo { MutationState = PlcWriteMutationStates.None }
+            : null;
         try
         {
             var response = Dispatch(request, fallbackProjectPath);
-            _wrote |= request.Method is not ("list_tag_tables" or "list_software_units" or "browse_project_tree_v3_snapshot" or "get_block_content" or "get_type_content" or "read_hardware_config" or "compile_check");
+            _wrote |=
+                request.Method
+                    is not (
+                        "list_tag_tables"
+                        or "list_software_units"
+                        or "browse_project_tree_v3_snapshot"
+                        or "get_block_content"
+                        or "get_type_content"
+                        or "read_cross_references"
+                        or "read_hardware_config"
+                        or "compile_check"
+                    );
             return WithExecution(response);
         }
         catch (WorkerOperationException ex)
         {
-            // These exception fixtures do not commit replacement content. Keep that target-import
-            // outcome separate from the execution envelope's possible native mutation.
-            var notStarted = request.Method != "update_block_logic" ? null : new BlockImportOutcomeInfo
-            {
-                ImportStage = "not_started", ImportResultState = "unavailable", TargetMutationCommitted = false, CompileStage = "not_started",
-                FinalReadStage = "not_started", ContentRelation = "unknown",
-                TemporarySourceState = request.Format == SourceFormatNames.Source ? "not_created" : "not_applicable",
-            };
-            return JsonSerializer.Serialize(new WorkerResponse { Success = false, FailureCategory = ex.FailureCategory, Error = ex.Message, BlockImportOutcome = notStarted, EngineeringError = ex.EngineeringError, PlcWriteExecution = _execution }, WorkerJson.Envelope);
+            // An exception fixture carries its own attempted import outcome; otherwise a content
+            // update reports a not-started preflight outcome, separate from the execution envelope.
+            var outcome = ex.BlockImportOutcome
+                ?? (
+                    request.Method
+                        is not ("update_block_logic" or "update_type_content" or "create_type")
+                        ? null
+                        : new BlockImportOutcomeInfo
+                        {
+                            ImportStage = "not_started",
+                            ImportResultState = "unavailable",
+                            TargetMutationCommitted = false,
+                            CompileStage = "not_started",
+                            FinalReadStage = "not_started",
+                            ContentRelation = "unknown",
+                            TemporarySourceState =
+                                request.Format == SourceFormatNames.Source
+                                    ? "not_created"
+                                    : "not_applicable",
+                        }
+                );
+            return JsonSerializer.Serialize(
+                new WorkerResponse
+                {
+                    Success = false,
+                    FailureCategory = ex.FailureCategory,
+                    Error = ex.Message,
+                    BlockImportOutcome = outcome,
+                    EngineeringError = ex.EngineeringError,
+                    PlcWriteExecution = _execution,
+                },
+                WorkerJson.Envelope
+            );
         }
     }
 
-    private static bool IsMutation(string method)
-        => method is "update_block_logic" or "update_type_content" or "create_block" or "delete_block"
-            or "create_block_group" or "delete_block_group" or "create_tag_table" or "delete_tag_table"
-            or "create_tag" or "update_tag" or "delete_tag" or "create_user_constant"
-            or "update_user_constant" or "delete_user_constant"
-            or "create_software_unit" or "update_software_unit" or "delete_software_unit"
-            or "create_unit_relation" or "delete_unit_relation";
+    private static bool IsMutation(string method) =>
+        method
+            is "update_block_logic"
+                or "update_type_content"
+                or "create_type"
+                or "delete_type"
+                or "create_block"
+                or "delete_block"
+                or "create_block_group"
+                or "delete_block_group"
+                or "create_type_group"
+                or "delete_type_group"
+                or "create_tag_table"
+                or "delete_tag_table"
+                or "create_tag"
+                or "update_tag"
+                or "delete_tag"
+                or "create_user_constant"
+                or "update_user_constant"
+                or "delete_user_constant"
+                or "create_software_unit"
+                or "update_software_unit"
+                or "delete_software_unit"
+                or "create_unit_relation"
+                or "delete_unit_relation";
 
     private string WithExecution(string document)
     {
-        if (_execution is null) return document;
+        if (_execution is null)
+            return document;
         var response = JsonSerializer.Deserialize<WorkerResponse>(document, WorkerJson.Envelope)!;
         response.PlcWriteExecution = _execution;
         return JsonSerializer.Serialize(response, WorkerJson.Envelope);
     }
 
-    private void MutationBoundary()
-        => _execution = new PlcWriteExecutionInfo { Target = _execution?.Target, MutationState = PlcWriteMutationStates.Possible };
+    private void MutationBoundary() =>
+        _execution = new PlcWriteExecutionInfo
+        {
+            Target = _execution?.Target,
+            MutationState = PlcWriteMutationStates.Possible,
+        };
 
-    private void Target(Plc plc, string kind, string? name = null, string? blockPath = null,
-        string? typePath = null, TagTableInfo? table = null, string? unitName = null)
-        => _execution = new PlcWriteExecutionInfo
+    private void Target(
+        Plc plc,
+        string kind,
+        string? name = null,
+        string? blockPath = null,
+        string? typePath = null,
+        TagTableInfo? table = null,
+        string? unitName = null
+    ) =>
+        _execution = new PlcWriteExecutionInfo
         {
             MutationState = _execution?.MutationState ?? PlcWriteMutationStates.None,
             Target = new PlcWriteExecutionTargetInfo
             {
-                Kind = kind, DeviceName = plc.Device, PlcName = plc.Software, UnitName = unitName ?? table?.UnitName,
-                FolderPath = table?.FolderPath, TableName = table?.Name, Name = name,
-                BlockPath = blockPath, TypePath = typePath,
+                Kind = kind,
+                DeviceName = plc.Device,
+                PlcName = plc.Software,
+                UnitName = unitName ?? table?.UnitName,
+                FolderPath = table?.FolderPath,
+                TableName = table?.Name,
+                Name = name,
+                BlockPath = blockPath,
+                TypePath = typePath,
             },
         };
 
-    private string Dispatch(WorkerRequest request, string? fallbackProjectPath)
-        => request.Method switch
-            {
-                // Lets the write fixtures bind to the scenario like any other project.
-                "read_hardware_config" => Ok(new HardwareConfigInfo()),
-                "list_tag_tables" => Ok(new PlcTagInventoryInfo
+    private string Dispatch(WorkerRequest request, string? fallbackProjectPath) =>
+        request.Method switch
+        {
+            // Lets the write fixtures bind to the scenario like any other project.
+            "read_hardware_config" => Ok(new HardwareConfigInfo()),
+            "list_tag_tables" => Ok(
+                new PlcTagInventoryInfo
                 {
                     IsComplete = !InventoryIncomplete,
-                    Messages = InventoryIncomplete ? new() { "The tag tables of PLC 'Hidden_PLC' could not be read: access denied." } : new(),
-                    Plcs = _plcs.Where(p => request.PlcName is null || Matches(p, request.PlcName)).Select(p => new PlcTagInventoryPlcInfo
-                    {
-                        PlcName = p.Software, DeviceName = p.Device, Tables = p.Tables,
-                    }).ToList(),
-                }),
-                "list_software_units" => Ok(new PlcSoftwareUnitInventoryInfo
+                    Messages = InventoryIncomplete
+                        ? new()
+                        {
+                            "The tag tables of PLC 'Hidden_PLC' could not be read: access denied.",
+                        }
+                        : new(),
+                    Plcs = _plcs
+                        .Where(p => request.PlcName is null || Matches(p, request.PlcName))
+                        .Select(p => new PlcTagInventoryPlcInfo
+                        {
+                            PlcName = p.Software,
+                            DeviceName = p.Device,
+                            Tables = p.Tables,
+                        })
+                        .ToList(),
+                }
+            ),
+            "list_software_units" => Ok(
+                new PlcSoftwareUnitInventoryInfo
                 {
-                    Plcs = _plcs.Where(p => request.PlcName is null || Matches(p, request.PlcName)).Select(p => new PlcSoftwareUnitsPlcInfo
-                    {
-                        PlcName = p.Software, DeviceName = p.Device, Units = p.Units,
-                    }).ToList(),
-                }),
-                "browse_project_tree_v3_snapshot" => Tree(request, fallbackProjectPath),
-                "get_block_content" => Export(request),
-                "get_type_content" => ExportType(request),
-                "update_block_logic" => UpdateBlock(request),
-                "update_type_content" => UpdateType(request),
-                "compile_check" => Compile(request),
-                "create_block" or "delete_block" or "create_block_group" or "delete_block_group" => BlockWrite(request),
-                "create_software_unit" or "update_software_unit" or "delete_software_unit"
-                    or "create_unit_relation" or "delete_unit_relation" => UnitWrite(request),
-                _ => TagWrite(request),
-            };
+                    Plcs = _plcs
+                        .Where(p => request.PlcName is null || Matches(p, request.PlcName))
+                        .Select(p => new PlcSoftwareUnitsPlcInfo
+                        {
+                            PlcName = p.Software,
+                            DeviceName = p.Device,
+                            Units = p.Units,
+                        })
+                        .ToList(),
+                }
+            ),
+            "browse_project_tree_v3_snapshot" => Tree(request, fallbackProjectPath),
+            "get_block_content" => Export(request),
+            "get_type_content" => ExportType(request),
+            "read_cross_references" => ReadTypeReferences(request),
+            "update_block_logic" => UpdateBlock(request),
+            "update_type_content" or "create_type" => ImportType(request),
+            "delete_type" => DeleteType(request),
+            "create_type_group" or "delete_type_group" => TypeGroupWrite(request),
+            "compile_check" => Compile(request),
+            "create_block" or "delete_block" or "create_block_group" or "delete_block_group" =>
+                BlockWrite(request),
+            "create_software_unit"
+            or "update_software_unit"
+            or "delete_software_unit"
+            or "create_unit_relation"
+            or "delete_unit_relation" => UnitWrite(request),
+            _ => TagWrite(request),
+        };
 
     private static List<Plc> Fixture()
     {
         var plc1 = new Plc("PLC_1", "Station_1");
-        plc1.Tables.Add(new TagTableInfo
-        {
-            Name = "Default tag table", FolderPath = "/", IsDefault = true,
-            Tags = { new TagInfo { Name = "Start", DataType = "Bool", LogicalAddress = "%I0.0", ExternalAccessible = true, ExternalVisible = true, ExternalWritable = true } },
-            UserConstants = { new UserConstantInfo { Name = "MaxSpeed", DataType = "Int", Value = "100" } },
-        });
-        plc1.Tables.Add(new TagTableInfo
-        {
-            Name = "Motors", FolderPath = "/Line",
-            Tags = { new TagInfo { Name = "Motor1", DataType = "Bool", LogicalAddress = "%Q0.0" } },
-            UserConstants = { new UserConstantInfo { Name = "Unreadable", DataType = "Int", Value = null } },
-        });
-        plc1.Root.Blocks.AddRange(new[] { ("Main", "OB", "LAD", 1), ("Empty_DB", "GlobalDB", "DB", 1), ("Locked", "FC", "LAD", 1) });
+        plc1.Tables.Add(
+            new TagTableInfo
+            {
+                Name = "Default tag table",
+                FolderPath = "/",
+                IsDefault = true,
+                Tags =
+                {
+                    new TagInfo
+                    {
+                        Name = "Start",
+                        DataType = "Bool",
+                        LogicalAddress = "%I0.0",
+                        ExternalAccessible = true,
+                        ExternalVisible = true,
+                        ExternalWritable = true,
+                    },
+                },
+                UserConstants =
+                {
+                    new UserConstantInfo
+                    {
+                        Name = "MaxSpeed",
+                        DataType = "Int",
+                        Value = "100",
+                    },
+                },
+            }
+        );
+        plc1.Tables.Add(
+            new TagTableInfo
+            {
+                Name = "Motors",
+                FolderPath = "/Line",
+                Tags =
+                {
+                    new TagInfo
+                    {
+                        Name = "Motor1",
+                        DataType = "Bool",
+                        LogicalAddress = "%Q0.0",
+                    },
+                },
+                UserConstants =
+                {
+                    new UserConstantInfo
+                    {
+                        Name = "Unreadable",
+                        DataType = "Int",
+                        Value = null,
+                    },
+                },
+            }
+        );
+        plc1.Root.Blocks.AddRange(
+            new[]
+            {
+                ("Main", "OB", "LAD", 1),
+                ("Empty_DB", "GlobalDB", "DB", 1),
+                ("Locked", "FC", "LAD", 1),
+            }
+        );
         var motors = new Group("Motors");
         motors.Blocks.Add(("FB_Motor", "FB", "SCL", 1));
         var legacy = new Group("Legacy");
@@ -177,20 +344,58 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
         system.Blocks.Add(("TCON", "FB", "STL", 65));
         plc1.Root.Groups.AddRange(new[] { motors, system });
         plc1.Types.Add("UDT_Settings");
-        plc1.Units.Add(new SoftwareUnitInfo
-        {
-            Name = "Motion", Kind = SoftwareUnitKinds.Standard, Author = "Line team", NamespacePreset = "",
-            Comment = { new SoftwareUnitTextInfo { Culture = "en-US", Text = "Axis control" } },
-            Relations = { new SoftwareUnitRelationInfo { RelatedObject = "SafetyUnit", RelationType = "SoftwareUnit" } },
-        });
-        plc1.Units.Add(new SoftwareUnitInfo { Name = "SafetyUnit", Kind = SoftwareUnitKinds.Safety, Author = "", NamespacePreset = "" });
+        plc1.Units.Add(
+            new SoftwareUnitInfo
+            {
+                Name = "Motion",
+                Kind = SoftwareUnitKinds.Standard,
+                Author = "Line team",
+                NamespacePreset = "",
+                Comment =
+                {
+                    new SoftwareUnitTextInfo { Culture = "en-US", Text = "Axis control" },
+                },
+                Relations =
+                {
+                    new SoftwareUnitRelationInfo
+                    {
+                        RelatedObject = "SafetyUnit",
+                        RelationType = "SoftwareUnit",
+                    },
+                },
+            }
+        );
+        plc1.Units.Add(
+            new SoftwareUnitInfo
+            {
+                Name = "SafetyUnit",
+                Kind = SoftwareUnitKinds.Safety,
+                Author = "",
+                NamespacePreset = "",
+            }
+        );
 
         var plc2 = new Plc("PLC_2", "PLC_1");
-        plc2.Tables.Add(new TagTableInfo
-        {
-            Name = "Default tag table", FolderPath = "/", IsDefault = true,
-            Tags = { new TagInfo { Name = "Start", DataType = "Bool", LogicalAddress = "%I0.0", ExternalAccessible = true, ExternalVisible = true, ExternalWritable = true } },
-        });
+        plc2.Tables.Add(
+            new TagTableInfo
+            {
+                Name = "Default tag table",
+                FolderPath = "/",
+                IsDefault = true,
+                Tags =
+                {
+                    new TagInfo
+                    {
+                        Name = "Start",
+                        DataType = "Bool",
+                        LogicalAddress = "%I0.0",
+                        ExternalAccessible = true,
+                        ExternalVisible = true,
+                        ExternalWritable = true,
+                    },
+                },
+            }
+        );
         plc2.Root.Blocks.Add(("Main", "OB", "LAD", 1));
         return new List<Plc> { plc1, plc2 };
     }
@@ -198,141 +403,365 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
     private string Tree(WorkerRequest request, string? fallbackProjectPath)
     {
         var selector = request.StartSelector;
-        if (selector is not { Count: 2 }) Throw(WorkerFailureCategories.ValidationError, "expected a [Device, PlcSoftware] selector");
-        var plc = _plcs.SingleOrDefault(p => Names.Equals(p.Device, selector![0].Name) && Names.Equals(p.Software, selector[1].Name))
-            ?? Throw<Plc>(WorkerFailureCategories.TargetNotFound, "The typed project-tree selector did not resolve to a target.");
-        var tables = new ProjectTreeNode { Name = "PLC tags", NodeType = ProjectTreeNodeTypes.TagTableFolder, Children = new() };
+        if (selector is not { Count: 2 })
+            Throw(
+                WorkerFailureCategories.ValidationError,
+                "expected a [Device, PlcSoftware] selector"
+            );
+        var plc = _plcs.SingleOrDefault(p =>
+            Names.Equals(p.Device, selector![0].Name) && Names.Equals(p.Software, selector[1].Name)
+        )
+            ?? Throw<Plc>(
+                WorkerFailureCategories.TargetNotFound,
+                "The typed project-tree selector did not resolve to a target."
+            );
+        var tables = new ProjectTreeNode
+        {
+            Name = "PLC tags",
+            NodeType = ProjectTreeNodeTypes.TagTableFolder,
+            Children = new(),
+        };
         foreach (var table in plc.Tables)
         {
             var folder = tables;
-            foreach (var segment in table.FolderPath.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            foreach (
+                var segment in table.FolderPath.Split('/', StringSplitOptions.RemoveEmptyEntries)
+            )
             {
-                var next = folder.Children!.FirstOrDefault(c => c.NodeType == ProjectTreeNodeTypes.TagTableFolder && Names.Equals(c.Name, segment));
-                if (next is null) folder.Children!.Add(next = new ProjectTreeNode { Name = segment, NodeType = ProjectTreeNodeTypes.TagTableFolder, Children = new() });
+                var next = folder.Children!.FirstOrDefault(c =>
+                    c.NodeType == ProjectTreeNodeTypes.TagTableFolder
+                    && Names.Equals(c.Name, segment)
+                );
+                if (next is null)
+                    folder.Children!.Add(
+                        next = new ProjectTreeNode
+                        {
+                            Name = segment,
+                            NodeType = ProjectTreeNodeTypes.TagTableFolder,
+                            Children = new(),
+                        }
+                    );
                 folder = next;
             }
 
-            folder.Children!.Add(new ProjectTreeNode { Name = table.Name, NodeType = ProjectTreeNodeTypes.TagTable, Children = new() });
+            folder.Children!.Add(
+                new ProjectTreeNode
+                {
+                    Name = table.Name,
+                    NodeType = ProjectTreeNodeTypes.TagTable,
+                    Children = new(),
+                }
+            );
         }
 
         var software = new ProjectTreeNode
         {
-            Name = plc.Software, NodeType = ProjectTreeNodeTypes.PlcSoftware,
+            Name = plc.Software,
+            NodeType = ProjectTreeNodeTypes.PlcSoftware,
             Children = new()
             {
-                GroupNode(plc.Root, ProjectTreeNodeTypes.BlockFolder), tables,
-                new() { Name = "PLC data types", NodeType = ProjectTreeNodeTypes.TypeFolder,
-                    Children = plc.Types.Select(t => new ProjectTreeNode { Name = t, NodeType = ProjectTreeNodeTypes.Type, Children = new() }).ToList() },
+                GroupNode(plc.Root, ProjectTreeNodeTypes.BlockFolder),
+                tables,
+                new()
+                {
+                    Name = "PLC data types",
+                    NodeType = ProjectTreeNodeTypes.TypeFolder,
+                    Children = plc
+                        .Types.Select(t => new ProjectTreeNode
+                        {
+                            Name = t,
+                            NodeType = ProjectTreeNodeTypes.Type,
+                            Children = new(),
+                        })
+                        .Concat(plc.TypeRoot.Groups.Select(TypeGroupNode))
+                        .ToList(),
+                },
             },
         };
-        software.Children.AddRange(plc.Units.Select(unit => new ProjectTreeNode
-        {
-            Name = unit.Name, NodeType = ProjectTreeNodeTypes.SoftwareUnit,
-            Children = new() { new() { Name = "Program blocks", NodeType = ProjectTreeNodeTypes.BlockFolder, Children = new() } },
-        }));
-        return JsonSerializer.Serialize(new WorkerResponse
-        {
-            Success = true,
-            ResolvedProjectPath = request.ProjectPath ?? fallbackProjectPath,
-            Payload = WorkerJson.SerializePayload(new ProjectTreeBrowseResultInfo
+        software.Children.AddRange(
+            plc.Units.Select(unit => new ProjectTreeNode
             {
-                StartSelector = new()
+                Name = unit.Name,
+                NodeType = ProjectTreeNodeTypes.SoftwareUnit,
+                Children = new()
                 {
-                    new() { NodeType = ProjectTreeNodeTypes.Device, Name = plc.Device },
-                    new() { NodeType = ProjectTreeNodeTypes.PlcSoftware, Name = plc.Software },
+                    new()
+                    {
+                        Name = "Program blocks",
+                        NodeType = ProjectTreeNodeTypes.BlockFolder,
+                        Children = new(),
+                    },
                 },
-                Depth = request.Depth,
-                Roots = new() { software },
-                Skipped = skippedBlock && plc.Software == "PLC_1"
-                    ? new() { new() { ParentPath = new() { new() { NodeType = ProjectTreeNodeTypes.Device, Name = plc.Device },
-                        new() { NodeType = ProjectTreeNodeTypes.PlcSoftware, Name = plc.Software }, new() { NodeType = ProjectTreeNodeTypes.BlockFolder, Name = plc.Root.Name } },
-                        NodeType = ProjectTreeNodeTypes.Fc, Reason = "The block could not be read: access denied." } }
-                    : new(),
-            }),
-        }, WorkerJson.Envelope);
+            })
+        );
+        return JsonSerializer.Serialize(
+            new WorkerResponse
+            {
+                Success = true,
+                ResolvedProjectPath = request.ProjectPath ?? fallbackProjectPath,
+                Payload = WorkerJson.SerializePayload(
+                    new ProjectTreeBrowseResultInfo
+                    {
+                        StartSelector = new()
+                        {
+                            new() { NodeType = ProjectTreeNodeTypes.Device, Name = plc.Device },
+                            new()
+                            {
+                                NodeType = ProjectTreeNodeTypes.PlcSoftware,
+                                Name = plc.Software,
+                            },
+                        },
+                        Depth = request.Depth,
+                        Roots = new() { software },
+                        Skipped =
+                            skippedBlock && plc.Software == "PLC_1"
+                                ? new()
+                                {
+                                    new()
+                                    {
+                                        ParentPath = new()
+                                        {
+                                            new()
+                                            {
+                                                NodeType = ProjectTreeNodeTypes.Device,
+                                                Name = plc.Device,
+                                            },
+                                            new()
+                                            {
+                                                NodeType = ProjectTreeNodeTypes.PlcSoftware,
+                                                Name = plc.Software,
+                                            },
+                                            new()
+                                            {
+                                                NodeType = ProjectTreeNodeTypes.BlockFolder,
+                                                Name = plc.Root.Name,
+                                            },
+                                        },
+                                        NodeType = ProjectTreeNodeTypes.Fc,
+                                        Reason = "The block could not be read: access denied.",
+                                    },
+                                }
+                                : new(),
+                    }
+                ),
+            },
+            WorkerJson.Envelope
+        );
     }
 
-    private static ProjectTreeNode GroupNode(Group group, string nodeType) => new()
-    {
-        Name = group.Name, NodeType = nodeType,
-        Children = group.Blocks.Select(b => new ProjectTreeNode
-            {
-                Name = b.Name, NodeType = b.Type, Children = new(),
-                Details = group.IsSystem
-                    ? new() { ["Number"] = b.Number.ToString(), ["ProgrammingLanguage"] = b.Language, ["IsSystemBlock"] = "true" }
-                    : new() { ["Number"] = b.Number.ToString(), ["ProgrammingLanguage"] = b.Language },
-            })
-            .Concat(group.Groups.Select(g => GroupNode(g, g.IsSystem ? ProjectTreeNodeTypes.SystemBlockFolder : ProjectTreeNodeTypes.BlockFolder)))
-            .ToList(),
-    };
+    private static ProjectTreeNode GroupNode(Group group, string nodeType) =>
+        new()
+        {
+            Name = group.Name,
+            NodeType = nodeType,
+            Children = group
+                .Blocks.Select(b => new ProjectTreeNode
+                {
+                    Name = b.Name,
+                    NodeType = b.Type,
+                    Children = new(),
+                    Details = group.IsSystem
+                        ? new()
+                        {
+                            ["Number"] = b.Number.ToString(),
+                            ["ProgrammingLanguage"] = b.Language,
+                            ["IsSystemBlock"] = "true",
+                        }
+                        : new()
+                        {
+                            ["Number"] = b.Number.ToString(),
+                            ["ProgrammingLanguage"] = b.Language,
+                        },
+                })
+                .Concat(
+                    group.Groups.Select(g =>
+                        GroupNode(
+                            g,
+                            g.IsSystem
+                                ? ProjectTreeNodeTypes.SystemBlockFolder
+                                : ProjectTreeNodeTypes.BlockFolder
+                        )
+                    )
+                )
+                .ToList(),
+        };
 
     private string Export(WorkerRequest request)
     {
         var (plc, _, block, path) = ResolveBlock(request.BlockPath!);
-        if (exportLostAfterWrite && _wrote) Throw(WorkerFailureCategories.WorkerOperationFailed, "The block could not be exported after the write.");
-        if (block == "Locked") Throw(WorkerFailureCategories.WorkerOperationFailed, "The block could not be exported: access denied.");
-        if (block == "Empty_DB") return Ok(string.Empty);
+        if (exportLostAfterWrite && _wrote)
+            Throw(
+                WorkerFailureCategories.WorkerOperationFailed,
+                "The block could not be exported after the write."
+            );
+        if (block == "Locked")
+            Throw(
+                WorkerFailureCategories.WorkerOperationFailed,
+                "The block could not be exported: access denied."
+            );
+        if (block == "Empty_DB")
+            return Ok(string.Empty);
         return Ok(Content(plc, path, request.Format ?? SourceFormatNames.Xml));
     }
 
     private string ExportType(WorkerRequest request)
     {
         var (plc, type) = ResolveType(request.TypePath!);
-        return Ok(Content(plc, $"{plc.Software}/Types/{type}", request.Format ?? SourceFormatNames.Source));
+        return Ok(
+            Content(plc, $"{plc.Software}/Types/{type}", request.Format ?? SourceFormatNames.Source)
+        );
     }
 
     private string UpdateBlock(WorkerRequest request)
     {
         var format = request.Format ?? SourceFormatNames.Xml;
         if (request.DeferBlockCompilation && format != SourceFormatNames.Source)
-            Throw(WorkerFailureCategories.ValidationError, "Block compilation can only be deferred for source imports.");
+            Throw(
+                WorkerFailureCategories.ValidationError,
+                "Block compilation can only be deferred for source imports."
+            );
         var (plc, _, block, path) = ResolveBlock(request.BlockPath!);
         Target(plc, "Block", block, blockPath: path);
-        if (driftAtImport) _content[Key(path, format)] = "<Block edited-in-tia-ui=\"true\"/>";
+        if (driftAtImport)
+            _content[Key(path, format)] = "<Block edited-in-tia-ui=\"true\"/>";
         RequireHash(request, format, Content(plc, path, format));
         MutationBoundary();
         // Item-local source fixtures preserve earlier committed imports in the same batch.
-        if (request.Content!.Contains("// fixture: shared-import-generation-failure", StringComparison.Ordinal))
-            throw PortalRejection("The scripted source generation was rejected.");
+        if (
+            request.Content!.Contains(
+                "// fixture: shared-import-generation-failure",
+                StringComparison.Ordinal
+            )
+        )
+            throw PortalRejection(
+                "The scripted source generation was rejected.",
+                RejectedImportOutcome(format)
+            );
         if (importFailure is not null)
         {
-            if (importFailure == WorkerFailureCategories.EngineeringRejected) throw PortalRejection("The block import was rejected.");
+            if (importFailure == WorkerFailureCategories.EngineeringRejected)
+                throw PortalRejection(
+                    "The block import was rejected.",
+                    RejectedImportOutcome(format)
+                );
             Throw(importFailure, "The scripted block import failed.");
         }
         _content[Key(path, format)] = normalizeReadBackConstant
-            ? request.Content!.Replace("<ConstantType>LReal</ConstantType>", "<ConstantType>Real</ConstantType>", StringComparison.Ordinal)
+            ? request.Content!.Replace(
+                "<ConstantType>LReal</ConstantType>",
+                "<ConstantType>Real</ConstantType>",
+                StringComparison.Ordinal
+            )
             : request.Content!;
-        if (invalidImportOutcome || request.Content.Contains("// fixture: shared-import-protocol-error", StringComparison.Ordinal))
-            return JsonSerializer.Serialize(new WorkerResponse { Success = true, Payload = "Import succeeded." }, WorkerJson.Envelope);
+        if (
+            invalidImportOutcome
+            || request.Content.Contains(
+                "// fixture: shared-import-protocol-error",
+                StringComparison.Ordinal
+            )
+        )
+            return JsonSerializer.Serialize(
+                new WorkerResponse { Success = true, Payload = "Import succeeded." },
+                WorkerJson.Envelope
+            );
         var outcome = completedOutcome(format);
         if (request.DeferBlockCompilation)
-            outcome = outcome with { CompileStage = "deferred", CompileReport = null, CompileDetailsOmitted = false };
-        if (request.Content.Contains("// fixture: shared-import-committed-failure", StringComparison.Ordinal))
-            return JsonSerializer.Serialize(new WorkerResponse
+            outcome = outcome with
             {
-                Success = false, FailureCategory = WorkerFailureCategories.WorkerOperationFailed,
-                Error = "The scripted final read failed after the source import committed.",
-                BlockImportOutcome = outcome with { FinalReadStage = "unavailable", TargetPresent = null, ContentRelation = "unknown" },
-            }, WorkerJson.Envelope);
-        return JsonSerializer.Serialize(new WorkerResponse { Success = true, Payload = "Import succeeded.", BlockImportOutcome = outcome }, WorkerJson.Envelope);
+                CompileStage = "deferred",
+                CompileReport = null,
+                CompileDetailsOmitted = false,
+            };
+        if (
+            request.Content.Contains(
+                "// fixture: shared-import-committed-failure",
+                StringComparison.Ordinal
+            )
+        )
+            return JsonSerializer.Serialize(
+                new WorkerResponse
+                {
+                    Success = false,
+                    FailureCategory = WorkerFailureCategories.WorkerOperationFailed,
+                    Error = "The scripted final read failed after the source import committed.",
+                    BlockImportOutcome = outcome with
+                    {
+                        FinalReadStage = "unavailable",
+                        TargetPresent = null,
+                        ContentRelation = "unknown",
+                    },
+                },
+                WorkerJson.Envelope
+            );
+        return JsonSerializer.Serialize(
+            new WorkerResponse
+            {
+                Success = true,
+                Payload = "Import succeeded.",
+                BlockImportOutcome = outcome,
+            },
+            WorkerJson.Envelope
+        );
     }
 
     private string Compile(WorkerRequest request)
     {
         if (request.BlockPath is not null)
-            Throw(WorkerFailureCategories.ValidationError, "Shared compilation requires a null blockPath.");
-        var plcs = _plcs.Where(p => request.PlcName is null || Matches(p, request.PlcName)).ToArray();
+            Throw(
+                WorkerFailureCategories.ValidationError,
+                "Shared compilation requires a null blockPath."
+            );
+        var plcs = _plcs
+            .Where(p => request.PlcName is null || Matches(p, request.PlcName))
+            .ToArray();
         if (transformReadBackOnCompile)
         {
-            foreach (var key in _content.Keys.Where(key => plcs.Any(plc =>
-                key.StartsWith($"source:{plc.Software}/", StringComparison.OrdinalIgnoreCase))).ToArray())
-                _content[key] = _content[key].Replace("READBACK_BEFORE_COMPILE", "READBACK_AFTER_COMPILE", StringComparison.Ordinal);
+            foreach (
+                var key in _content
+                    .Keys.Where(key =>
+                        plcs.Any(plc =>
+                            key.StartsWith(
+                                $"source:{plc.Software}/",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
+                    )
+                    .ToArray()
+            )
+                _content[key] = _content[key]
+                    .Replace(
+                        "READBACK_BEFORE_COMPILE",
+                        "READBACK_AFTER_COMPILE",
+                        StringComparison.Ordinal
+                    );
         }
-        var content = plcs.SelectMany(p => _content.Where(entry => entry.Key.StartsWith($"source:{p.Software}/", StringComparison.OrdinalIgnoreCase)))
-            .Select(entry => entry.Value).ToArray();
-        if (content.Any(value => value.Contains("// fixture: shared-compile-worker-failure", StringComparison.Ordinal)))
-            Throw(WorkerFailureCategories.WorkerOperationFailed, "The scripted shared compile failed.");
-        if (content.Any(value => value.Contains("// fixture: shared-compile-malformed", StringComparison.Ordinal)))
+        var content = plcs.SelectMany(p =>
+                _content.Where(entry =>
+                    entry.Key.StartsWith(
+                        $"source:{p.Software}/",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+            )
+            .Select(entry => entry.Value)
+            .ToArray();
+        if (
+            content.Any(value =>
+                value.Contains(
+                    "// fixture: shared-compile-worker-failure",
+                    StringComparison.Ordinal
+                )
+            )
+        )
+            Throw(
+                WorkerFailureCategories.WorkerOperationFailed,
+                "The scripted shared compile failed."
+            );
+        if (
+            content.Any(value =>
+                value.Contains("// fixture: shared-compile-malformed", StringComparison.Ordinal)
+            )
+        )
             return Ok("{\"untrustedCompilePayload\":\"not a compile report\"}");
 
         var report = new CompileCheckReport
@@ -340,36 +769,242 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
             Scope = "plc",
             BlockPath = null,
             Plcs = plcs.Select(plc =>
-            {
-                var errors = _content.Any(entry => entry.Key.StartsWith($"source:{plc.Software}/", StringComparison.OrdinalIgnoreCase)
-                    && entry.Value.Contains("// fixture: shared-compile-errors", StringComparison.Ordinal)) ? 1 : 0;
-                return new PlcCompileInfo
                 {
-                    PlcName = plc.Software, DeviceName = plc.Device, State = errors == 0 ? "Success" : "Error", ErrorCount = errors,
-                    Messages = errors == 0 ? new() : new() { new() { Severity = "Error", Description = "The scripted source has a compile error.", Path = "Blocks" } },
-                };
-            }).ToList(),
+                    var errors = _content.Any(entry =>
+                        entry.Key.StartsWith(
+                            $"source:{plc.Software}/",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        && entry.Value.Contains(
+                            "// fixture: shared-compile-errors",
+                            StringComparison.Ordinal
+                        )
+                    )
+                        ? 1
+                        : 0;
+                    return new PlcCompileInfo
+                    {
+                        PlcName = plc.Software,
+                        DeviceName = plc.Device,
+                        State = errors == 0 ? "Success" : "Error",
+                        ErrorCount = errors,
+                        Messages =
+                            errors == 0
+                                ? new()
+                                : new()
+                                {
+                                    new()
+                                    {
+                                        Severity = "Error",
+                                        Description = "The scripted source has a compile error.",
+                                        Path = "Blocks",
+                                    },
+                                },
+                    };
+                })
+                .ToList(),
         };
         report.TotalErrorCount = report.Plcs.Sum(plc => plc.ErrorCount);
         report.OverallState = report.TotalErrorCount == 0 ? "Success" : "Error";
         return Ok(report);
     }
 
-    private string UpdateType(WorkerRequest request)
+    private string ImportType(WorkerRequest request)
     {
-        var (plc, type) = ResolveType(request.TypePath!);
         var format = request.Format ?? SourceFormatNames.Source;
+        var create = request.Method == "create_type";
+        var (plc, type) = create
+            ? ResolveTypeCreation(request.TypePath!)
+            : ResolveType(request.TypePath!);
         var path = $"{plc.Software}/Types/{type}";
         Target(plc, "Type", type, typePath: path);
-        RequireHash(request, format, Content(plc, path, format));
+        if (!create)
+            RequireHash(request, format, Content(plc, path, format));
+        if (create && format == SourceFormatNames.Source && plc.Types.Contains(type))
+            Throw(
+                WorkerFailureCategories.ValidationError,
+                $"PLC data type '{type}' already exists."
+            );
         MutationBoundary();
+        if (create && !plc.Types.Add(type))
+            throw PortalRejection(
+                $"PLC data type '{type}' already exists.",
+                RejectedImportOutcome(format)
+            );
         _content[Key(path, format)] = request.Content!;
-        return Ok(new PlcTypeImportResultInfo
-        {
-            Operation = "update_type_content", TypePath = request.TypePath!, TypeName = type, Format = format,
-            ProjectNodeRemoved = true, GeneratedObjectCount = 1,
-        });
+        return JsonSerializer.Serialize(
+            new WorkerResponse
+            {
+                Success = true,
+                Payload = WorkerJson.SerializePayload(
+                    new PlcTypeImportResultInfo
+                    {
+                        Operation = request.Method,
+                        TypePath = request.TypePath!,
+                        TypeName = type,
+                        Format = format,
+                        ProjectNodeRemoved = true,
+                        GeneratedObjectCount = 1,
+                    }
+                ),
+                BlockImportOutcome = Block.BlockScenarios.CompletedTypeOutcome(
+                    format,
+                    request.Content!.Contains(
+                        "fixture: type-compile-failed",
+                        StringComparison.Ordinal
+                    )
+                        ? "failed"
+                        : "succeeded"
+                ),
+            },
+            WorkerJson.Envelope
+        );
     }
+
+    private string DeleteType(WorkerRequest request)
+    {
+        var (plc, type) = ResolveType(request.TypePath!);
+        var path = $"{plc.Software}/Types/{type}";
+        Target(plc, "Type", type, typePath: path);
+        MutationBoundary();
+        if (Names.Equals(type, "UDT_InWork"))
+            throw PortalRejection("The type is linked to an InWork library version.");
+        plc.Types.Remove(type);
+        _content.Remove(Key(path, SourceFormatNames.Source));
+        _content.Remove(Key(path, SourceFormatNames.Xml));
+        return Ok(
+            new PlcTypeMutationResultInfo
+            {
+                Success = true,
+                Operation = request.Method,
+                PlcName = plc.Software,
+                TypePath = request.TypePath!,
+                TypeName = type,
+            }
+        );
+    }
+
+    /// <summary>Type groups of the fixture hold no types; the fixture's types stay at the PLC type root.</summary>
+    private string TypeGroupWrite(WorkerRequest request)
+    {
+        var address = PlcTypeAddress.Parse(request.TypePath!);
+        var plc = FindPlc(address.PlcName);
+        if (address.UsesSoftwareUnit)
+            Throw(WorkerFailureCategories.TargetNotFound, "The fixture has no software units.");
+        var group = address.IsDeterministic
+            ? WalkTypes(plc.TypeRoot, address.FolderPath)
+            : plc.TypeRoot;
+        var path = string.Join(
+            "/",
+            new[] { plc.Software, "Types" }.Concat(address.FolderPath).Append(address.TypeName)
+        );
+        if (request.Method == "create_type_group")
+        {
+            MutationBoundary();
+            if (group.Groups.Any(g => Names.Equals(g.Name, address.TypeName)))
+                throw PortalRejection("The type group already exists.");
+            group.Groups.Add(new Group(address.TypeName));
+            Target(plc, "TypeGroup", address.TypeName, typePath: path);
+        }
+        else
+        {
+            var doomed = group.Groups.FirstOrDefault(g => Names.Equals(g.Name, address.TypeName))
+                ?? Throw<Group>(
+                    WorkerFailureCategories.TargetNotFound,
+                    $"Type group '{address.TypeName}' was not found."
+                );
+            Target(plc, "TypeGroup", doomed.Name, typePath: path);
+            MutationBoundary();
+            group.Groups.Remove(doomed);
+        }
+
+        return Ok(
+            new PlcTypeMutationResultInfo
+            {
+                Success = true,
+                Operation = request.Method,
+                PlcName = plc.Software,
+                TypePath = request.TypePath!,
+                TypeName = address.TypeName,
+            }
+        );
+    }
+
+    private static ProjectTreeNode TypeGroupNode(Group group) =>
+        new()
+        {
+            Name = group.Name,
+            NodeType = ProjectTreeNodeTypes.TypeFolder,
+            Children = group.Groups.Select(TypeGroupNode).ToList(),
+        };
+
+    private static Group WalkTypes(Group root, IEnumerable<string> folders)
+    {
+        var current = root;
+        foreach (var folder in folders)
+            current = current.Groups.FirstOrDefault(g => Names.Equals(g.Name, folder))
+                ?? Throw<Group>(
+                    WorkerFailureCategories.TargetNotFound,
+                    $"Type folder '{folder}' not found."
+                );
+        return current;
+    }
+
+    private string ReadTypeReferences(WorkerRequest request)
+    {
+        if (request.CrossReferenceSelector is not { PlcType: { } selector } target)
+            return Throw<string>(
+                WorkerFailureCategories.InvalidSelector,
+                "Expected a PLC type selector."
+            );
+        var (plc, type) = ResolveType(selector.TypePath);
+        CrossReferenceTargetInfo[] references = Names.Equals(type, "UDT_Settings")
+            ?
+            [
+                TypeUser("FB_Motor", "FB", $"{plc.Software}/Blocks/Motors/FB_Motor", "UsedBy"),
+                TypeUser("DB_Settings", "DB", $"{plc.Software}/Blocks/DB_Settings", "TypeInstance"),
+                TypeUser("UDT_Recipe", "Type", $"{plc.Software}/Types/UDT_Recipe", "TypeInstance"),
+            ]
+            : [];
+        return Ok(
+            new CrossReferenceReport
+            {
+                Target = target,
+                Filter = request.CrossReferenceFilter ?? CrossReferenceFilterNames.Default,
+                IsComplete = true,
+                OwnerQueryCount = 1,
+                SuccessfulOwnerQueryCount = 1,
+                TotalSourceCount = 1,
+                TotalReferenceCount = references.Length,
+                TotalLocationCount = references.Length,
+                Sources =
+                [
+                    new()
+                    {
+                        Name = type,
+                        TypeName = "Type",
+                        Path = $"{plc.Software}/Types/{type}",
+                        Device = plc.Device,
+                        References = references.ToList(),
+                    },
+                ],
+            }
+        );
+    }
+
+    private static CrossReferenceTargetInfo TypeUser(
+        string name,
+        string type,
+        string path,
+        string referenceType
+    ) =>
+        new()
+        {
+            Name = name,
+            TypeName = type,
+            Path = path,
+            Locations = [new() { Access = "Declaration", ReferenceType = referenceType }],
+        };
 
     private string BlockWrite(WorkerRequest request)
     {
@@ -384,8 +1019,16 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
             case "create_block":
                 (number, obClass) = PickNumber(plc, request);
                 MutationBoundary();
-                if (group.Blocks.Any(b => Names.Equals(b.Name, address.BlockName))) throw PortalRejection("The block already exists.");
-                group.Blocks.Add((address.BlockName, request.BlockType!, request.BlockType == "GlobalDB" ? "DB" : request.Language ?? "LAD", number.Value));
+                if (group.Blocks.Any(b => Names.Equals(b.Name, address.BlockName)))
+                    throw PortalRejection("The block already exists.");
+                group.Blocks.Add(
+                    (
+                        address.BlockName,
+                        request.BlockType!,
+                        request.BlockType == "GlobalDB" ? "DB" : request.Language ?? "LAD",
+                        number.Value
+                    )
+                );
                 var createdBlock = group.Blocks[^1];
                 path = BlocksPath(plc, address.FolderPath, createdBlock.Name);
                 Target(plc, "Block", createdBlock.Name, blockPath: path);
@@ -399,15 +1042,21 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
                 break;
             case "create_block_group":
                 MutationBoundary();
-                if (group.Groups.Any(g => Names.Equals(g.Name, address.BlockName))) throw PortalRejection("The block group already exists.");
+                if (group.Groups.Any(g => Names.Equals(g.Name, address.BlockName)))
+                    throw PortalRejection("The block group already exists.");
                 var createdGroup = new Group(address.BlockName);
                 group.Groups.Add(createdGroup);
                 path = BlocksPath(plc, address.FolderPath, createdGroup.Name);
                 Target(plc, "BlockGroup", createdGroup.Name, blockPath: path);
                 break;
             default:
-                var doomed = group.Groups.FirstOrDefault(g => Names.Equals(g.Name, address.BlockName))
-                    ?? Throw<Group>(WorkerFailureCategories.TargetNotFound, $"Block group '{address.BlockName}' was not found.");
+                var doomed = group.Groups.FirstOrDefault(g =>
+                    Names.Equals(g.Name, address.BlockName)
+                )
+                    ?? Throw<Group>(
+                        WorkerFailureCategories.TargetNotFound,
+                        $"Block group '{address.BlockName}' was not found."
+                    );
                 path = BlocksPath(plc, address.FolderPath, doomed.Name);
                 Target(plc, "BlockGroup", doomed.Name, blockPath: path);
                 MutationBoundary();
@@ -415,57 +1064,129 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
                 break;
         }
 
-        return Ok(new BlockMutationResultInfo
-        {
-            Operation = request.Method, ProjectPath = request.ProjectPath, PlcName = plc.Software, BlockPath = path,
-            BlockType = request.BlockType, Language = request.Language, Number = number, ObEventClass = obClass?.Name,
-        });
+        return Ok(
+            new BlockMutationResultInfo
+            {
+                Operation = request.Method,
+                ProjectPath = request.ProjectPath,
+                PlcName = plc.Software,
+                BlockPath = path,
+                BlockType = request.BlockType,
+                Language = request.Language,
+                Number = number,
+                ObEventClass = obClass?.Name,
+            }
+        );
     }
 
     /// <summary>Mirrors the worker: the OB number rule over every OB of the PLC; other types take their lowest free number.</summary>
     private static (int Number, ObEventClass? Class) PickNumber(Plc plc, WorkerRequest request)
     {
-        var sameType = AllBlocks(plc.Root).Where(b => Names.Equals(b.Type, request.BlockType)).Select(b => b.Number).ToHashSet();
-        if (!Names.Equals(request.BlockType, "OB")) return (Enumerable.Range(1, ObNumberRules.Max).First(n => !sameType.Contains(n)), null);
+        var sameType = AllBlocks(plc.Root)
+            .Where(b => Names.Equals(b.Type, request.BlockType))
+            .Select(b => b.Number)
+            .ToHashSet();
+        if (!Names.Equals(request.BlockType, "OB"))
+            return (Enumerable.Range(1, ObNumberRules.Max).First(n => !sameType.Contains(n)), null);
         if (!ObEventClasses.TryGet(request.OBEventClass ?? ObEventClasses.Default, out var cls))
-            Throw(WorkerFailureCategories.ValidationError, $"Unknown obEventClass '{request.OBEventClass}'.");
+            Throw(
+                WorkerFailureCategories.ValidationError,
+                $"Unknown obEventClass '{request.OBEventClass}'."
+            );
         var number = ObNumberRules.Pick(cls, sameType)
-            ?? Throw<int>(cls.IsSingleton ? WorkerFailureCategories.StateChanged : WorkerFailureCategories.ValidationError, $"No OB number is free for event class '{cls.Name}'.");
+            ?? Throw<int>(
+                cls.IsSingleton
+                    ? WorkerFailureCategories.StateChanged
+                    : WorkerFailureCategories.ValidationError,
+                $"No OB number is free for event class '{cls.Name}'."
+            );
         return (number, cls);
     }
 
-    private static IEnumerable<(string Name, string Type, string Language, int Number)> AllBlocks(Group group)
-        => group.Blocks.Concat(group.Groups.SelectMany(AllBlocks));
+    private static IEnumerable<(string Name, string Type, string Language, int Number)> AllBlocks(
+        Group group
+    ) => group.Blocks.Concat(group.Groups.SelectMany(AllBlocks));
 
-    private static WorkerOperationException PortalRejection(string message)
-        => new(WorkerFailureCategories.EngineeringRejected, "TIA Portal rejected the operation: " + message,
+    // A native rejection thrown inside the Siemens import call: the worker cannot tell whether
+    // the target changed, and its read-back still sees the target.
+    private static BlockImportOutcomeInfo RejectedImportOutcome(string? format) =>
+        new()
+        {
+            ImportStage = "unknown",
+            ImportResultState = "unavailable",
+            TargetMutationCommitted = null,
+            CompileStage = "unavailable",
+            FinalReadStage = "succeeded",
+            TargetPresent = true,
+            ContentRelation = "unknown",
+            TemporarySourceState =
+                format == SourceFormatNames.Source ? "removed" : "not_applicable",
+        };
+
+    private static WorkerOperationException PortalRejection(
+        string message,
+        BlockImportOutcomeInfo? blockImportOutcome = null
+    ) =>
+        new(
+            WorkerFailureCategories.EngineeringRejected,
+            "TIA Portal rejected the operation: " + message,
+            blockImportOutcome: blockImportOutcome,
             engineeringError: new EngineeringErrorInfo
             {
                 Type = "EngineeringTargetInvocationException",
                 Message = message,
-                Inner = { new EngineeringInnerErrorInfo { Type = "InvalidOperationException", Message = "scripted cause" } },
-            });
+                Inner =
+                {
+                    new EngineeringInnerErrorInfo
+                    {
+                        Type = "InvalidOperationException",
+                        Message = "scripted cause",
+                    },
+                },
+            }
+        );
 
     /// <summary>Portal's create_tag collision as captured live (TIA Portal V21, English UI, 2026-10-26).</summary>
-    internal const string LiveTagCollisionMessage = "Error when calling method 'Create' of type 'Siemens.Engineering.SW.Tags.PlcTagComposition'."
+    internal const string LiveTagCollisionMessage =
+        "Error when calling method 'Create' of type 'Siemens.Engineering.SW.Tags.PlcTagComposition'."
         + "\r\n\r\nAn attempt was made to create an object that already exists.";
 
-    private static WorkerOperationException LiveTagCollision()
-        => new(WorkerFailureCategories.EngineeringRejected, "TIA Portal rejected the operation: " + LiveTagCollisionMessage,
-            engineeringError: new EngineeringErrorInfo { Type = "EngineeringTargetInvocationException", Message = LiveTagCollisionMessage });
+    private static WorkerOperationException LiveTagCollision() =>
+        new(
+            WorkerFailureCategories.EngineeringRejected,
+            "TIA Portal rejected the operation: " + LiveTagCollisionMessage,
+            engineeringError: new EngineeringErrorInfo
+            {
+                Type = "EngineeringTargetInvocationException",
+                Message = LiveTagCollisionMessage,
+            }
+        );
 
     private string TagWrite(WorkerRequest request)
     {
         var plc = FindPlc(request.PlcName);
-        var folder = "/" + string.Join("/", (request.FolderPath ?? "/").Split('/', StringSplitOptions.RemoveEmptyEntries));
-        var table = plc.Tables.FirstOrDefault(t => Names.Equals(t.FolderPath, folder) && Names.Equals(t.Name, request.TableName));
+        var folder =
+            "/"
+            + string.Join(
+                "/",
+                (request.FolderPath ?? "/").Split('/', StringSplitOptions.RemoveEmptyEntries)
+            );
+        var table = plc.Tables.FirstOrDefault(t =>
+            Names.Equals(t.FolderPath, folder) && Names.Equals(t.Name, request.TableName)
+        );
         string? memberName = null;
+        PlcTagStateInfo? tagBefore = null;
+        PlcTagStateInfo? tagObserved = null;
+        string? tagReadBackError = null;
         switch (request.Method)
         {
             case "create_tag_table":
                 MutationBoundary();
-                if (plc.Tables.Any(t => Names.Equals(t.Name, request.TableName))) throw PortalRejection("The tag table name is taken.");
-                plc.Tables.Add(table = new TagTableInfo { Name = request.TableName!, FolderPath = folder });
+                if (plc.Tables.Any(t => Names.Equals(t.Name, request.TableName)))
+                    throw PortalRejection("The tag table name is taken.");
+                plc.Tables.Add(
+                    table = new TagTableInfo { Name = request.TableName!, FolderPath = folder }
+                );
                 Target(plc, "TagTable", table: table);
                 break;
             case "delete_tag_table":
@@ -477,17 +1198,31 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
             case "create_tag":
                 Require(table, "tag table");
                 MutationBoundary();
-                if (request.Name == RejectedTagName) throw PortalRejection("scripted rejection");
-                if (table!.Tags.Any(t => Names.Equals(t.Name, request.Name))) throw LiveTagCollision();
-                var createdTag = new TagInfo { Name = request.Name!, DataType = request.DataType!, LogicalAddress = request.LogicalAddress ?? string.Empty,
-                    ExternalAccessible = true, ExternalVisible = true, ExternalWritable = true };
+                if (request.Name == RejectedTagName)
+                    throw PortalRejection("scripted rejection");
+                if (table!.Tags.Any(t => Names.Equals(t.Name, request.Name)))
+                    throw LiveTagCollision();
+                var createdTag = new TagInfo
+                {
+                    Name = request.Name!,
+                    DataType = request.DataType!,
+                    LogicalAddress = request.LogicalAddress ?? string.Empty,
+                    ExternalAccessible = true,
+                    ExternalVisible = true,
+                    ExternalWritable = true,
+                };
                 table.Tags.Add(createdTag);
                 memberName = createdTag.Name;
                 Target(plc, "Tag", memberName, table: table);
                 break;
             case "update_tag":
-                var tag = Require(Require(table, "tag table").Tags.FirstOrDefault(t => Names.Equals(t.Name, request.Name)), "tag");
+                var tag = Require(
+                    Require(table, "tag table")
+                        .Tags.FirstOrDefault(t => Names.Equals(t.Name, request.Name)),
+                    "tag"
+                );
                 Target(plc, "Tag", tag.Name, table: table);
+                tagBefore = TagState(tag);
                 MutationBoundary();
                 tag.Name = request.NewName ?? tag.Name;
                 tag.DataType = request.DataType ?? tag.DataType;
@@ -495,11 +1230,21 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
                 tag.ExternalAccessible = request.ExternalAccessible ?? tag.ExternalAccessible;
                 tag.ExternalVisible = request.ExternalVisible ?? tag.ExternalVisible;
                 tag.ExternalWritable = request.ExternalWritable ?? tag.ExternalWritable;
+                if (request.ExternalWritable is true)
+                    tag.ExternalAccessible = true;
+                if (failTagReadBack)
+                    tagReadBackError = TagReadBackError;
+                else
+                    tagObserved = TagState(tag);
                 memberName = tag.Name;
                 Target(plc, "Tag", memberName, table: table);
                 break;
             case "delete_tag":
-                var deletedTag = Require(Require(table, "tag table").Tags.FirstOrDefault(t => Names.Equals(t.Name, request.Name)), "tag");
+                var deletedTag = Require(
+                    Require(table, "tag table")
+                        .Tags.FirstOrDefault(t => Names.Equals(t.Name, request.Name)),
+                    "tag"
+                );
                 memberName = deletedTag.Name;
                 Target(plc, "Tag", memberName, table: table);
                 MutationBoundary();
@@ -508,13 +1253,22 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
             case "create_user_constant":
                 Require(table, "tag table");
                 MutationBoundary();
-                var createdConstant = new UserConstantInfo { Name = request.Name!, DataType = request.DataType!, Value = request.Value };
+                var createdConstant = new UserConstantInfo
+                {
+                    Name = request.Name!,
+                    DataType = request.DataType!,
+                    Value = request.Value,
+                };
                 table!.UserConstants.Add(createdConstant);
                 memberName = createdConstant.Name;
                 Target(plc, "UserConstant", memberName, table: table);
                 break;
             case "update_user_constant":
-                var constant = Require(Require(table, "tag table").UserConstants.FirstOrDefault(c => Names.Equals(c.Name, request.Name)), "user constant");
+                var constant = Require(
+                    Require(table, "tag table")
+                        .UserConstants.FirstOrDefault(c => Names.Equals(c.Name, request.Name)),
+                    "user constant"
+                );
                 memberName = constant.Name;
                 Target(plc, "UserConstant", memberName, table: table);
                 MutationBoundary();
@@ -522,39 +1276,78 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
                 constant.Value = request.Value ?? constant.Value;
                 break;
             case "delete_user_constant":
-                var deletedConstant = Require(Require(table, "tag table").UserConstants.FirstOrDefault(c => Names.Equals(c.Name, request.Name)), "user constant");
+                var deletedConstant = Require(
+                    Require(table, "tag table")
+                        .UserConstants.FirstOrDefault(c => Names.Equals(c.Name, request.Name)),
+                    "user constant"
+                );
                 memberName = deletedConstant.Name;
                 Target(plc, "UserConstant", memberName, table: table);
                 MutationBoundary();
                 table!.UserConstants.Remove(deletedConstant);
                 break;
             default:
-                Throw(WorkerFailureCategories.ValidationError, $"unexpected plc-write-roundtrip method '{request.Method}'");
+                Throw(
+                    WorkerFailureCategories.ValidationError,
+                    $"unexpected plc-write-roundtrip method '{request.Method}'"
+                );
                 break;
         }
 
         var isConstant = request.Method.Contains("user_constant", StringComparison.Ordinal);
         var actualTable = Require(table, "tag table");
-        return Ok(new TagMutationResultInfo
-        {
-            Operation = request.Method, ProjectPath = request.ProjectPath, PlcName = plc.Software, TableName = actualTable.Name, FolderPath = actualTable.FolderPath,
-            TagName = request.Method.EndsWith("_tag", StringComparison.Ordinal) ? memberName : null,
-            UserConstantName = isConstant ? memberName : null,
-        });
+        return Ok(
+            new TagMutationResultInfo
+            {
+                Operation = request.Method,
+                ProjectPath = request.ProjectPath,
+                PlcName = plc.Software,
+                TableName = actualTable.Name,
+                FolderPath = actualTable.FolderPath,
+                TagName = request.Method.EndsWith("_tag", StringComparison.Ordinal)
+                    ? memberName
+                    : null,
+                UserConstantName = isConstant ? memberName : null,
+                Before = tagBefore,
+                Observed = tagObserved,
+                ReadBackError = tagReadBackError,
+            }
+        );
     }
+
+    private static PlcTagStateInfo TagState(TagInfo tag) =>
+        new()
+        {
+            Name = tag.Name,
+            DataTypeName = tag.DataType,
+            LogicalAddress = tag.LogicalAddress,
+            ExternalAccessible = tag.ExternalAccessible,
+            ExternalVisible = tag.ExternalVisible,
+            ExternalWritable = tag.ExternalWritable,
+        };
 
     private string UnitWrite(WorkerRequest request)
     {
         var plc = FindPlc(request.PlcName);
         var unit = plc.Units.FirstOrDefault(u => Names.Equals(u.Name, request.UnitName));
         var applied = new List<string>();
-        string? related = null, type = null;
+        string? related = null,
+            type = null;
         switch (request.Method)
         {
             case "create_software_unit":
                 MutationBoundary();
-                if (unit is not null) throw PortalRejection("The software unit name is taken.");
-                plc.Units.Add(unit = new SoftwareUnitInfo { Name = request.UnitName!, Kind = SoftwareUnitKinds.Standard, Author = "", NamespacePreset = "" });
+                if (unit is not null)
+                    throw PortalRejection("The software unit name is taken.");
+                plc.Units.Add(
+                    unit = new SoftwareUnitInfo
+                    {
+                        Name = request.UnitName!,
+                        Kind = SoftwareUnitKinds.Standard,
+                        Author = "",
+                        NamespacePreset = "",
+                    }
+                );
                 Target(plc, PlcNameRules.SoftwareUnit, unit.Name);
                 SetUnitProperties(unit, request, applied);
                 break;
@@ -573,7 +1366,10 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
             case "delete_software_unit":
                 Require(unit, "software unit");
                 if (unit!.Kind == SoftwareUnitKinds.Safety)
-                    Throw(WorkerFailureCategories.TargetKindUnsupported, $"Software unit '{unit.Name}' is the safety unit; TIA Portal V21.1 Openness offers no delete for it.");
+                    Throw(
+                        WorkerFailureCategories.TargetKindUnsupported,
+                        $"Software unit '{unit.Name}' is the safety unit; TIA Portal V21.1 Openness offers no delete for it."
+                    );
                 Target(plc, PlcNameRules.SoftwareUnit, unit.Name);
                 MutationBoundary();
                 plc.Units.Remove(unit);
@@ -582,14 +1378,26 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
             case "create_unit_relation":
                 Require(unit, "software unit");
                 MutationBoundary();
-                if (unit!.Relations!.Any(r => Names.Equals(r.RelatedObject, request.RelatedObject))) throw PortalRejection("The relation already exists.");
-                unit.Relations!.Add(new SoftwareUnitRelationInfo { RelatedObject = request.RelatedObject!, RelationType = request.RelationType! });
+                if (unit!.Relations!.Any(r => Names.Equals(r.RelatedObject, request.RelatedObject)))
+                    throw PortalRejection("The relation already exists.");
+                unit.Relations!.Add(
+                    new SoftwareUnitRelationInfo
+                    {
+                        RelatedObject = request.RelatedObject!,
+                        RelationType = request.RelationType!,
+                    }
+                );
                 (related, type) = (request.RelatedObject, request.RelationType);
                 Target(plc, PlcNameRules.UnitRelation, related, unitName: unit.Name);
                 break;
             case "delete_unit_relation":
                 Require(unit, "software unit");
-                var relation = Require(unit!.Relations!.FirstOrDefault(r => Names.Equals(r.RelatedObject, request.RelatedObject)), "relation");
+                var relation = Require(
+                    unit!.Relations!.FirstOrDefault(r =>
+                        Names.Equals(r.RelatedObject, request.RelatedObject)
+                    ),
+                    "relation"
+                );
                 (related, type) = (relation.RelatedObject, relation.RelationType);
                 Target(plc, PlcNameRules.UnitRelation, related, unitName: unit.Name);
                 MutationBoundary();
@@ -597,21 +1405,48 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
                 break;
         }
 
-        return Ok(new SoftwareUnitMutationResultInfo
-        {
-            Operation = request.Method, ProjectPath = request.ProjectPath, PlcName = plc.Software, UnitName = unit!.Name,
-            UnitKind = unit.Kind, RelatedObject = related, RelationType = type, AppliedProperties = applied,
-        });
+        return Ok(
+            new SoftwareUnitMutationResultInfo
+            {
+                Operation = request.Method,
+                ProjectPath = request.ProjectPath,
+                PlcName = plc.Software,
+                UnitName = unit!.Name,
+                UnitKind = unit.Kind,
+                RelatedObject = related,
+                RelationType = type,
+                AppliedProperties = applied,
+            }
+        );
     }
 
-    private void SetUnitProperties(SoftwareUnitInfo unit, WorkerRequest request, List<string> applied)
+    private void SetUnitProperties(
+        SoftwareUnitInfo unit,
+        WorkerRequest request,
+        List<string> applied
+    )
     {
-        if (request.Author is not null) { MutationBoundary(); unit.Author = request.Author; applied.Add("author"); }
-        if (request.NamespacePreset is not null) { MutationBoundary(); unit.NamespacePreset = request.NamespacePreset; applied.Add("namespacePreset"); }
-        if (request.UnitComment is not { Count: > 0 } comment) return;
+        if (request.Author is not null)
+        {
+            MutationBoundary();
+            unit.Author = request.Author;
+            applied.Add("author");
+        }
+        if (request.NamespacePreset is not null)
+        {
+            MutationBoundary();
+            unit.NamespacePreset = request.NamespacePreset;
+            applied.Add("namespacePreset");
+        }
+        if (request.UnitComment is not { Count: > 0 } comment)
+            return;
         foreach (var text in comment)
         {
-            if (!Names.Equals(text.Culture, "en-US")) Throw(WorkerFailureCategories.TargetNotFound, $"Comment culture '{text.Culture}' is not a project language. Project languages: en-US.");
+            if (!Names.Equals(text.Culture, "en-US"))
+                Throw(
+                    WorkerFailureCategories.TargetNotFound,
+                    $"Comment culture '{text.Culture}' is not a project language. Project languages: en-US."
+                );
             MutationBoundary();
             unit.Comment!.RemoveAll(c => Names.Equals(c.Culture, text.Culture));
             unit.Comment.Add(new SoftwareUnitTextInfo { Culture = text.Culture, Text = text.Text });
@@ -626,27 +1461,75 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
         if (address.IsDeterministic)
         {
             var group = Walk(plc.Root, address.FolderPath);
-            var block = group.Blocks.FirstOrDefault(b => Names.Equals(b.Name, address.BlockName)).Name
-                ?? Throw<string>(WorkerFailureCategories.TargetNotFound, $"Block '{address.BlockName}' was not found.");
+            var block = group
+                .Blocks.FirstOrDefault(b => Names.Equals(b.Name, address.BlockName))
+                .Name
+                ?? Throw<string>(
+                    WorkerFailureCategories.TargetNotFound,
+                    $"Block '{address.BlockName}' was not found."
+                );
             return (plc, group, block, BlocksPath(plc, address.FolderPath, block));
         }
 
-        var matches = UserBlocks(plc.Root, new List<string>()).Where(m => Names.Equals(m.Block, address.BlockName)).ToList();
+        var matches = UserBlocks(plc.Root, new List<string>())
+            .Where(m => Names.Equals(m.Block, address.BlockName))
+            .ToList();
         if (matches.Count != 1)
-            Throw(matches.Count == 0 ? WorkerFailureCategories.TargetNotFound : WorkerFailureCategories.TargetAmbiguous, $"Block '{address.BlockName}' was not resolved uniquely.");
-        return (plc, matches[0].Group, matches[0].Block, BlocksPath(plc, matches[0].Folders, matches[0].Block));
+            Throw(
+                matches.Count == 0
+                    ? WorkerFailureCategories.TargetNotFound
+                    : WorkerFailureCategories.TargetAmbiguous,
+                $"Block '{address.BlockName}' was not resolved uniquely."
+            );
+        return (
+            plc,
+            matches[0].Group,
+            matches[0].Block,
+            BlocksPath(plc, matches[0].Folders, matches[0].Block)
+        );
     }
 
-    private static IEnumerable<(Group Group, List<string> Folders, string Block)> UserBlocks(Group group, List<string> folders)
-        => group.Blocks.Select(b => (group, folders, b.Name))
-            .Concat(group.Groups.Where(g => !g.IsSystem).SelectMany(g => UserBlocks(g, folders.Append(g.Name).ToList())));
+    private static IEnumerable<(Group Group, List<string> Folders, string Block)> UserBlocks(
+        Group group,
+        List<string> folders
+    ) =>
+        group
+            .Blocks.Select(b => (group, folders, b.Name))
+            .Concat(
+                group
+                    .Groups.Where(g => !g.IsSystem)
+                    .SelectMany(g => UserBlocks(g, folders.Append(g.Name).ToList()))
+            );
+
+    private (Plc Plc, string Type) ResolveTypeCreation(string typePath)
+    {
+        var address = PlcTypeAddress.Parse(typePath);
+        if (!address.IsDeterministic)
+            Throw(
+                WorkerFailureCategories.ValidationError,
+                "Type creation requires a deterministic path."
+            );
+        var plc = FindPlc(address.PlcName);
+        if (address.UsesSoftwareUnit || address.FolderPath.Count != 0)
+            Throw(
+                WorkerFailureCategories.TargetNotFound,
+                "The fixture has only root PLC type groups."
+            );
+        return (plc, address.TypeName);
+    }
 
     private (Plc Plc, string Type) ResolveType(string typePath)
     {
         var address = PlcTypeAddress.Parse(typePath);
         var plc = FindPlc(address.PlcName);
-        return (plc, plc.Types.FirstOrDefault(t => Names.Equals(t, address.TypeName))
-            ?? Throw<string>(WorkerFailureCategories.TargetNotFound, $"PLC data type '{address.TypeName}' was not found."));
+        return (
+            plc,
+            plc.Types.FirstOrDefault(t => Names.Equals(t, address.TypeName))
+                ?? Throw<string>(
+                    WorkerFailureCategories.TargetNotFound,
+                    $"PLC data type '{address.TypeName}' was not found."
+                )
+        );
     }
 
     private Plc FindPlc(string? name)
@@ -664,38 +1547,61 @@ sealed class PlcWriteRoundtripScenario(Func<string, BlockImportOutcomeInfo> comp
     {
         var current = root;
         foreach (var folder in folders)
-            current = current.Groups.FirstOrDefault(g => !g.IsSystem && Names.Equals(g.Name, folder))
-                ?? Throw<Group>(WorkerFailureCategories.TargetNotFound, $"Block folder '{folder}' not found.");
+            current = current.Groups.FirstOrDefault(g =>
+                !g.IsSystem && Names.Equals(g.Name, folder)
+            )
+                ?? Throw<Group>(
+                    WorkerFailureCategories.TargetNotFound,
+                    $"Block folder '{folder}' not found."
+                );
         return current;
     }
 
     private string Content(Plc plc, string path, string format)
     {
-        var content = _content.TryGetValue(Key(path, format), out var stored) ? stored : $"<Content of=\"{path}\" format=\"{format}\"/>";
-        return driftAfterWrite && _wrote ? content + "\n<!-- changed after the prior mutation -->" : content;
+        var content = _content.TryGetValue(Key(path, format), out var stored)
+            ? stored
+            : $"<Content of=\"{path}\" format=\"{format}\"/>";
+        return driftAfterWrite && _wrote
+            ? content + "\n<!-- changed after the prior mutation -->"
+            : content;
     }
 
     private static void RequireHash(WorkerRequest request, string format, string current)
     {
-        if (!string.Equals(request.ExpectedContentHash, ContentHashRules.Compute(format, current), StringComparison.Ordinal))
+        if (
+            !string.Equals(
+                request.ExpectedContentHash,
+                ContentHashRules.Compute(format, current),
+                StringComparison.Ordinal
+            )
+        )
             Throw(WorkerFailureCategories.StateChanged, "The content changed since it was read.");
     }
 
-    private static T Require<T>(T? value, string what) where T : class
-        => value ?? Throw<T>(WorkerFailureCategories.TargetNotFound, $"The {what} was not found.");
+    private static T Require<T>(T? value, string what)
+        where T : class =>
+        value ?? Throw<T>(WorkerFailureCategories.TargetNotFound, $"The {what} was not found.");
 
-    private static bool Matches(Plc plc, string name) => Names.Equals(plc.Software, name) || Names.Equals(plc.Device, name);
+    private static bool Matches(Plc plc, string name) =>
+        Names.Equals(plc.Software, name) || Names.Equals(plc.Device, name);
 
-    private static string BlocksPath(Plc plc, IEnumerable<string> folders, string name)
-        => string.Join("/", new[] { plc.Software, "Blocks" }.Concat(folders).Append(name));
+    private static string BlocksPath(Plc plc, IEnumerable<string> folders, string name) =>
+        string.Join("/", new[] { plc.Software, "Blocks" }.Concat(folders).Append(name));
 
     private static string Key(string path, string format) => $"{format}:{path}";
 
-    private static string Ok(string payload) => JsonSerializer.Serialize(new WorkerResponse { Success = true, Payload = payload }, WorkerJson.Envelope);
+    private static string Ok(string payload) =>
+        JsonSerializer.Serialize(
+            new WorkerResponse { Success = true, Payload = payload },
+            WorkerJson.Envelope
+        );
 
     private static string Ok<T>(T payload) => Ok(WorkerJson.SerializePayload(payload));
 
-    private static void Throw(string category, string message) => throw new WorkerOperationException(category, message);
+    private static void Throw(string category, string message) =>
+        throw new WorkerOperationException(category, message);
 
-    private static T Throw<T>(string category, string message) => throw new WorkerOperationException(category, message);
+    private static T Throw<T>(string category, string message) =>
+        throw new WorkerOperationException(category, message);
 }

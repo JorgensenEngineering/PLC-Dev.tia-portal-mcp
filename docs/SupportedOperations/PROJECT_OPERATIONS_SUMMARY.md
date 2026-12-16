@@ -1,11 +1,12 @@
 # TIA Portal Project and Portal Operations
 
-Engineering-file extensions: every input accepts the V21 and the V21.1 family. A project is
-`.ap21` or `.ap21_1`, a local-session file `.als21` or `.als21_1`, and a local-session engineering
-path `.amc21` or `.amc21_1`; where this page names the V21 form it means the family. A compressed
-`archive_project` name gets `.zap21_1` appended unless it already ends with `.zap21_1` or `.zap21`;
-for a V21 (`.ap21`) project it gets `.zap21`, which Portal writes for such a project even when
-`.zap21_1` is requested. See [V21 projects in TIA Portal V21.1](#v21-projects-in-tia-portal-v211). Project files of
+Engineering-file extensions: every input accepts each V21.x family member. A project is `.ap21`,
+`.ap21_1`, `.ap21_2`, …, and likewise a local-session file `.als21…` and a local-session engineering path
+`.amc21…`; where this page names the V21 form it means the family. The TIA Portal installation in use
+(V21.1 today) decides the current form ([F-0008](../adr/fork/F-0008-v21x-installation-and-file-families.md)).
+A compressed `archive_project` name gets the current archive form (`.zap21_1`) appended unless it already
+ends with a `.zap21…` member; for a project of an older V21.x it gets that project's own form: `.zap21` for a
+V21 project, which Portal V21.1 writes even when `.zap21_1` is requested. See [V21 projects in TIA Portal V21.1](#v21-projects-in-tia-portal-v211). Project files of
 V20 and older open only as an upgraded copy; see [Projects older than V21](#projects-older-than-v21).
 
 ## Read operations
@@ -314,7 +315,7 @@ session rejects the flag with `validation_error` before any worker request.
 Global libraries behave the same way (`.al21` is refused after a change); `library_write` `save_global`
 takes the same `saveAsNewVersion` opt-in, see
 [V21 libraries in TIA Portal V21.1](LIBRARY_OPERATIONS_SUMMARY.md#v21-libraries-in-tia-portal-v211). The
-project evidence is the M2.0 native probe ([ADR-0031](../adr/0031-explicit-v21-project-upgrade.md)).
+project evidence is the M2.0 native probe ([F-0003](../adr/fork/F-0003-explicit-v21-project-upgrade.md)).
 
 ### Projects older than V21
 
@@ -346,7 +347,7 @@ the MCP client's tool timeout above that. If it still times out, the worker is r
 invalidated while Portal may still be upgrading: inspect Portal and the parent folder, then `bind_project` to the
 opened copy. The copy may open modified (the V18 source did); save it with `save_project`. Global libraries,
 archives (`RetrieveWithUpgrade`) and UMAC-protected projects of older versions are not supported
-([ADR-0035](../adr/0035-explicit-pre-v21-project-upgrade.md), evidence in
+([F-0007](../adr/fork/F-0007-explicit-pre-v21-project-upgrade.md), evidence in
 [the pre-V21 upgrade probe](../superpowers/acceptance/reports/inputs/2026-12-14-pre-v21-upgrade-probe/README.md)).
 
 ### Argument strictness
@@ -426,9 +427,10 @@ Only one caller can claim an ID at a time. A successful apply, including a no-op
 partial or possible mutation also retires it, including a possibly sent request whose response was
 lost. The same ID can retry one failed attempt if the server proved that no mutation request was
 sent and no operation-owned change occurred. A pre-dispatch decline or cancellation with no change
-preserves the failure count. A reference the tool cannot claim returns `binding_conflict`. Check
-any outstanding call and inspect current state after a
-possible mutation before deciding whether to request another preview or submit another write.
+preserves the failure count. A reference the tool cannot claim returns `validation_error`; it does not indicate that the project
+binding needs to be changed. Run a fresh preview to obtain a new reference. Check any outstanding
+call and inspect current state after a possible mutation before deciding whether to request another
+preview or submit another write.
 [ADR-0028](../adr/0028-write-preview-references.md)
 
 ### Guards and confirmation
@@ -565,7 +567,7 @@ tool, including a dry run. Server elicitation asks once per actual read-write li
   no archive and leaves the folder intact, so the call fails as `worker_operation_failed` with that text and
   `engineeringError` type `Siemens.Engineering.EngineeringTargetInvocationException`.
   With `saveBeforeArchive:true` the save has already run when Portal refuses. Verified on V21 and V21.1
-  ([ADR-0033](../adr/0033-v21-1-guard-requalification.md)).
+  ([F-0005](../adr/fork/F-0005-v21-1-guard-requalification.md)).
 - After a timeout or worker crash, inspect the current project state before deciding whether another call is safe; the server does not automatically retry lifecycle writes.
 - `get_project_status` takes no arguments, is non-binding and never switches. Content tools are gated on the verified binding and may also read Portal-scope global libraries of the bound Portal; with no verified binding (a configured `--project` is grounded by status first) they fail closed with `binding_conflict`; call `bind_project` first. Use `bind_project` to select an already-open project, or `open_project` to open one deliberately.
 

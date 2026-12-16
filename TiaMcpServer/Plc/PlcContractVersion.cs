@@ -10,8 +10,9 @@ public static class PlcContractVersion
 }
 
 /// <summary>
-/// Version of plc_write; 3.0 separates descriptive preview from ordered direct execution, and 3.1 adds
-/// the unitName selector for tag operations and unitName in effect targets.
+/// Version of plc_write; 3.0 separates descriptive preview from ordered direct execution. 3.1 adds
+/// observational tagState verification for update_tag (upstream) and, in this fork, the unitName selector
+/// for tag operations, unitName in effect targets and the software-unit operations.
 /// </summary>
 public static class PlcWriteContractVersion
 {

@@ -10,7 +10,10 @@ public class ProjectFolderContainmentTests
     [Fact]
     public void FlagsTheProjectsOwnContainingFolder()
     {
-        var result = ProjectFolderContainment.IsWithinProjectFolder(@"C:\Projects\SimpleProject", ProjectFilePath);
+        var result = ProjectFolderContainment.IsWithinProjectFolder(
+            @"C:\Projects\SimpleProject",
+            ProjectFilePath
+        );
 
         Assert.True(result);
     }
@@ -18,7 +21,10 @@ public class ProjectFolderContainmentTests
     [Fact]
     public void FlagsTheProjectsOwnFolderRegardlessOfTrailingSeparator()
     {
-        var result = ProjectFolderContainment.IsWithinProjectFolder(@"C:\Projects\SimpleProject\", ProjectFilePath);
+        var result = ProjectFolderContainment.IsWithinProjectFolder(
+            @"C:\Projects\SimpleProject\",
+            ProjectFilePath
+        );
 
         Assert.True(result);
     }
@@ -26,7 +32,10 @@ public class ProjectFolderContainmentTests
     [Fact]
     public void FlagsTheProjectsOwnFolderRegardlessOfCasing()
     {
-        var result = ProjectFolderContainment.IsWithinProjectFolder(@"c:\projects\simpleproject", ProjectFilePath);
+        var result = ProjectFolderContainment.IsWithinProjectFolder(
+            @"c:\projects\simpleproject",
+            ProjectFilePath
+        );
 
         Assert.True(result);
     }
@@ -36,7 +45,10 @@ public class ProjectFolderContainmentTests
     {
         // TIA Portal reportedly auto-deletes such subdirectories in some archiving scenarios;
         // block categorically rather than only the exact reproduced failure case.
-        var result = ProjectFolderContainment.IsWithinProjectFolder(@"C:\Projects\SimpleProject\Archives", ProjectFilePath);
+        var result = ProjectFolderContainment.IsWithinProjectFolder(
+            @"C:\Projects\SimpleProject\Archives",
+            ProjectFilePath
+        );
 
         Assert.True(result);
     }
@@ -44,7 +56,10 @@ public class ProjectFolderContainmentTests
     [Fact]
     public void FlagsADeeplyNestedSubdirectoryOfTheProjectFolder()
     {
-        var result = ProjectFolderContainment.IsWithinProjectFolder(@"C:\Projects\SimpleProject\A\B\C", ProjectFilePath);
+        var result = ProjectFolderContainment.IsWithinProjectFolder(
+            @"C:\Projects\SimpleProject\A\B\C",
+            ProjectFilePath
+        );
 
         Assert.True(result);
     }
@@ -52,7 +67,10 @@ public class ProjectFolderContainmentTests
     [Fact]
     public void FlagsASubdirectoryRegardlessOfTrailingSeparator()
     {
-        var result = ProjectFolderContainment.IsWithinProjectFolder(@"C:\Projects\SimpleProject\Archives\", ProjectFilePath);
+        var result = ProjectFolderContainment.IsWithinProjectFolder(
+            @"C:\Projects\SimpleProject\Archives\",
+            ProjectFilePath
+        );
 
         Assert.True(result);
     }
@@ -60,7 +78,10 @@ public class ProjectFolderContainmentTests
     [Fact]
     public void AllowsTheParentDirectory()
     {
-        var result = ProjectFolderContainment.IsWithinProjectFolder(@"C:\Projects", ProjectFilePath);
+        var result = ProjectFolderContainment.IsWithinProjectFolder(
+            @"C:\Projects",
+            ProjectFilePath
+        );
 
         Assert.False(result);
     }
@@ -68,7 +89,10 @@ public class ProjectFolderContainmentTests
     [Fact]
     public void AllowsASiblingDirectory()
     {
-        var result = ProjectFolderContainment.IsWithinProjectFolder(@"C:\Projects\Archives", ProjectFilePath);
+        var result = ProjectFolderContainment.IsWithinProjectFolder(
+            @"C:\Projects\Archives",
+            ProjectFilePath
+        );
 
         Assert.False(result);
     }
@@ -78,7 +102,10 @@ public class ProjectFolderContainmentTests
     {
         // Regression guard: a naive StartsWith(projectDirectory) without a separator boundary
         // would wrongly flag "SimpleProjectBackup" as nested inside "SimpleProject".
-        var result = ProjectFolderContainment.IsWithinProjectFolder(@"C:\Projects\SimpleProjectBackup", ProjectFilePath);
+        var result = ProjectFolderContainment.IsWithinProjectFolder(
+            @"C:\Projects\SimpleProjectBackup",
+            ProjectFilePath
+        );
 
         Assert.False(result);
     }
@@ -86,7 +113,10 @@ public class ProjectFolderContainmentTests
     [Fact]
     public void ReturnsFalseWhenProjectFilePathIsBlank()
     {
-        var result = ProjectFolderContainment.IsWithinProjectFolder(@"C:\Projects\SimpleProject", string.Empty);
+        var result = ProjectFolderContainment.IsWithinProjectFolder(
+            @"C:\Projects\SimpleProject",
+            string.Empty
+        );
 
         Assert.False(result);
     }

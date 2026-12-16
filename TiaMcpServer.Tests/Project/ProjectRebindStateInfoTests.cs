@@ -13,7 +13,8 @@ public sealed class ProjectRebindStateInfoTests
             @"C:\Lifecycle\Intermediate\..\A.ap21",
             @"C:\Lifecycle\Other\..\B.ap21",
             sourceIsModified: false,
-            sourceOpenedByWorker: true);
+            sourceOpenedByWorker: true
+        );
 
         Assert.Equal(@"C:\Lifecycle\A.ap21", state.SourceProjectPath);
         Assert.Equal(@"C:\Lifecycle\B.ap21", state.DestinationProjectPath);
@@ -28,7 +29,12 @@ public sealed class ProjectRebindStateInfoTests
     [InlineData(@"C:\Lifecycle\A.ap21", @"C:\Lifecycle\B.ap21_1")]
     public void Create_WorkerOwnedProjectOfEitherFamilyWillClose(string source, string destination)
     {
-        var state = ProjectRebindStateInfo.Create(source, destination, sourceIsModified: false, sourceOpenedByWorker: true);
+        var state = ProjectRebindStateInfo.Create(
+            source,
+            destination,
+            sourceIsModified: false,
+            sourceOpenedByWorker: true
+        );
 
         Assert.True(state.WillCloseSource);
     }
@@ -40,7 +46,8 @@ public sealed class ProjectRebindStateInfoTests
             @"C:\Lifecycle\A.ap21",
             @"C:\Lifecycle\B.ap21",
             sourceIsModified: true,
-            sourceOpenedByWorker: false);
+            sourceOpenedByWorker: false
+        );
 
         Assert.Equal(true, state.SourceIsModified);
         Assert.False(state.SourceOpenedByWorker);
@@ -54,7 +61,8 @@ public sealed class ProjectRebindStateInfoTests
             @"C:\Lifecycle\A.ap21",
             @"c:\lifecycle\Subfolder\..\a.ap21",
             sourceIsModified: true,
-            sourceOpenedByWorker: true);
+            sourceOpenedByWorker: true
+        );
 
         Assert.Equal(@"C:\Lifecycle\A.ap21", state.SourceProjectPath);
         Assert.Equal(@"c:\lifecycle\a.ap21", state.DestinationProjectPath);
@@ -69,7 +77,8 @@ public sealed class ProjectRebindStateInfoTests
             sourceProjectPath: null,
             destinationProjectPath: @"C:\Lifecycle\B.ap21",
             sourceIsModified: null,
-            sourceOpenedByWorker: false);
+            sourceOpenedByWorker: false
+        );
 
         Assert.Null(state.SourceProjectPath);
         Assert.Equal(@"C:\Lifecycle\B.ap21", state.DestinationProjectPath);
@@ -81,11 +90,14 @@ public sealed class ProjectRebindStateInfoTests
     [Fact]
     public void Create_PresentSourceWithoutModifiedState_RejectsUnknownSnapshot()
     {
-        Assert.ThrowsAny<ArgumentException>(() => ProjectRebindStateInfo.Create(
-            @"C:\Lifecycle\A.ap21",
-            @"C:\Lifecycle\B.ap21",
-            sourceIsModified: null,
-            sourceOpenedByWorker: true));
+        Assert.ThrowsAny<ArgumentException>(() =>
+            ProjectRebindStateInfo.Create(
+                @"C:\Lifecycle\A.ap21",
+                @"C:\Lifecycle\B.ap21",
+                sourceIsModified: null,
+                sourceOpenedByWorker: true
+            )
+        );
     }
 
     [Fact]
@@ -107,8 +119,14 @@ public sealed class ProjectRebindStateInfoTests
 
         using var roundTrip = JsonDocument.Parse(JsonSerializer.Serialize(state, options));
         Assert.Equal(5, roundTrip.RootElement.EnumerateObject().Count());
-        Assert.Equal(@"C:\Lifecycle\A.ap21", roundTrip.RootElement.GetProperty("sourceProjectPath").GetString());
-        Assert.Equal(@"C:\Lifecycle\B.ap21", roundTrip.RootElement.GetProperty("destinationProjectPath").GetString());
+        Assert.Equal(
+            @"C:\Lifecycle\A.ap21",
+            roundTrip.RootElement.GetProperty("sourceProjectPath").GetString()
+        );
+        Assert.Equal(
+            @"C:\Lifecycle\B.ap21",
+            roundTrip.RootElement.GetProperty("destinationProjectPath").GetString()
+        );
         Assert.True(roundTrip.RootElement.GetProperty("sourceIsModified").GetBoolean());
         Assert.True(roundTrip.RootElement.GetProperty("sourceOpenedByWorker").GetBoolean());
         Assert.True(roundTrip.RootElement.GetProperty("willCloseSource").GetBoolean());

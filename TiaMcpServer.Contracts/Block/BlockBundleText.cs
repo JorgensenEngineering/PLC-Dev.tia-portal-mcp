@@ -1,6 +1,6 @@
-using TiaMcpServer.Contracts.Paths;
 using System.Text;
 using System.Text.RegularExpressions;
+using TiaMcpServer.Contracts.Paths;
 
 namespace TiaMcpServer.Contracts.Block;
 
@@ -14,15 +14,18 @@ public static class BlockBundleText
 {
     private static readonly Regex DocumentDelimiter = new(
         @"^--- FILE: (?<name>.+) ---(?:\r?\n|$)",
-        RegexOptions.Multiline | RegexOptions.CultureInvariant);
+        RegexOptions.Multiline | RegexOptions.CultureInvariant
+    );
 
     private static readonly Regex DocumentDelimiterCandidate = new(
         @"^--- FILE:",
-        RegexOptions.Multiline | RegexOptions.CultureInvariant);
+        RegexOptions.Multiline | RegexOptions.CultureInvariant
+    );
 
     private static readonly Regex ReservedDeviceName = new(
         @"^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    );
 
     public static bool ContainsDelimiterLine(string content)
     {
@@ -37,10 +40,11 @@ public static class BlockBundleText
     /// </summary>
     public static string Compose(IReadOnlyList<BlockImportDocument> documents)
     {
-        if (documents is null) throw new ArgumentNullException(nameof(documents));
+        if (documents is null)
+            throw new ArgumentNullException(nameof(documents));
         if (documents.Count == 0)
         {
-            throw new BlockBundleFormatException("A block bundle must contain at least one document.");
+            throw new BlockBundleFormatException(BlockBundleFormatMessages.EmptyBundle);
         }
 
         var builder = new StringBuilder();
@@ -51,8 +55,7 @@ public static class BlockBundleText
 
             if (ContainsDelimiterLine(document.Content))
             {
-                throw new BlockBundleFormatException(
-                    "Block bundle content must not contain a line that parses as a document delimiter.");
+                throw new BlockBundleFormatException(BlockBundleFormatMessages.DelimiterInContent);
             }
 
             builder.Append("--- FILE: ").Append(document.LogicalName).Append(" ---\n");
@@ -78,7 +81,7 @@ public static class BlockBundleText
 
         if (string.IsNullOrWhiteSpace(rawContent))
         {
-            throw new BlockBundleFormatException("Block import document content is required.");
+            throw new BlockBundleFormatException(BlockBundleFormatMessages.ContentRequired);
         }
 
         ValidateDelimiterLines(rawContent);
@@ -90,7 +93,7 @@ public static class BlockBundleText
 
         if (!string.IsNullOrWhiteSpace(rawContent.Substring(0, delimiters[0].Index)))
         {
-            throw new BlockBundleFormatException("Block import bundle contains undeclared content.");
+            throw new BlockBundleFormatException(BlockBundleFormatMessages.UndeclaredContent);
         }
 
         var documents = new List<BlockImportDocument>(delimiters.Count);
@@ -100,21 +103,22 @@ public static class BlockBundleText
         {
             var delimiter = delimiters[index];
             var contentStart = delimiter.Index + delimiter.Length;
-            var contentEnd = index + 1 < delimiters.Count
-                ? delimiters[index + 1].Index
-                : rawContent.Length;
+            var contentEnd =
+                index + 1 < delimiters.Count ? delimiters[index + 1].Index : rawContent.Length;
             var content = rawContent.Substring(contentStart, contentEnd - contentStart);
             var name = delimiter.Groups["name"].Value;
 
             ValidateDocumentName(name);
             if (string.IsNullOrWhiteSpace(content))
             {
-                throw new BlockBundleFormatException("Every declared block import document must have content.");
+                throw new BlockBundleFormatException(BlockBundleFormatMessages.EmptyDocument);
             }
 
             if (!safeNames.Add(name))
             {
-                throw new BlockBundleFormatException("Block import document names must be unique.");
+                throw new BlockBundleFormatException(
+                    BlockBundleFormatMessages.DuplicateDocumentName
+                );
             }
 
             documents.Add(CreateDocument(name, content));
@@ -126,7 +130,8 @@ public static class BlockBundleText
     /// <summary>The first Simatic ML (<c>.xml</c>, any case) document of the bundle, or null.</summary>
     public static BlockImportDocument? FindSimaticMlDocument(ParsedBlockImportBundle bundle)
     {
-        if (bundle is null) throw new ArgumentNullException(nameof(bundle));
+        if (bundle is null)
+            throw new ArgumentNullException(nameof(bundle));
         foreach (var document in bundle.Documents)
         {
             if (document.LogicalName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
@@ -143,7 +148,9 @@ public static class BlockBundleText
         return content.Length > 0 && content[content.Length - 1] == '\n';
     }
 
-    private static ParsedBlockImportBundle CreateBundle(IReadOnlyList<BlockImportDocument> documents)
+    private static ParsedBlockImportBundle CreateBundle(
+        IReadOnlyList<BlockImportDocument> documents
+    )
     {
         return new ParsedBlockImportBundle(documents[0].LogicalName, documents);
     }
@@ -160,25 +167,27 @@ public static class BlockBundleText
             var delimiter = DocumentDelimiter.Match(rawContent, candidate.Index);
             if (!delimiter.Success || delimiter.Index != candidate.Index)
             {
-                throw new BlockBundleFormatException("Block import bundle delimiter is invalid.");
+                throw new BlockBundleFormatException(BlockBundleFormatMessages.InvalidDelimiter);
             }
         }
     }
 
     private static void ValidateDocumentName(string name)
     {
-        if (string.IsNullOrWhiteSpace(name) ||
-            WindowsPath.IsPathRooted(name) ||
-            !string.Equals(WindowsPath.GetFileName(name), name, StringComparison.Ordinal) ||
-            name == "." ||
-            name == ".." ||
-            name.EndsWith(".", StringComparison.Ordinal) ||
-            name.EndsWith(" ", StringComparison.Ordinal) ||
-            name.IndexOfAny(new[] { '/', '\\' }) >= 0 ||
-            name.IndexOfAny(WindowsPath.GetInvalidFileNameChars()) >= 0 ||
-            ReservedDeviceName.IsMatch(name))
+        if (
+            string.IsNullOrWhiteSpace(name)
+            || WindowsPath.IsPathRooted(name)
+            || !string.Equals(WindowsPath.GetFileName(name), name, StringComparison.Ordinal)
+            || name == "."
+            || name == ".."
+            || name.EndsWith(".", StringComparison.Ordinal)
+            || name.EndsWith(" ", StringComparison.Ordinal)
+            || name.IndexOfAny(new[] { '/', '\\' }) >= 0
+            || name.IndexOfAny(WindowsPath.GetInvalidFileNameChars()) >= 0
+            || ReservedDeviceName.IsMatch(name)
+        )
         {
-            throw new BlockBundleFormatException("Block import document name is invalid.");
+            throw new BlockBundleFormatException(BlockBundleFormatMessages.InvalidDocumentName);
         }
     }
 }

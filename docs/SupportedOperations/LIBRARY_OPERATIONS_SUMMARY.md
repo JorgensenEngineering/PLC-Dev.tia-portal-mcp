@@ -352,7 +352,7 @@ and the [V21 library probe evidence](../superpowers/acceptance/reports/inputs/20
   `archive_global` naming is unchanged. Archives of V21 libraries retrieve as `.al21`, unmodified.
 - Discarding (`closeAction:"discard"`) leaves the `.al21` file untouched.
 
-See [ADR-0032](../adr/0032-explicit-v21-library-upgrade.md).
+See [F-0004](../adr/fork/F-0004-explicit-v21-library-upgrade.md).
 
 ### Other behavior and limits
 

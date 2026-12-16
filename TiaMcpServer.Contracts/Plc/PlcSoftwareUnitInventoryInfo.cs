@@ -40,7 +40,8 @@ public class SoftwareUnitInfo
     public List<SoftwareUnitTextInfo>? Comment { get; set; } = new List<SoftwareUnitTextInfo>();
 
     /// <summary>The unit's relations in native order.</summary>
-    public List<SoftwareUnitRelationInfo>? Relations { get; set; } = new List<SoftwareUnitRelationInfo>();
+    public List<SoftwareUnitRelationInfo>? Relations { get; set; } =
+        new List<SoftwareUnitRelationInfo>();
 }
 
 public class SoftwareUnitTextInfo

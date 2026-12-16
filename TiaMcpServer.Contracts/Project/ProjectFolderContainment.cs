@@ -1,10 +1,11 @@
 using TiaMcpServer.Contracts.Paths;
+
 namespace TiaMcpServer.Contracts.Project;
 
 /// <summary>
 /// Pure path comparison: is a directory the open project's own folder or anywhere inside it? The VCI
 /// write domain uses it to refuse a workspace root inside the bound project folder. Archive output is not
-/// checked here: Portal refuses archiving into the project folder natively (ADR-0033). Kept
+/// checked here: Portal refuses archiving into the project folder natively (F-0005). Kept
 /// dependency-free (no Siemens types) so it is directly unit-testable.
 /// </summary>
 public static class ProjectFolderContainment
@@ -33,15 +34,25 @@ public static class ProjectFolderContainment
         var normalizedDirectory = Normalize(directory);
         var normalizedProjectDirectory = Normalize(projectDirectory);
 
-        if (string.Equals(normalizedDirectory, normalizedProjectDirectory, StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(
+                normalizedDirectory,
+                normalizedProjectDirectory,
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
             return true;
         }
 
-        var projectDirectoryWithSeparator = normalizedProjectDirectory + WindowsPath.SeparatorFor(normalizedProjectDirectory);
-        return normalizedDirectory.StartsWith(projectDirectoryWithSeparator, StringComparison.OrdinalIgnoreCase);
+        var projectDirectoryWithSeparator =
+            normalizedProjectDirectory + WindowsPath.SeparatorFor(normalizedProjectDirectory);
+        return normalizedDirectory.StartsWith(
+            projectDirectoryWithSeparator,
+            StringComparison.OrdinalIgnoreCase
+        );
     }
 
-    private static string Normalize(string path)
-        => WindowsPath.TrimEndingSeparators(WindowsPath.GetFullPath(path));
+    private static string Normalize(string path) =>
+        WindowsPath.TrimEndingSeparators(WindowsPath.GetFullPath(path));
 }

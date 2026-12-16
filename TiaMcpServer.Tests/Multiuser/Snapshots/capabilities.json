@@ -45,6 +45,10 @@
       "applicability": "projectContent"
     },
     {
+      "operation": "list_opcua_server_interfaces",
+      "applicability": "projectContent"
+    },
+    {
       "operation": "list_software_units",
       "applicability": "projectContent"
     },
@@ -137,6 +141,14 @@
       "applicability": "projectContent"
     },
     {
+      "operation": "create_type",
+      "applicability": "projectContent"
+    },
+    {
+      "operation": "delete_type",
+      "applicability": "projectContent"
+    },
+    {
       "operation": "create_tag_table",
       "applicability": "projectContent"
     },
@@ -182,6 +194,14 @@
     },
     {
       "operation": "delete_block_group",
+      "applicability": "projectContent"
+    },
+    {
+      "operation": "create_type_group",
+      "applicability": "projectContent"
+    },
+    {
+      "operation": "delete_type_group",
       "applicability": "projectContent"
     },
     {
@@ -303,6 +323,10 @@
       "applicability": "projectContent"
     },
     {
+      "operation": "list_opcua_server_interfaces",
+      "applicability": "projectContent"
+    },
+    {
       "operation": "list_software_units",
       "applicability": "projectContent"
     },
@@ -395,6 +419,14 @@
       "applicability": "projectContent"
     },
     {
+      "operation": "create_type",
+      "applicability": "projectContent"
+    },
+    {
+      "operation": "delete_type",
+      "applicability": "projectContent"
+    },
+    {
       "operation": "create_tag_table",
       "applicability": "projectContent"
     },
@@ -440,6 +472,14 @@
     },
     {
       "operation": "delete_block_group",
+      "applicability": "projectContent"
+    },
+    {
+      "operation": "create_type_group",
+      "applicability": "projectContent"
+    },
+    {
+      "operation": "delete_type_group",
       "applicability": "projectContent"
     },
     {
@@ -561,6 +601,10 @@
       "applicability": "notYetDelivered"
     },
     {
+      "operation": "list_opcua_server_interfaces",
+      "applicability": "notYetDelivered"
+    },
+    {
       "operation": "list_software_units",
       "applicability": "notYetDelivered"
     },
@@ -653,6 +697,14 @@
       "applicability": "notYetDelivered"
     },
     {
+      "operation": "create_type",
+      "applicability": "notYetDelivered"
+    },
+    {
+      "operation": "delete_type",
+      "applicability": "notYetDelivered"
+    },
+    {
       "operation": "create_tag_table",
       "applicability": "notYetDelivered"
     },
@@ -698,6 +750,14 @@
     },
     {
       "operation": "delete_block_group",
+      "applicability": "notYetDelivered"
+    },
+    {
+      "operation": "create_type_group",
+      "applicability": "notYetDelivered"
+    },
+    {
+      "operation": "delete_type_group",
       "applicability": "notYetDelivered"
     },
     {

@@ -20,12 +20,14 @@ public static class SoftwareUnitReader
     public static PlcSoftwareUnitInventoryInfo ReadInventory(ProjectBase project, string? plcName)
     {
         var inventory = new PlcSoftwareUnitInventoryInfo();
-        foreach (var discovered in PlcSoftwareLocator.FindEveryPlc(project, plcName, inventory.Messages))
+        foreach (
+            var discovered in PlcSoftwareLocator.FindEveryPlc(project, plcName, inventory.Messages)
+        )
         {
             var plc = new PlcSoftwareUnitsPlcInfo
             {
                 PlcName = discovered.Software.Name,
-                DeviceName = discovered.DeviceName
+                DeviceName = discovered.DeviceName,
             };
             try
             {
@@ -39,7 +41,9 @@ public static class SoftwareUnitReader
             }
             catch (EngineeringException ex) when (OpennessExceptions.IsRecoverable(ex))
             {
-                inventory.Messages.Add($"The software units of PLC '{plc.PlcName}' could not be read: {ex.Message}");
+                inventory.Messages.Add(
+                    $"The software units of PLC '{plc.PlcName}' could not be read: {ex.Message}"
+                );
             }
 
             inventory.Plcs.Add(plc);
@@ -51,7 +55,8 @@ public static class SoftwareUnitReader
             var detail = plcName is not null ? $" named '{plcName}'" : string.Empty;
             throw new WorkerOperationException(
                 WorkerFailureCategories.TargetNotFound,
-                $"No PLC software{detail} was found in the project.");
+                $"No PLC software{detail} was found in the project."
+            );
         }
 
         inventory.IsComplete = inventory.Messages.Count == 0;
@@ -65,7 +70,11 @@ public static class SoftwareUnitReader
         return inventory;
     }
 
-    private static SoftwareUnitInfo? ReadUnit(SoftwareUnitEntry entry, string plcName, List<string> messages)
+    private static SoftwareUnitInfo? ReadUnit(
+        SoftwareUnitEntry entry,
+        string plcName,
+        List<string> messages
+    )
     {
         string name;
         try
@@ -74,7 +83,9 @@ public static class SoftwareUnitReader
         }
         catch (EngineeringException ex) when (OpennessExceptions.IsRecoverable(ex))
         {
-            messages.Add($"The name of a {entry.Kind.ToLowerInvariant()} software unit of PLC '{plcName}' could not be read: {ex.Message}");
+            messages.Add(
+                $"The name of a {entry.Kind.ToLowerInvariant()} software unit of PLC '{plcName}' could not be read: {ex.Message}"
+            );
             return null;
         }
 
@@ -84,7 +95,12 @@ public static class SoftwareUnitReader
             Name = name,
             Kind = entry.Kind,
             Author = Read(() => entry.Unit.Author, "Author", where, messages),
-            NamespacePreset = Read(() => entry.Unit.NamespacePreset, "NamespacePreset", where, messages),
+            NamespacePreset = Read(
+                () => entry.Unit.NamespacePreset,
+                "NamespacePreset",
+                where,
+                messages
+            ),
             Comment = Read(() => Comment(entry.Unit), "Comment", where, messages),
             Relations = Read(() => Relations(entry.Unit), "Relations", where, messages),
         };
@@ -95,7 +111,13 @@ public static class SoftwareUnitReader
         var texts = new List<SoftwareUnitTextInfo>();
         foreach (MultilingualTextItem item in unit.Comment.Items)
         {
-            texts.Add(new SoftwareUnitTextInfo { Culture = item.Language.Culture.Name, Text = item.Text ?? string.Empty });
+            texts.Add(
+                new SoftwareUnitTextInfo
+                {
+                    Culture = item.Language.Culture.Name,
+                    Text = item.Text ?? string.Empty,
+                }
+            );
         }
 
         return texts.OrderBy(text => text.Culture, StringComparer.OrdinalIgnoreCase).ToList();
@@ -106,11 +128,13 @@ public static class SoftwareUnitReader
         var relations = new List<SoftwareUnitRelationInfo>();
         foreach (PlcUnitRelation relation in unit.Relations)
         {
-            relations.Add(new SoftwareUnitRelationInfo
-            {
-                RelatedObject = relation.RelatedObject,
-                RelationType = relation.RelationType.ToString()
-            });
+            relations.Add(
+                new SoftwareUnitRelationInfo
+                {
+                    RelatedObject = relation.RelatedObject,
+                    RelationType = relation.RelationType.ToString(),
+                }
+            );
         }
 
         return relations;
@@ -118,7 +142,8 @@ public static class SoftwareUnitReader
 
     // A property Portal does not support or refuses to read is null with a message; anything else
     // (a disposed object, a dead Portal) fails the whole read.
-    private static T? Read<T>(Func<T> read, string property, string where, List<string> messages) where T : class
+    private static T? Read<T>(Func<T> read, string property, string where, List<string> messages)
+        where T : class
     {
         try
         {

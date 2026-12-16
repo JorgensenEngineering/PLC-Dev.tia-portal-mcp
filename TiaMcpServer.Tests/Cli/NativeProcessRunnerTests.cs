@@ -1,5 +1,5 @@
-using TiaMcpServer.Tests.TestSupport;
 using TiaMcpServer.Cli.Install;
+using TiaMcpServer.Tests.TestSupport;
 using Xunit;
 
 namespace TiaMcpServer.Tests.Cli;
@@ -55,7 +55,11 @@ public class NativeProcessRunnerTests
     public async Task RunAsync_InvalidExecutable_ReturnsNegativeExitCode()
     {
         var runner = new NativeProcessRunner();
-        var cmd = new NativeCommand("nonexistent_command_xyz.exe", System.Array.Empty<string>(), false);
+        var cmd = new NativeCommand(
+            "nonexistent_command_xyz.exe",
+            System.Array.Empty<string>(),
+            false
+        );
 
         var result = await runner.RunAsync(cmd, CancellationToken.None);
 
@@ -67,8 +71,11 @@ public class NativeProcessRunnerTests
     public async Task RunAsync_Cancellation_ReturnsCancelledResult()
     {
         var runner = new NativeProcessRunner();
-        var cmd = new NativeCommand("powershell.exe",
-            new[] { "-NoProfile", "-NonInteractive", "-Command", "Start-Sleep -Seconds 5" }, false);
+        var cmd = new NativeCommand(
+            "powershell.exe",
+            new[] { "-NoProfile", "-NonInteractive", "-Command", "Start-Sleep -Seconds 5" },
+            false
+        );
 
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
         var result = await runner.RunAsync(cmd, cts.Token);
@@ -103,8 +110,13 @@ public class NativeProcessRunnerTests
     [Fact]
     public void BuildProcessArgs_NativeExe_UsesResolvedPathDirectly()
     {
-        var cmd = new NativeCommand("claude", new[] { "mcp", "add" }, false,
-            @"C:\tools\claude.exe", ExecutableKind.Native);
+        var cmd = new NativeCommand(
+            "claude",
+            new[] { "mcp", "add" },
+            false,
+            @"C:\tools\claude.exe",
+            ExecutableKind.Native
+        );
 
         var (fileName, args) = NativeProcessRunner.BuildProcessArgs(cmd);
 
@@ -115,8 +127,13 @@ public class NativeProcessRunnerTests
     [Fact]
     public void BuildProcessArgs_CmdScript_UsesComspec()
     {
-        var cmd = new NativeCommand("claude", new[] { "mcp", "add" }, false,
-            @"C:\Users\user\AppData\Roaming\npm\claude.cmd", ExecutableKind.CommandScript);
+        var cmd = new NativeCommand(
+            "claude",
+            new[] { "mcp", "add" },
+            false,
+            @"C:\Users\user\AppData\Roaming\npm\claude.cmd",
+            ExecutableKind.CommandScript
+        );
 
         var (fileName, args) = NativeProcessRunner.BuildProcessArgs(cmd);
 
@@ -134,8 +151,13 @@ public class NativeProcessRunnerTests
     [Fact]
     public void BuildProcessArgs_BatchScript_UsesComspec()
     {
-        var cmd = new NativeCommand("tool", new[] { "arg1" }, false,
-            @"C:\tools\tool.bat", ExecutableKind.BatchScript);
+        var cmd = new NativeCommand(
+            "tool",
+            new[] { "arg1" },
+            false,
+            @"C:\tools\tool.bat",
+            ExecutableKind.BatchScript
+        );
 
         var (fileName, args) = NativeProcessRunner.BuildProcessArgs(cmd);
 
@@ -163,10 +185,25 @@ public class NativeProcessRunnerTests
     [Fact]
     public void BuildProcessArgs_CmdScript_PutsMcpArgsAfterScript()
     {
-        var mcpArgs = new[] { "mcp", "add", "--scope", "user", "tia-portal", "--",
-            @"C:\tools\tia-mcp.exe", "--access-mode", "read-only" };
-        var cmd = new NativeCommand("claude", mcpArgs, false,
-            @"C:\npm\claude.cmd", ExecutableKind.CommandScript);
+        var mcpArgs = new[]
+        {
+            "mcp",
+            "add",
+            "--scope",
+            "user",
+            "tia-portal",
+            "--",
+            @"C:\tools\tia-mcp.exe",
+            "--access-mode",
+            "read-only",
+        };
+        var cmd = new NativeCommand(
+            "claude",
+            mcpArgs,
+            false,
+            @"C:\npm\claude.cmd",
+            ExecutableKind.CommandScript
+        );
 
         var (fileName, args) = NativeProcessRunner.BuildProcessArgs(cmd);
 
@@ -188,8 +225,13 @@ public class NativeProcessRunnerTests
     [Fact]
     public void BuildProcessArgs_CmdScriptWithSpaces_PreservesPath()
     {
-        var cmd = new NativeCommand("claude", new[] { "mcp", "add" }, false,
-            @"C:\Users\Allan Marum\AppData\Roaming\npm\claude.cmd", ExecutableKind.CommandScript);
+        var cmd = new NativeCommand(
+            "claude",
+            new[] { "mcp", "add" },
+            false,
+            @"C:\Users\Allan Marum\AppData\Roaming\npm\claude.cmd",
+            ExecutableKind.CommandScript
+        );
 
         var (fileName, args) = NativeProcessRunner.BuildProcessArgs(cmd);
 
@@ -200,8 +242,13 @@ public class NativeProcessRunnerTests
     [Fact]
     public void BuildProcessArgs_Interactive_UsesSameLogic()
     {
-        var cmd = new NativeCommand("mimo", new[] { "mcp", "add" }, true,
-            @"C:\npm\mimo.cmd", ExecutableKind.CommandScript);
+        var cmd = new NativeCommand(
+            "mimo",
+            new[] { "mcp", "add" },
+            true,
+            @"C:\npm\mimo.cmd",
+            ExecutableKind.CommandScript
+        );
 
         var (fileName, args) = NativeProcessRunner.BuildProcessArgs(cmd);
 
@@ -228,8 +275,13 @@ public class NativeProcessRunnerTests
         try
         {
             var runner = new NativeProcessRunner();
-            var cmd = new NativeCommand("test", System.Array.Empty<string>(), false,
-                cmdFile, ExecutableKind.CommandScript);
+            var cmd = new NativeCommand(
+                "test",
+                System.Array.Empty<string>(),
+                false,
+                cmdFile,
+                ExecutableKind.CommandScript
+            );
 
             var result = await runner.RunAsync(cmd, CancellationToken.None);
 
@@ -255,8 +307,13 @@ public class NativeProcessRunnerTests
         try
         {
             var runner = new NativeProcessRunner();
-            var cmd = new NativeCommand("test", System.Array.Empty<string>(), false,
-                batFile, ExecutableKind.BatchScript);
+            var cmd = new NativeCommand(
+                "test",
+                System.Array.Empty<string>(),
+                false,
+                batFile,
+                ExecutableKind.BatchScript
+            );
 
             var result = await runner.RunAsync(cmd, CancellationToken.None);
 
@@ -275,8 +332,13 @@ public class NativeProcessRunnerTests
     [Fact]
     public void BuildProcessArgs_Native_VerifyProcessStartInfo()
     {
-        var cmd = new NativeCommand("claude", new[] { "mcp", "add" }, false,
-            @"C:\tools\claude.exe", ExecutableKind.Native);
+        var cmd = new NativeCommand(
+            "claude",
+            new[] { "mcp", "add" },
+            false,
+            @"C:\tools\claude.exe",
+            ExecutableKind.Native
+        );
 
         var (fileName, args) = NativeProcessRunner.BuildProcessArgs(cmd);
 
@@ -290,8 +352,13 @@ public class NativeProcessRunnerTests
     [Fact]
     public void BuildProcessArgs_Cmd_VerifyProcessStartInfo()
     {
-        var cmd = new NativeCommand("claude", new[] { "mcp", "add" }, false,
-            @"C:\npm\claude.cmd", ExecutableKind.CommandScript);
+        var cmd = new NativeCommand(
+            "claude",
+            new[] { "mcp", "add" },
+            false,
+            @"C:\npm\claude.cmd",
+            ExecutableKind.CommandScript
+        );
 
         var (fileName, args) = NativeProcessRunner.BuildProcessArgs(cmd);
 

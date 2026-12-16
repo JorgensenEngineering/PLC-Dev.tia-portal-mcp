@@ -5,7 +5,7 @@
 Four guards rested on TIA Portal V21 observations (IMPROVEMENT_LOG, V21.1 retarget follow-ups). On
 2026-12-11 a standalone native probe repeated each guard's native operation on TIA Portal V21.1 and, as a
 control, on V21. Then a live MCP check covered the one changed behavior on V21.1. The decision is
-[ADR-0033](../../../adr/0033-v21-1-guard-requalification.md); the raw journals and per-case table are in
+[F-0005](../../../adr/fork/F-0005-v21-1-guard-requalification.md); the raw journals and per-case table are in
 [inputs/2026-12-11-guard-requalification-probe](inputs/2026-12-11-guard-requalification-probe/README.md).
 
 ## Native probe results

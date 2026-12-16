@@ -24,7 +24,18 @@ public static class InstallCliParser
         var json = args.Any(arg => IsFlag(arg, JsonFlag));
         if (args.Any(arg => IsFlag(arg, HelpFlag)))
         {
-            return new InstallOptions(true, null, "tia-portal", "read-only", null, null, false, json, true, null);
+            return new InstallOptions(
+                true,
+                null,
+                "tia-portal",
+                "read-only",
+                null,
+                null,
+                false,
+                json,
+                true,
+                null
+            );
         }
 
         bool dryRun = false;
@@ -58,9 +69,11 @@ public static class InstallCliParser
 
             if (string.Equals(arg, NameFlag, StringComparison.OrdinalIgnoreCase))
             {
-                if (i + 1 >= args.Length ||
-                    string.IsNullOrWhiteSpace(args[i + 1]) ||
-                    args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                if (
+                    i + 1 >= args.Length
+                    || string.IsNullOrWhiteSpace(args[i + 1])
+                    || args[i + 1].StartsWith("--", StringComparison.Ordinal)
+                )
                 {
                     return Invalid("--name requires a value.", json);
                 }
@@ -82,11 +95,16 @@ public static class InstallCliParser
 
             if (string.Equals(arg, AccessModeFlag, StringComparison.OrdinalIgnoreCase))
             {
-                if (i + 1 >= args.Length ||
-                    string.IsNullOrWhiteSpace(args[i + 1]) ||
-                    args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                if (
+                    i + 1 >= args.Length
+                    || string.IsNullOrWhiteSpace(args[i + 1])
+                    || args[i + 1].StartsWith("--", StringComparison.Ordinal)
+                )
                 {
-                    return Invalid("--access-mode requires a value. Valid values: 'read-only', 'read-write', 'full'.", json);
+                    return Invalid(
+                        "--access-mode requires a value. Valid values: 'read-only', 'read-write', 'full'.",
+                        json
+                    );
                 }
 
                 accessMode = args[++i];
@@ -98,7 +116,10 @@ public static class InstallCliParser
                 accessMode = arg.Substring(AccessModePrefix.Length);
                 if (string.IsNullOrWhiteSpace(accessMode))
                 {
-                    return Invalid("--access-mode requires a value. Valid values: 'read-only', 'read-write', 'full'.", json);
+                    return Invalid(
+                        "--access-mode requires a value. Valid values: 'read-only', 'read-write', 'full'.",
+                        json
+                    );
                 }
 
                 continue;
@@ -106,9 +127,11 @@ public static class InstallCliParser
 
             if (string.Equals(arg, TiaProjectFlag, StringComparison.OrdinalIgnoreCase))
             {
-                if (i + 1 >= args.Length ||
-                    string.IsNullOrWhiteSpace(args[i + 1]) ||
-                    args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                if (
+                    i + 1 >= args.Length
+                    || string.IsNullOrWhiteSpace(args[i + 1])
+                    || args[i + 1].StartsWith("--", StringComparison.Ordinal)
+                )
                 {
                     return Invalid("--tia-project requires a value.", json);
                 }
@@ -130,9 +153,11 @@ public static class InstallCliParser
 
             if (string.Equals(arg, ServerPathFlag, StringComparison.OrdinalIgnoreCase))
             {
-                if (i + 1 >= args.Length ||
-                    string.IsNullOrWhiteSpace(args[i + 1]) ||
-                    args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                if (
+                    i + 1 >= args.Length
+                    || string.IsNullOrWhiteSpace(args[i + 1])
+                    || args[i + 1].StartsWith("--", StringComparison.Ordinal)
+                )
                 {
                     return Invalid("--server-path requires a value.", json);
                 }
@@ -175,13 +200,19 @@ public static class InstallCliParser
 
         if (!McpAccessModeNames.TryParse(accessMode ?? "read-only", out var parsedMode))
         {
-            return Invalid($"Invalid access mode '{accessMode}'. Valid values: 'read-only', 'read-write', 'full'.", json);
+            return Invalid(
+                $"Invalid access mode '{accessMode}'. Valid values: 'read-only', 'read-write', 'full'.",
+                json
+            );
         }
 
         accessMode = McpAccessModeNames.ToName(parsedMode);
 
         // The value becomes the server's --project, which refuses to start on anything else.
-        if (tiaProject is not null && ConfiguredProjectPath.Validate(tiaProject.Trim()) is { } invalidProject)
+        if (
+            tiaProject is not null
+            && ConfiguredProjectPath.Validate(tiaProject.Trim()) is { } invalidProject
+        )
         {
             return Invalid($"--tia-project {invalidProject} Got '{tiaProject}'.", json);
         }
@@ -189,7 +220,11 @@ public static class InstallCliParser
         // Only Claude Code receives the tia-portal-mcp skill, so --no-skill means nothing for another client.
         if (skipSkill && client != ClientKind.ClaudeCode)
         {
-            return Invalid("--no-skill applies only to claude-code, the one client that receives the tia-portal-mcp skill.", json, 8);
+            return Invalid(
+                "--no-skill applies only to claude-code, the one client that receives the tia-portal-mcp skill.",
+                json,
+                8
+            );
         }
 
         // Validate MiMoCode + --json is not supported
@@ -206,7 +241,8 @@ public static class InstallCliParser
                 json,
                 false,
                 "MiMoCode installation uses interactive mode and does not support --json output.",
-                8);
+                8
+            );
         }
 
         return new InstallOptions(
@@ -220,12 +256,25 @@ public static class InstallCliParser
             json,
             false,
             null,
-            SkipSkill: skipSkill);
+            SkipSkill: skipSkill
+        );
     }
 
-    private static bool IsFlag(string arg, string flag)
-        => string.Equals(arg, flag, StringComparison.OrdinalIgnoreCase);
+    private static bool IsFlag(string arg, string flag) =>
+        string.Equals(arg, flag, StringComparison.OrdinalIgnoreCase);
 
-    private static InstallOptions Invalid(string error, bool json, int exitCode = 2)
-        => new(false, null, "tia-portal", "read-only", null, null, false, json, false, error, exitCode);
+    private static InstallOptions Invalid(string error, bool json, int exitCode = 2) =>
+        new(
+            false,
+            null,
+            "tia-portal",
+            "read-only",
+            null,
+            null,
+            false,
+            json,
+            false,
+            error,
+            exitCode
+        );
 }

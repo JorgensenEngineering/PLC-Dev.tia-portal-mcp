@@ -12,4 +12,5 @@ public sealed record InstallOptions(
     bool Help,
     string? ParseError,
     int ParseErrorExitCode = 2,
-    bool SkipSkill = false);
+    bool SkipSkill = false
+);

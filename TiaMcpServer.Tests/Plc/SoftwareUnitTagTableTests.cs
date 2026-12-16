@@ -34,7 +34,9 @@ public sealed class SoftwareUnitTagTableTests
         public Fixture()
         {
             var device = new Device { Name = "Device" };
-            device.DeviceItems.Items.Add(new DeviceItem { Container = new SoftwareContainer { Software = Plc } });
+            device.DeviceItems.Items.Add(
+                new DeviceItem { Container = new SoftwareContainer { Software = Plc } }
+            );
             Project.Devices.Items.Add(device);
             Plc.UnitProvider = new PlcUnitProvider();
             Plc.UnitProvider.UnitGroup.Units.Items.Add(Motion);
@@ -59,8 +61,14 @@ public sealed class SoftwareUnitTagTableTests
 
         Assert.True(inventory.IsComplete);
         Assert.Equal(
-            new (string?, string)[] { (null, "Signals"), ("Motion", "Signals"), ("SafetyUnit", "SafeSignals") },
-            Assert.Single(inventory.Plcs).Tables.Select(table => (table.UnitName, table.Name)));
+            new (string?, string)[]
+            {
+                (null, "Signals"),
+                ("Motion", "Signals"),
+                ("SafetyUnit", "SafeSignals"),
+            },
+            Assert.Single(inventory.Plcs).Tables.Select(table => (table.UnitName, table.Name))
+        );
     }
 
     [Fact]
@@ -79,7 +87,12 @@ public sealed class SoftwareUnitTagTableTests
     {
         var f = new Fixture();
 
-        var inventory = TagTableReader.ReadInventory(f.Project, null, tableName: "signals", unitName: "Motion");
+        var inventory = TagTableReader.ReadInventory(
+            f.Project,
+            null,
+            tableName: "signals",
+            unitName: "Motion"
+        );
 
         var table = Assert.Single(Assert.Single(inventory.Plcs).Tables);
         Assert.Equal("Motion", table.UnitName);
@@ -89,8 +102,9 @@ public sealed class SoftwareUnitTagTableTests
     [Fact]
     public void Inventory_UnknownUnitIsTargetNotFound()
     {
-        var error = Assert.Throws<WorkerOperationException>(
-            () => TagTableReader.ReadInventory(new Fixture().Project, null, unitName: "Missing"));
+        var error = Assert.Throws<WorkerOperationException>(() =>
+            TagTableReader.ReadInventory(new Fixture().Project, null, unitName: "Missing")
+        );
 
         Assert.Equal(WorkerFailureCategories.TargetNotFound, error.FailureCategory);
         Assert.Contains("unitName 'Missing'", error.Message);
@@ -99,7 +113,9 @@ public sealed class SoftwareUnitTagTableTests
     [Fact]
     public void Inventory_Json_OmitsUnitNameOnlyForRootTables()
     {
-        var json = WorkerJson.SerializePayload(TagTableReader.ReadInventory(new Fixture().Project, null));
+        var json = WorkerJson.SerializePayload(
+            TagTableReader.ReadInventory(new Fixture().Project, null)
+        );
 
         using var document = JsonDocument.Parse(json);
         var tables = document.RootElement.GetProperty("plcs")[0].GetProperty("tables");
@@ -123,13 +139,28 @@ public sealed class SoftwareUnitTagTableTests
         var f = new Fixture();
         using var scope = new PlcWriteExecutionScope("create_tag");
 
-        var result = TagMutationService.CreateTag(f.Project, null, "signals", null, "Stop", "Bool", "%I1.1", unitName: "motion");
+        var result = TagMutationService.CreateTag(
+            f.Project,
+            null,
+            "signals",
+            null,
+            "Stop",
+            "Bool",
+            "%I1.1",
+            unitName: "motion"
+        );
 
         Assert.Contains(f.MotionTable.Tags.Items, tag => tag.Name == "Stop");
         Assert.DoesNotContain(f.RootTable.Tags.Items, tag => tag.Name == "Stop");
-        Assert.Equal(("Motion", "Signals", "/"), (result.UnitName, result.TableName, result.FolderPath));
+        Assert.Equal(
+            ("Motion", "Signals", "/"),
+            (result.UnitName, result.TableName, result.FolderPath)
+        );
         var target = Assert.IsType<PlcWriteExecutionTargetInfo>(scope.Snapshot()!.Target);
-        Assert.Equal(("Tag", "Motion", "Signals", "Stop"), (target.Kind, target.UnitName, target.TableName, target.Name));
+        Assert.Equal(
+            ("Tag", "Motion", "Signals", "Stop"),
+            (target.Kind, target.UnitName, target.TableName, target.Name)
+        );
     }
 
     [Fact]
@@ -152,8 +183,20 @@ public sealed class SoftwareUnitTagTableTests
         var f = new Fixture();
         using var scope = new PlcWriteExecutionScope("update_tag");
 
-        var result = TagMutationService.UpdateTag(f.Project, null, "Signals", null, "Start", "Go",
-            null, null, null, null, null, unitName: "Motion");
+        var result = TagMutationService.UpdateTag(
+            f.Project,
+            null,
+            "Signals",
+            null,
+            "Start",
+            "Go",
+            null,
+            null,
+            null,
+            null,
+            null,
+            unitName: "Motion"
+        );
 
         Assert.Equal("Go", Assert.Single(f.MotionTable.Tags.Items).Name);
         Assert.Equal("Start", Assert.Single(f.RootTable.Tags.Items).Name);
@@ -167,11 +210,20 @@ public sealed class SoftwareUnitTagTableTests
         var f = new Fixture();
         using var scope = new PlcWriteExecutionScope("create_tag_table");
 
-        var result = TagMutationService.CreateTagTable(f.Project, null, "SafeExtra", null, unitName: "SafetyUnit");
+        var result = TagMutationService.CreateTagTable(
+            f.Project,
+            null,
+            "SafeExtra",
+            null,
+            unitName: "SafetyUnit"
+        );
 
         Assert.Contains(f.Safety.TagTableGroup.TagTables.Items, table => table.Name == "SafeExtra");
         Assert.Equal("SafetyUnit", result.UnitName);
-        Assert.Equal(("TagTable", "SafetyUnit"), (scope.Snapshot()!.Target!.Kind, scope.Snapshot()!.Target!.UnitName));
+        Assert.Equal(
+            ("TagTable", "SafetyUnit"),
+            (scope.Snapshot()!.Target!.Kind, scope.Snapshot()!.Target!.UnitName)
+        );
     }
 
     [Fact]
@@ -181,7 +233,17 @@ public sealed class SoftwareUnitTagTableTests
         using var scope = new PlcWriteExecutionScope("create_tag");
 
         var error = Assert.Throws<WorkerOperationException>(() =>
-            TagMutationService.CreateTag(f.Project, null, "Signals", null, "Stop", "Bool", null, unitName: "Missing"));
+            TagMutationService.CreateTag(
+                f.Project,
+                null,
+                "Signals",
+                null,
+                "Stop",
+                "Bool",
+                null,
+                unitName: "Missing"
+            )
+        );
 
         Assert.Equal(WorkerFailureCategories.TargetNotFound, error.FailureCategory);
         Assert.Equal(PlcWriteMutationStates.None, scope.Snapshot()!.MutationState);
@@ -194,7 +256,14 @@ public sealed class SoftwareUnitTagTableTests
         var f = new Fixture();
 
         var error = Assert.Throws<WorkerOperationException>(() =>
-            TagMutationService.DeleteTagTable(f.Project, null, "Signals", null, unitName: "SafetyUnit"));
+            TagMutationService.DeleteTagTable(
+                f.Project,
+                null,
+                "Signals",
+                null,
+                unitName: "SafetyUnit"
+            )
+        );
 
         Assert.Equal(WorkerFailureCategories.TargetNotFound, error.FailureCategory);
         Assert.Contains("software unit 'SafetyUnit'", error.Message);
@@ -209,9 +278,15 @@ public sealed class SoftwareUnitTagTableTests
         var root = state.Resolve(PreviewTag("root", "update_tag", null));
 
         Assert.Equal("Motion", unit.Effect!.Target.UnitName);
-        Assert.Equal("%I1.0", unit.Effect.Changes.Single(change => change.Field == "logicalAddress").Current);
+        Assert.Equal(
+            "%I1.0",
+            unit.Effect.Changes.Single(change => change.Field == "logicalAddress").Current
+        );
         Assert.Null(root.Effect!.Target.UnitName);
-        Assert.Equal("%I0.0", root.Effect.Changes.Single(change => change.Field == "logicalAddress").Current);
+        Assert.Equal(
+            "%I0.0",
+            root.Effect.Changes.Single(change => change.Field == "logicalAddress").Current
+        );
     }
 
     [Fact]
@@ -230,13 +305,34 @@ public sealed class SoftwareUnitTagTableTests
     public void Preview_TableCreatedInAUnitIsUsableByALaterItemOfThatUnitOnly()
     {
         var state = PlcWorkingState.Create(PreviewInventory(), inventoryComplete: true, tree: null);
-        var create = new PlcOperationRequest { OperationId = "table", Operation = "create_tag_table", TableName = "Extra", UnitName = "SafetyUnit" };
+        var create = new PlcOperationRequest
+        {
+            OperationId = "table",
+            Operation = "create_tag_table",
+            TableName = "Extra",
+            UnitName = "SafetyUnit",
+        };
 
         Assert.Equal("SafetyUnit", state.Resolve(create).Effect!.Target.UnitName);
         state.Apply(create);
 
-        var inUnit = new PlcOperationRequest { OperationId = "tag", Operation = "create_tag", TableName = "Extra", UnitName = "SafetyUnit", Name = "Lock", DataType = "Bool" };
-        var atRoot = new PlcOperationRequest { OperationId = "root", Operation = "create_tag", TableName = "Extra", Name = "Lock", DataType = "Bool" };
+        var inUnit = new PlcOperationRequest
+        {
+            OperationId = "tag",
+            Operation = "create_tag",
+            TableName = "Extra",
+            UnitName = "SafetyUnit",
+            Name = "Lock",
+            DataType = "Bool",
+        };
+        var atRoot = new PlcOperationRequest
+        {
+            OperationId = "root",
+            Operation = "create_tag",
+            TableName = "Extra",
+            Name = "Lock",
+            DataType = "Bool",
+        };
         Assert.Null(state.Resolve(inUnit).Error);
         Assert.Equal(WorkerFailureCategories.TargetNotFound, state.Resolve(atRoot).Error!.Category);
     }
@@ -244,28 +340,81 @@ public sealed class SoftwareUnitTagTableTests
     [Fact]
     public void Catalog_UnitNameIsAcceptedForTagOperationsOnly()
     {
-        var tag = new PlcOperationRequest { OperationId = "a", Operation = "list_tag_tables", UnitName = "Motion" };
-        var block = new PlcOperationRequest { OperationId = "b", Operation = "get_block_content", BlockPath = "PLC_1/Main", UnitName = "Motion" };
-        var blank = new PlcOperationRequest { OperationId = "c", Operation = "list_tag_tables", UnitName = " " };
+        var tag = new PlcOperationRequest
+        {
+            OperationId = "a",
+            Operation = "list_tag_tables",
+            UnitName = "Motion",
+        };
+        var block = new PlcOperationRequest
+        {
+            OperationId = "b",
+            Operation = "get_block_content",
+            BlockPath = "PLC_1/Main",
+            UnitName = "Motion",
+        };
+        var blank = new PlcOperationRequest
+        {
+            OperationId = "c",
+            Operation = "list_tag_tables",
+            UnitName = " ",
+        };
 
         Assert.True(PlcOperationCatalog.ValidateRead(new[] { tag }).IsValid);
-        Assert.Contains("'unitName' is not valid for get_block_content", PlcOperationCatalog.ValidateRead(new[] { block }).Error);
-        Assert.Contains("'unitName' must be nonblank", PlcOperationCatalog.ValidateRead(new[] { blank }).Error);
+        Assert.Contains(
+            "'unitName' is not valid for get_block_content",
+            PlcOperationCatalog.ValidateReadItem(block)
+        );
+        Assert.Contains("'unitName' must be nonblank", PlcOperationCatalog.ValidateReadItem(blank));
     }
 
-    private static PlcTagInventoryPlcInfo PreviewInventory() => new()
-    {
-        PlcName = "PLC_1",
-        DeviceName = "Device",
-        Tables =
+    private static PlcTagInventoryPlcInfo PreviewInventory() =>
+        new()
         {
-            new TagTableInfo { Name = "Signals", FolderPath = "/", Tags = { new TagInfo { Name = "Start", DataType = "Bool", LogicalAddress = "%I0.0" } } },
-            new TagTableInfo { Name = "Signals", FolderPath = "/", UnitName = "Motion", Tags = { new TagInfo { Name = "Start", DataType = "Bool", LogicalAddress = "%I1.0" } } },
-        },
-    };
+            PlcName = "PLC_1",
+            DeviceName = "Device",
+            Tables =
+            {
+                new TagTableInfo
+                {
+                    Name = "Signals",
+                    FolderPath = "/",
+                    Tags =
+                    {
+                        new TagInfo
+                        {
+                            Name = "Start",
+                            DataType = "Bool",
+                            LogicalAddress = "%I0.0",
+                        },
+                    },
+                },
+                new TagTableInfo
+                {
+                    Name = "Signals",
+                    FolderPath = "/",
+                    UnitName = "Motion",
+                    Tags =
+                    {
+                        new TagInfo
+                        {
+                            Name = "Start",
+                            DataType = "Bool",
+                            LogicalAddress = "%I1.0",
+                        },
+                    },
+                },
+            },
+        };
 
-    private static PlcOperationRequest PreviewTag(string id, string operation, string? unit) => new()
-    {
-        OperationId = id, Operation = operation, TableName = "Signals", Name = "Start", UnitName = unit, LogicalAddress = "%I2.0",
-    };
+    private static PlcOperationRequest PreviewTag(string id, string operation, string? unit) =>
+        new()
+        {
+            OperationId = id,
+            Operation = operation,
+            TableName = "Signals",
+            Name = "Start",
+            UnitName = unit,
+            LogicalAddress = "%I2.0",
+        };
 }

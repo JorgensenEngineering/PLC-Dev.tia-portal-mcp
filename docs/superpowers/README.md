@@ -29,11 +29,16 @@ The PR 5 and PR 6 safety-scope reports (2026-09-05/06) qualified token-bound sna
 | --- | --- |
 | 2026-12-15 | [Pre-V21 projects: open_project upgrade:true through the MCP server on a headless V21.1 Portal (V18 project, preview, read-write confirmation, apply, save, suffixed copy)](acceptance/reports/2026-12-15-pre-v21-open-upgrade-live.md) |
 | 2026-12-14 | [VCI workspace on an unavailable drive: Portal V21.1 crash on mapping count/enumeration, root cause, and the server guard checked live](acceptance/reports/2026-12-14-vci-unavailable-root-drive.md) |
+| 2026-12-13 | [PLC type creation and deletion (#271), direct reference evidence and standalone restoration](acceptance/reports/2026-12-13-plc-type-create-delete-live.md) |
 | 2026-12-11 | [Guard re-qualification on V21.1: archive containment retired; tag and subnet rename read-backs and the VCI SimaticSD guard kept, with a V21 control](acceptance/reports/2026-12-11-guard-requalification.md) |
 | 2026-12-11 | [V21 global libraries (M4): explicit V21.1 upgrade on save_global, refused saves with remediation, preview guards, unchanged archive naming](acceptance/reports/2026-12-11-legacy-al21-live.md) |
+| 2026-12-11 | [PLC tag update read-back and spelling probes (#269)](acceptance/reports/2026-12-11-issue-269-update-tag-readback-live-verification.md) |
+| 2026-12-11 | [Import compile diagnostics carry owner, object and compiler text (#268)](acceptance/reports/2026-12-11-import-compile-diagnostics-live.md) |
+| 2026-12-10 | [Type updates succeed despite unrelated compile errors (#261), XML and source](acceptance/reports/2026-12-10-type-update-compile-independence-live.md) |
 | 2026-12-09 | [Legacy `.ap21` (M2): explicit V21.1 upgrade on save, refused saves with remediation, binding follows the upgraded file](acceptance/reports/2026-12-09-legacy-ap21-live.md) |
 | 2026-12-09 | [Software units (M3): standard and safety units, unit tag tables, unit compile and unit management on V21.1](acceptance/reports/2026-12-09-software-units-live.md) |
 | 2026-12-09 | [V21.1 retarget (M1): `.ap21_1` projects on the V21.1 Openness API](acceptance/reports/2026-12-09-v21-1-ap21-1-live.md) |
+| 2026-12-09 | [Content-import native rejections — `engineeringError` with import outcome, XML and source](acceptance/reports/2026-12-09-content-import-engineering-error-live.md) |
 | 2026-12-06 | [PR7 preview references live qualification](acceptance/reports/2026-12-06-pr7-preview-references-live-qualification.md) |
 | 2026-12-05 | [PR6 write milestone — 63-operation acceptance matrix, offline evidence and pending native scope](acceptance/reports/2026-12-05-pr6-write-milestone-acceptance.md) |
 | 2026-12-02 | [VCI direct apply — native format probe, scoped V21.0 candidate acceptance and Safety runtime-group OB guard](acceptance/reports/2026-12-02-vci-direct-apply-native-evidence.md) |

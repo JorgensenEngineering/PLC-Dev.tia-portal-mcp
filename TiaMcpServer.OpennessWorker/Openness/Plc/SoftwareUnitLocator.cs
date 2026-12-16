@@ -56,22 +56,30 @@ internal static class SoftwareUnitLocator
     {
         if (plcSoftware.GetService<PlcUnitProvider>() is null)
         {
-            throw new WorkerOperationException(WorkerFailureCategories.TargetNotFound,
-                $"PLC software '{plcSoftware.Name}' does not expose software units.");
+            throw new WorkerOperationException(
+                WorkerFailureCategories.TargetNotFound,
+                $"PLC software '{plcSoftware.Name}' does not expose software units."
+            );
         }
 
         var matches = Enumerate(plcSoftware)
-            .Where(entry => string.Equals(entry.Unit.Name, unitName, StringComparison.OrdinalIgnoreCase))
+            .Where(entry =>
+                string.Equals(entry.Unit.Name, unitName, StringComparison.OrdinalIgnoreCase)
+            )
             .ToList();
         if (matches.Count > 1)
         {
-            throw new WorkerOperationException(WorkerFailureCategories.TargetAmbiguous,
-                $"Software unit '{unitName}' matches {matches.Count} units in PLC software '{plcSoftware.Name}'.");
+            throw new WorkerOperationException(
+                WorkerFailureCategories.TargetAmbiguous,
+                $"Software unit '{unitName}' matches {matches.Count} units in PLC software '{plcSoftware.Name}'."
+            );
         }
 
         return matches.Count == 1
             ? matches[0]
-            : throw new WorkerOperationException(WorkerFailureCategories.TargetNotFound,
-                $"Software Unit '{unitName}' not found in PLC software '{plcSoftware.Name}'.");
+            : throw new WorkerOperationException(
+                WorkerFailureCategories.TargetNotFound,
+                $"Software Unit '{unitName}' not found in PLC software '{plcSoftware.Name}'."
+            );
     }
 }

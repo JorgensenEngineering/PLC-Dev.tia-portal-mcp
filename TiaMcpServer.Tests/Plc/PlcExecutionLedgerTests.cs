@@ -19,7 +19,10 @@ public sealed class PlcExecutionLedgerTests
         Record(ledger, later, BlockTarget("Blocks/Line/Motor"));
 
         Assert.True(Supersedes(ledger, first, later));
-        Assert.Equal(ledger.ObjectKeys(first, false).ToArray(), ledger.ObjectKeys(later, true).ToArray());
+        Assert.Equal(
+            ledger.ObjectKeys(first, false).ToArray(),
+            ledger.ObjectKeys(later, true).ToArray()
+        );
     }
 
     [Fact]
@@ -53,7 +56,11 @@ public sealed class PlcExecutionLedgerTests
     [InlineData("Units/First/Blocks/Line/Motor", "Blocks/Line", false)]
     [InlineData("Units/First/Blocks/Line/Motor", "Units/First/Blocks/Line", true)]
     [InlineData("Units/First/Blocks/Line/Motor", "Units/Second/Blocks/Line", false)]
-    public void GroupDeletionCoversDescendantsWithinItsOwnerRoot(string ownPath, string groupPath, bool expected)
+    public void GroupDeletionCoversDescendantsWithinItsOwnerRoot(
+        string ownPath,
+        string groupPath,
+        bool expected
+    )
     {
         var ledger = new PlcExecutionLedger();
         var first = Block("first", "update_block_logic", "Station/" + ownPath);
@@ -77,16 +84,105 @@ public sealed class PlcExecutionLedgerTests
     }
 
     [Theory]
+    [InlineData("Types/Line/Child/UDT", "Types/Line", true)]
+    [InlineData("Types/Line/Child", "Types/Line", true)]
+    [InlineData("Types/Line2/UDT", "Types/Line", false)]
+    [InlineData("Units/First/Types/Line/UDT", "Types/Line", false)]
+    [InlineData("Units/First/Types/Line/UDT", "Units/First/Types/Line", true)]
+    [InlineData("Blocks/Line/Motor", "Types/Line", false)]
+    public void TypeGroupDeletionCoversDescendantTypesAndGroups(
+        string ownPath,
+        string groupPath,
+        bool expected
+    )
+    {
+        var ledger = new PlcExecutionLedger();
+        var ownIsGroup = ownPath.EndsWith("Child", StringComparison.Ordinal);
+        var first = ownPath.StartsWith("Blocks", StringComparison.Ordinal)
+            ? Block("first", "update_block_logic", "Station/" + ownPath)
+            : Type(
+                "first",
+                ownIsGroup ? "create_type_group" : "update_type_content",
+                "Station/" + ownPath
+            );
+        var later = Type("later", "delete_type_group", "Station/" + groupPath);
+        Record(
+            ledger,
+            first,
+            ownPath.StartsWith("Blocks", StringComparison.Ordinal) ? BlockTarget(ownPath)
+                : ownIsGroup ? TypeTarget("Runtime/" + ownPath, "TypeGroup")
+                : TypeTarget("Runtime/" + ownPath)
+        );
+        Record(ledger, later, TypeTarget("Runtime/" + groupPath, "TypeGroup"));
+
+        Assert.Equal(expected, Supersedes(ledger, first, later));
+    }
+
+    [Theory]
+    [InlineData("Types/Line/UDT", "Type", true)]
+    [InlineData("Types/Line/Child/UDT", "Type", true)]
+    [InlineData("Types/Line/Child", "TypeGroup", true)]
+    [InlineData("Types/Line", "TypeGroup", true)]
+    [InlineData("Types/Line2/UDT", "Type", false)]
+    [InlineData("Units/First/Types/Line/UDT", "Type", false)]
+    [InlineData("Blocks/Line/Motor", "Block", false)]
+    public void UncertainTypeGroupDeletionReachesPriorTypesAndGroupsBelowIt(
+        string priorPath,
+        string priorKind,
+        bool expected
+    )
+    {
+        var ledger = new PlcExecutionLedger();
+        var prior =
+            priorKind == "Block"
+                ? Block("prior", "update_block_logic", "Station/" + priorPath)
+                : Type("prior", "update_type_content", "Station/" + priorPath);
+        var uncertain = Type("delete", "delete_type_group", "Station/Types/Line");
+        Record(
+            ledger,
+            prior,
+            priorKind == "Block"
+                ? BlockTarget(priorPath)
+                : TypeTarget("Runtime/" + priorPath, priorKind)
+        );
+        ledger.Record(uncertain, uncertain, Uncertain());
+
+        Assert.Equal(expected, Supersedes(ledger, prior, uncertain));
+    }
+
+    [Fact]
+    public void UncertainTypeUpdateDoesNotReachAPriorTypeGroupOfTheSameName()
+    {
+        var ledger = new PlcExecutionLedger();
+        var group = Type("group", "create_type_group", "Station/Types/Line");
+        var uncertain = Type("update", "update_type_content", "Station/Types/Line");
+        Record(ledger, group, TypeTarget("Runtime/Types/Line", "TypeGroup"));
+        ledger.Record(uncertain, uncertain, Uncertain());
+
+        Assert.False(Supersedes(ledger, group, uncertain));
+    }
+
+    [Theory]
     [InlineData("Before", true)]
     [InlineData("Observed", true)]
     [InlineData("Requested", false)]
-    public void APartialRenameUsesOldAndObservedIdentityRatherThanUnachievedRequestedName(string laterName, bool expected)
+    public void APartialRenameUsesOldAndObservedIdentityRatherThanUnachievedRequestedName(
+        string laterName,
+        bool expected
+    )
     {
         var ledger = new PlcExecutionLedger();
         var rename = Member("rename", "update_tag", "Before", newName: "Requested");
         var later = Member("later", "delete_tag", laterName);
-        ledger.Record(rename, rename, Failed(MemberTarget("Observed"), PlcWriteMutationStates.Possible,
-            WorkerFailureCategories.PostconditionFailed));
+        ledger.Record(
+            rename,
+            rename,
+            Failed(
+                MemberTarget("Observed"),
+                PlcWriteMutationStates.Possible,
+                WorkerFailureCategories.PostconditionFailed
+            )
+        );
         Record(ledger, later, MemberTarget(laterName));
 
         Assert.True(ledger.MayHaveChanged(rename));
@@ -100,8 +196,15 @@ public sealed class PlcExecutionLedgerTests
         var first = Member("first", "create_tag", "Before");
         var rename = Member("rename", "update_tag", "Before", newName: "After");
         Record(ledger, first, MemberTarget("Before"));
-        ledger.Record(rename, rename, Failed(MemberTarget("After"), PlcWriteMutationStates.Possible,
-            WorkerFailureCategories.WorkerOperationFailed));
+        ledger.Record(
+            rename,
+            rename,
+            Failed(
+                MemberTarget("After"),
+                PlcWriteMutationStates.Possible,
+                WorkerFailureCategories.WorkerOperationFailed
+            )
+        );
 
         Assert.True(Supersedes(ledger, first, rename));
     }
@@ -109,7 +212,9 @@ public sealed class PlcExecutionLedgerTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void UncertainUnqualifiedBlockDispatchCanSupersedeMatchingNamesOnEitherPlc(bool hasEnvelope)
+    public void UncertainUnqualifiedBlockDispatchCanSupersedeMatchingNamesOnEitherPlc(
+        bool hasEnvelope
+    )
     {
         var ledger = new PlcExecutionLedger();
         var first = Block("first", "update_block_logic", "First/Blocks/Line/Motor");
@@ -117,11 +222,26 @@ public sealed class PlcExecutionLedgerTests
         var differentName = Block("different", "update_block_logic", "First/Blocks/Pump");
         var uncertain = Block("uncertain", "delete_block", "Motor");
         Record(ledger, first, BlockTarget("Blocks/Line/Motor", plc: "First", device: "DeviceOne"));
-        Record(ledger, second, BlockTarget("Blocks/Other/Motor", plc: "Second", device: "DeviceTwo"));
-        Record(ledger, differentName, BlockTarget("Blocks/Pump", plc: "First", device: "DeviceOne"));
-        var failure = WorkerCallResult.Fail(WorkerFailureCategories.WorkerCrashed, "Uncertain dispatch")
-            with { DispatchState = WorkerDispatchState.Sent,
-                PlcWriteExecution = hasEnvelope ? new() { MutationState = PlcWriteMutationStates.Possible } : null };
+        Record(
+            ledger,
+            second,
+            BlockTarget("Blocks/Other/Motor", plc: "Second", device: "DeviceTwo")
+        );
+        Record(
+            ledger,
+            differentName,
+            BlockTarget("Blocks/Pump", plc: "First", device: "DeviceOne")
+        );
+        var failure = WorkerCallResult.Fail(
+            WorkerFailureCategories.WorkerCrashed,
+            "Uncertain dispatch"
+        ) with
+        {
+            DispatchState = WorkerDispatchState.Sent,
+            PlcWriteExecution = hasEnvelope
+                ? new() { MutationState = PlcWriteMutationStates.Possible }
+                : null,
+        };
         ledger.Record(uncertain, uncertain, failure);
 
         Assert.True(Supersedes(ledger, first, uncertain));
@@ -140,8 +260,14 @@ public sealed class PlcExecutionLedgerTests
         var uncertain = Block("uncertain", "delete_block", "DeviceOne/Motor");
         Record(ledger, first, BlockTarget("Blocks/Motor", plc: "First", device: "DeviceOne"));
         Record(ledger, second, BlockTarget("Blocks/Motor", plc: "Second", device: "DeviceTwo"));
-        ledger.Record(uncertain, uncertain, WorkerCallResult.Fail(WorkerFailureCategories.WorkerTimeout, "Uncertain")
-            with { DispatchState = WorkerDispatchState.Unknown });
+        ledger.Record(
+            uncertain,
+            uncertain,
+            WorkerCallResult.Fail(WorkerFailureCategories.WorkerTimeout, "Uncertain") with
+            {
+                DispatchState = WorkerDispatchState.Unknown,
+            }
+        );
 
         Assert.True(Supersedes(ledger, first, uncertain));
         Assert.False(Supersedes(ledger, second, uncertain));
@@ -156,8 +282,18 @@ public sealed class PlcExecutionLedgerTests
         var first = Block("first", "update_block_logic", "Station/Blocks/Motor");
         var refused = Block("refused", "update_block_logic", "Runtime/Blocks/Motor");
         Record(ledger, first, BlockTarget("Blocks/Motor"));
-        ledger.Record(refused, refused, Failed(BlockTarget("Blocks/Motor"), PlcWriteMutationStates.None,
-            WorkerFailureCategories.StateChanged) with { DispatchState = sent ? WorkerDispatchState.Sent : WorkerDispatchState.NotSent });
+        ledger.Record(
+            refused,
+            refused,
+            Failed(
+                BlockTarget("Blocks/Motor"),
+                PlcWriteMutationStates.None,
+                WorkerFailureCategories.StateChanged
+            ) with
+            {
+                DispatchState = sent ? WorkerDispatchState.Sent : WorkerDispatchState.NotSent,
+            }
+        );
 
         Assert.False(ledger.MayHaveChanged(refused));
         Assert.False(Supersedes(ledger, first, refused));
@@ -169,8 +305,14 @@ public sealed class PlcExecutionLedgerTests
     {
         var ledger = new PlcExecutionLedger();
         var item = Block("refused", "delete_block", "Motor");
-        ledger.Record(item, item, WorkerCallResult.Fail(WorkerFailureCategories.BindingConflict, "Not sent")
-            with { DispatchState = WorkerDispatchState.NotSent });
+        ledger.Record(
+            item,
+            item,
+            WorkerCallResult.Fail(WorkerFailureCategories.BindingConflict, "Not sent") with
+            {
+                DispatchState = WorkerDispatchState.NotSent,
+            }
+        );
 
         Assert.False(ledger.MayHaveChanged(item));
         Assert.Empty(ledger.ObjectKeys(item, true));
@@ -182,10 +324,21 @@ public sealed class PlcExecutionLedgerTests
     {
         var ledger = new PlcExecutionLedger();
         var first = Block("first", "update_block_logic", "Station/Blocks/Motor");
-        var stoppedAfterSourceRegistration = Block("later", "update_block_logic", "Runtime/Blocks/Motor");
+        var stoppedAfterSourceRegistration = Block(
+            "later",
+            "update_block_logic",
+            "Runtime/Blocks/Motor"
+        );
         Record(ledger, first, BlockTarget("Blocks/Motor"));
-        ledger.Record(stoppedAfterSourceRegistration, stoppedAfterSourceRegistration,
-            Failed(BlockTarget("Blocks/Motor"), PlcWriteMutationStates.Possible, WorkerFailureCategories.StateChanged));
+        ledger.Record(
+            stoppedAfterSourceRegistration,
+            stoppedAfterSourceRegistration,
+            Failed(
+                BlockTarget("Blocks/Motor"),
+                PlcWriteMutationStates.Possible,
+                WorkerFailureCategories.StateChanged
+            )
+        );
 
         Assert.True(Supersedes(ledger, first, stoppedAfterSourceRegistration));
         Assert.Contains(stoppedAfterSourceRegistration, ledger.VerificationItems);
@@ -194,7 +347,10 @@ public sealed class PlcExecutionLedgerTests
     [Theory]
     [InlineData("update_block_logic", "Station/Blocks/Line/Motor")]
     [InlineData("patch_block_logic", "Runtime/Motor")]
-    public void ContentUpdatesRecognizeEarlierCreationsThroughOwnerAndPathAliases(string operation, string path)
+    public void ContentUpdatesRecognizeEarlierCreationsThroughOwnerAndPathAliases(
+        string operation,
+        string path
+    )
     {
         var ledger = new PlcExecutionLedger();
         var create = Block("create", "create_block", "Station/Blocks/Line/Motor");
@@ -202,7 +358,38 @@ public sealed class PlcExecutionLedgerTests
         Record(ledger, create, actual);
 
         Assert.Same(actual, ledger.EarlierCreatedBlock(Block("content", operation, path)));
-        Assert.Null(ledger.EarlierCreatedBlock(Block("other", operation, "Other/Blocks/Line/Motor")));
+        Assert.Null(
+            ledger.EarlierCreatedBlock(Block("other", operation, "Other/Blocks/Line/Motor"))
+        );
+    }
+
+    [Theory]
+    [InlineData("delete_type", "Station/Types/Group/UDT", true)]
+    [InlineData("delete_type", "Station/UDT", true)]
+    [InlineData("delete_type", "UDT", true)]
+    [InlineData("delete_type", "Other/UDT", false)]
+    [InlineData("delete_type", "Station/Types/Other/UDT", false)]
+    [InlineData("create_type", "Station/Types/Group/UDT", true)]
+    public void UncertainTypeWriteMatchesEarlierCanonicalTargets(
+        string operation,
+        string path,
+        bool matches
+    )
+    {
+        var ledger = new PlcExecutionLedger();
+        var create = Type("create", "create_type", "Runtime/Types/Group/UDT");
+        var uncertain = Type("uncertain", operation, path);
+        Record(ledger, create, TypeTarget("Runtime/Types/Group/UDT"));
+        ledger.Record(
+            uncertain,
+            uncertain,
+            WorkerCallResult.Fail(WorkerFailureCategories.WorkerTimeout, "Uncertain") with
+            {
+                DispatchState = WorkerDispatchState.Sent,
+            }
+        );
+
+        Assert.Equal(matches, Supersedes(ledger, create, uncertain));
     }
 
     [Fact]
@@ -213,8 +400,13 @@ public sealed class PlcExecutionLedgerTests
         var actual = BlockTarget("Blocks/Actual");
         Record(ledger, create, actual);
 
-        Assert.Same(actual, ledger.EarlierCreatedBlock(Block("actual", "patch_block_logic", "Runtime/Actual")));
-        Assert.Null(ledger.EarlierCreatedBlock(Block("requested", "patch_block_logic", "Station/Requested")));
+        Assert.Same(
+            actual,
+            ledger.EarlierCreatedBlock(Block("actual", "patch_block_logic", "Runtime/Actual"))
+        );
+        Assert.Null(
+            ledger.EarlierCreatedBlock(Block("requested", "patch_block_logic", "Station/Requested"))
+        );
     }
 
     [Fact]
@@ -222,10 +414,19 @@ public sealed class PlcExecutionLedgerTests
     {
         var ledger = new PlcExecutionLedger();
         var create = Block("create", "create_block", "Station/Blocks/Motor");
-        ledger.Record(create, create, Failed(BlockTarget("Blocks/Motor"), PlcWriteMutationStates.Possible,
-            WorkerFailureCategories.EngineeringRejected));
+        ledger.Record(
+            create,
+            create,
+            Failed(
+                BlockTarget("Blocks/Motor"),
+                PlcWriteMutationStates.Possible,
+                WorkerFailureCategories.EngineeringRejected
+            )
+        );
 
-        Assert.Null(ledger.EarlierCreatedBlock(Block("content", "patch_block_logic", "Runtime/Motor")));
+        Assert.Null(
+            ledger.EarlierCreatedBlock(Block("content", "patch_block_logic", "Runtime/Motor"))
+        );
     }
 
     [Fact]
@@ -261,7 +462,11 @@ public sealed class PlcExecutionLedgerTests
     [InlineData(null, "Motion", false)]
     [InlineData("Motion", null, false)]
     [InlineData("Motion", "SafetyUnit", false)]
-    public void TableDeletionCoversOnlyMembersOfTheSameSoftwareUnitOrRoot(string? memberUnit, string? tableUnit, bool expected)
+    public void TableDeletionCoversOnlyMembersOfTheSameSoftwareUnitOrRoot(
+        string? memberUnit,
+        string? tableUnit,
+        bool expected
+    )
     {
         var ledger = new PlcExecutionLedger();
         var member = InUnit(Member("member", "create_tag", "Motor"), memberUnit);
@@ -276,14 +481,23 @@ public sealed class PlcExecutionLedgerTests
     [InlineData("motion", true)]
     [InlineData(null, false)]
     [InlineData("SafetyUnit", false)]
-    public void UncertainTagDispatchReachesOnlyPriorTargetsOfItsRequestedUnit(string? requestedUnit, bool expected)
+    public void UncertainTagDispatchReachesOnlyPriorTargetsOfItsRequestedUnit(
+        string? requestedUnit,
+        bool expected
+    )
     {
         var ledger = new PlcExecutionLedger();
         var member = InUnit(Member("member", "create_tag", "Motor"), "Motion");
         var uncertain = InUnit(Member("uncertain", "delete_tag", "Motor"), requestedUnit);
         Record(ledger, member, InUnit(MemberTarget("Motor"), "Motion"));
-        ledger.Record(uncertain, uncertain, WorkerCallResult.Fail(WorkerFailureCategories.WorkerTimeout, "Uncertain")
-            with { DispatchState = WorkerDispatchState.Unknown });
+        ledger.Record(
+            uncertain,
+            uncertain,
+            WorkerCallResult.Fail(WorkerFailureCategories.WorkerTimeout, "Uncertain") with
+            {
+                DispatchState = WorkerDispatchState.Unknown,
+            }
+        );
 
         Assert.Equal(expected, Supersedes(ledger, member, uncertain));
     }
@@ -292,12 +506,21 @@ public sealed class PlcExecutionLedgerTests
     [InlineData("delete_software_unit", null, true)]
     [InlineData("update_software_unit", "Axes", true)]
     [InlineData("update_software_unit", null, false)]
-    public void UnitDeleteOrRenameSupersedesEveryEarlierItemInsideTheUnit(string operation, string? newName, bool expected)
+    public void UnitDeleteOrRenameSupersedesEveryEarlierItemInsideTheUnit(
+        string operation,
+        string? newName,
+        bool expected
+    )
     {
         var ledger = new PlcExecutionLedger();
         var block = Block("block", "update_block_logic", "Station/Units/Motion/Blocks/Axis");
         var tag = InUnit(Member("tag", "create_tag", "Start"), "Motion");
-        var relation = UnitItem("relation", "create_unit_relation", "Motion", related: "SafetyUnit");
+        var relation = UnitItem(
+            "relation",
+            "create_unit_relation",
+            "Motion",
+            related: "SafetyUnit"
+        );
         var later = UnitItem("later", operation, "motion", newName);
         Record(ledger, block, BlockTarget("Units/Motion/Blocks/Axis"));
         Record(ledger, tag, InUnit(MemberTarget("Start"), "Motion"));
@@ -351,21 +574,54 @@ public sealed class PlcExecutionLedgerTests
         var uncertain = UnitItem("uncertain", "delete_software_unit", "Motion");
         Record(ledger, inside, InUnit(MemberTarget("Start"), "Motion"));
         Record(ledger, outside, InUnit(MemberTarget("Start"), "Conveyor"));
-        ledger.Record(uncertain, uncertain, WorkerCallResult.Fail(WorkerFailureCategories.WorkerTimeout, "Uncertain")
-            with { DispatchState = WorkerDispatchState.Unknown });
+        ledger.Record(
+            uncertain,
+            uncertain,
+            WorkerCallResult.Fail(WorkerFailureCategories.WorkerTimeout, "Uncertain") with
+            {
+                DispatchState = WorkerDispatchState.Unknown,
+            }
+        );
 
         Assert.True(Supersedes(ledger, inside, uncertain));
         Assert.False(Supersedes(ledger, outside, uncertain));
     }
 
-    private static PlcOperationRequest UnitItem(string id, string operation, string unit, string? newName = null, string? related = null)
-        => new() { OperationId = id, Operation = operation, PlcName = "Station", UnitName = unit, NewName = newName, RelatedObject = related };
+    private static PlcOperationRequest UnitItem(
+        string id,
+        string operation,
+        string unit,
+        string? newName = null,
+        string? related = null
+    ) =>
+        new()
+        {
+            OperationId = id,
+            Operation = operation,
+            PlcName = "Station",
+            UnitName = unit,
+            NewName = newName,
+            RelatedObject = related,
+        };
 
-    private static PlcWriteExecutionTargetInfo UnitTarget(string name)
-        => new() { Kind = PlcNameRules.SoftwareUnit, DeviceName = "Station", PlcName = "Runtime", Name = name };
+    private static PlcWriteExecutionTargetInfo UnitTarget(string name) =>
+        new()
+        {
+            Kind = PlcNameRules.SoftwareUnit,
+            DeviceName = "Station",
+            PlcName = "Runtime",
+            Name = name,
+        };
 
-    private static PlcWriteExecutionTargetInfo RelationTarget(string unit, string related)
-        => new() { Kind = PlcNameRules.UnitRelation, DeviceName = "Station", PlcName = "Runtime", UnitName = unit, Name = related };
+    private static PlcWriteExecutionTargetInfo RelationTarget(string unit, string related) =>
+        new()
+        {
+            Kind = PlcNameRules.UnitRelation,
+            DeviceName = "Station",
+            PlcName = "Runtime",
+            UnitName = unit,
+            Name = related,
+        };
 
     private static PlcOperationRequest InUnit(PlcOperationRequest item, string? unit)
     {
@@ -373,7 +629,10 @@ public sealed class PlcExecutionLedgerTests
         return item;
     }
 
-    private static PlcWriteExecutionTargetInfo InUnit(PlcWriteExecutionTargetInfo target, string? unit)
+    private static PlcWriteExecutionTargetInfo InUnit(
+        PlcWriteExecutionTargetInfo target,
+        string? unit
+    )
     {
         target.UnitName = unit;
         return target;
@@ -387,8 +646,12 @@ public sealed class PlcExecutionLedgerTests
         var resolved = Block("patch", "update_block_logic", "Station/Blocks/Motor");
         resolved = new PlcOperationRequest
         {
-            OperationId = resolved.OperationId, Operation = resolved.Operation, BlockPath = resolved.BlockPath,
-            Format = "source", Content = "complete resolved source", ExpectedContentHash = "source:sha256:" + new string('a', 64),
+            OperationId = resolved.OperationId,
+            Operation = resolved.Operation,
+            BlockPath = resolved.BlockPath,
+            Format = "source",
+            Content = "complete resolved source",
+            ExpectedContentHash = "source:sha256:" + new string('a', 64),
         };
         ledger.Record(patch, resolved, Success(BlockTarget("Blocks/Motor")));
 
@@ -408,8 +671,15 @@ public sealed class PlcExecutionLedgerTests
         var earlier = Member("earlier", "update_tag", "Occupied");
         var ignoredRename = Member("rename", "update_tag", "Start", newName: "Occupied");
         Record(ledger, earlier, MemberTarget("Occupied"));
-        ledger.Record(ignoredRename, ignoredRename,
-            Failed(MemberTarget("Start"), PlcWriteMutationStates.Possible, WorkerFailureCategories.PostconditionFailed));
+        ledger.Record(
+            ignoredRename,
+            ignoredRename,
+            Failed(
+                MemberTarget("Start"),
+                PlcWriteMutationStates.Possible,
+                WorkerFailureCategories.PostconditionFailed
+            )
+        );
 
         Assert.True(ledger.MayHaveChanged(ignoredRename));
         Assert.False(Supersedes(ledger, earlier, ignoredRename));
@@ -435,7 +705,9 @@ public sealed class PlcExecutionLedgerTests
     [Theory]
     [InlineData("Start")]
     [InlineData("Occupied")]
-    public void UncertainRenameCanReachOldOrRequestedTagsWithoutCrossingConstantKind(string priorName)
+    public void UncertainRenameCanReachOldOrRequestedTagsWithoutCrossingConstantKind(
+        string priorName
+    )
     {
         var ledger = new PlcExecutionLedger();
         var tag = Member("tag", "create_tag", priorName);
@@ -443,12 +715,22 @@ public sealed class PlcExecutionLedgerTests
         var uncertainRename = Member("rename", "update_tag", "Start", newName: "Occupied");
         Record(ledger, tag, MemberTarget(priorName));
         Record(ledger, constant, MemberTarget(priorName, "UserConstant"));
-        ledger.Record(uncertainRename, uncertainRename,
-            WorkerCallResult.Fail(WorkerFailureCategories.WorkerTimeout, "No target identity returned") with
+        ledger.Record(
+            uncertainRename,
+            uncertainRename,
+            WorkerCallResult.Fail(
+                WorkerFailureCategories.WorkerTimeout,
+                "No target identity returned"
+            ) with
             {
                 DispatchState = WorkerDispatchState.Sent,
-                PlcWriteExecution = new PlcWriteExecutionInfo { Target = null, MutationState = PlcWriteMutationStates.Possible },
-            });
+                PlcWriteExecution = new PlcWriteExecutionInfo
+                {
+                    Target = null,
+                    MutationState = PlcWriteMutationStates.Possible,
+                },
+            }
+        );
 
         Assert.True(ledger.MayHaveChanged(uncertainRename));
         Assert.True(Supersedes(ledger, tag, uncertainRename));
@@ -457,32 +739,136 @@ public sealed class PlcExecutionLedgerTests
         Assert.Contains(uncertainRename, ledger.VerificationItems);
     }
 
-    private static bool Supersedes(PlcExecutionLedger ledger, PlcOperationRequest earlier, PlcOperationRequest later)
-        => ledger.MayHaveChanged(later) && ledger.ObjectKeys(later, asLater: true)
-            .Any(laterKey => ledger.ObjectKeys(earlier, asLater: false)
-                .Any(ownKey => ownKey == laterKey || ownKey.StartsWith(laterKey + "\n", StringComparison.Ordinal)));
+    private static bool Supersedes(
+        PlcExecutionLedger ledger,
+        PlcOperationRequest earlier,
+        PlcOperationRequest later
+    ) =>
+        ledger.MayHaveChanged(later)
+        && ledger
+            .ObjectKeys(later, asLater: true)
+            .Any(laterKey =>
+                ledger
+                    .ObjectKeys(earlier, asLater: false)
+                    .Any(ownKey =>
+                        ownKey == laterKey
+                        || ownKey.StartsWith(laterKey + "\n", StringComparison.Ordinal)
+                    )
+            );
 
-    private static PlcOperationRequest Block(string id, string operation, string path)
-        => new() { OperationId = id, Operation = operation, BlockPath = path };
+    private static PlcOperationRequest Block(string id, string operation, string path) =>
+        new()
+        {
+            OperationId = id,
+            Operation = operation,
+            BlockPath = path,
+        };
 
-    private static PlcOperationRequest Member(string id, string operation, string? name, string? newName = null, string folder = "/")
-        => new() { OperationId = id, Operation = operation, PlcName = "Station", FolderPath = folder,
-            TableName = "Signals", Name = name, NewName = newName };
+    private static PlcOperationRequest Type(string id, string operation, string path) =>
+        new()
+        {
+            OperationId = id,
+            Operation = operation,
+            TypePath = path,
+        };
 
-    private static PlcWriteExecutionTargetInfo BlockTarget(string path, string kind = "Block", string plc = "Runtime", string device = "Station")
-        => new() { Kind = kind, DeviceName = device, PlcName = plc, Name = path.Split('/')[^1], BlockPath = plc + "/" + path };
+    private static PlcWriteExecutionTargetInfo TypeTarget(string path, string kind = "Type") =>
+        new()
+        {
+            Kind = kind,
+            DeviceName = "Station",
+            PlcName = "Runtime",
+            Name = path.Split('/')[^1],
+            TypePath = path,
+        };
 
-    private static PlcWriteExecutionTargetInfo MemberTarget(string? name, string kind = "Tag", string folder = "/")
-        => new() { Kind = kind, DeviceName = "Station", PlcName = "Runtime", FolderPath = folder, TableName = "Signals", Name = name };
+    private static PlcOperationRequest Member(
+        string id,
+        string operation,
+        string? name,
+        string? newName = null,
+        string folder = "/"
+    ) =>
+        new()
+        {
+            OperationId = id,
+            Operation = operation,
+            PlcName = "Station",
+            FolderPath = folder,
+            TableName = "Signals",
+            Name = name,
+            NewName = newName,
+        };
 
-    private static void Record(PlcExecutionLedger ledger, PlcOperationRequest item, PlcWriteExecutionTargetInfo target)
-        => ledger.Record(item, item, Success(target));
+    private static PlcWriteExecutionTargetInfo BlockTarget(
+        string path,
+        string kind = "Block",
+        string plc = "Runtime",
+        string device = "Station"
+    ) =>
+        new()
+        {
+            Kind = kind,
+            DeviceName = device,
+            PlcName = plc,
+            Name = path.Split('/')[^1],
+            BlockPath = plc + "/" + path,
+        };
 
-    private static WorkerCallResult Success(PlcWriteExecutionTargetInfo target)
-        => WorkerCallResult.Ok("unused typed result") with { DispatchState = WorkerDispatchState.Sent,
-            PlcWriteExecution = new() { Target = target, MutationState = PlcWriteMutationStates.Possible } };
+    private static PlcWriteExecutionTargetInfo MemberTarget(
+        string? name,
+        string kind = "Tag",
+        string folder = "/"
+    ) =>
+        new()
+        {
+            Kind = kind,
+            DeviceName = "Station",
+            PlcName = "Runtime",
+            FolderPath = folder,
+            TableName = "Signals",
+            Name = name,
+        };
 
-    private static WorkerCallResult Failed(PlcWriteExecutionTargetInfo target, string state, string category)
-        => WorkerCallResult.Fail(category, "Scripted execution failure") with { DispatchState = WorkerDispatchState.Sent,
-            PlcWriteExecution = new() { Target = target, MutationState = state } };
+    private static void Record(
+        PlcExecutionLedger ledger,
+        PlcOperationRequest item,
+        PlcWriteExecutionTargetInfo target
+    ) => ledger.Record(item, item, Success(target));
+
+    private static WorkerCallResult Uncertain() =>
+        WorkerCallResult.Fail(
+            WorkerFailureCategories.WorkerTimeout,
+            "No target identity returned"
+        ) with
+        {
+            DispatchState = WorkerDispatchState.Sent,
+            PlcWriteExecution = new PlcWriteExecutionInfo
+            {
+                Target = null,
+                MutationState = PlcWriteMutationStates.Possible,
+            },
+        };
+
+    private static WorkerCallResult Success(PlcWriteExecutionTargetInfo target) =>
+        WorkerCallResult.Ok("unused typed result") with
+        {
+            DispatchState = WorkerDispatchState.Sent,
+            PlcWriteExecution = new()
+            {
+                Target = target,
+                MutationState = PlcWriteMutationStates.Possible,
+            },
+        };
+
+    private static WorkerCallResult Failed(
+        PlcWriteExecutionTargetInfo target,
+        string state,
+        string category
+    ) =>
+        WorkerCallResult.Fail(category, "Scripted execution failure") with
+        {
+            DispatchState = WorkerDispatchState.Sent,
+            PlcWriteExecution = new() { Target = target, MutationState = state },
+        };
 }

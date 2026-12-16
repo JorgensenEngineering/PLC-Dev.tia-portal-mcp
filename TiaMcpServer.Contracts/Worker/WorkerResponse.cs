@@ -1,10 +1,10 @@
-using TiaMcpServer.Contracts.Hmi;
-using TiaMcpServer.Contracts.Network;
 using System.Text.Json.Serialization;
 using TiaMcpServer.Contracts.Block;
-using TiaMcpServer.Contracts.Vci;
+using TiaMcpServer.Contracts.Hmi;
 using TiaMcpServer.Contracts.Library;
+using TiaMcpServer.Contracts.Network;
 using TiaMcpServer.Contracts.Plc;
+using TiaMcpServer.Contracts.Vci;
 
 namespace TiaMcpServer.Contracts.Worker;
 
@@ -41,7 +41,7 @@ public class WorkerResponse
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NetworkWriteExecutionInfo? NetworkWriteExecution { get; set; }
 
-    /// <summary>Typed evidence for update_block_logic; omitted for unrelated methods.</summary>
+    /// <summary>Typed evidence for update_block_logic and update_type_content; omitted for unrelated methods.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BlockImportOutcomeInfo? BlockImportOutcome { get; set; }
 

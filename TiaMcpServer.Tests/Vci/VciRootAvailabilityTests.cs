@@ -14,8 +14,14 @@ public sealed class VciRootAvailabilityTests
     [InlineData(@"relative\Ws", null)]
     [InlineData(@"Z:", null)]
     [InlineData(null, null)]
-    public void UnavailableDrive_ClassifiesOnlyMissingDriveLetterRoots(string? root, string? expected)
-        => Assert.Equal(expected, VciRootAvailability.UnavailableDrive(root, drive => drive == @"C:\"));
+    public void UnavailableDrive_ClassifiesOnlyMissingDriveLetterRoots(
+        string? root,
+        string? expected
+    ) =>
+        Assert.Equal(
+            expected,
+            VciRootAvailability.UnavailableDrive(root, drive => drive == @"C:\")
+        );
 
     [Fact]
     public void Messages_NameTheDriveAndTheRemedy()

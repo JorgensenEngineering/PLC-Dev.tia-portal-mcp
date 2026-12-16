@@ -4,19 +4,28 @@ using TiaMcpServer.Contracts.Block;
 using TiaMcpServer.Contracts.Json;
 using TiaMcpServer.Contracts.Worker;
 using TiaMcpServer.Tests.Project;
+using TiaMcpServer.Tests.TestSupport;
 using TiaMcpServer.Tools;
 using TiaMcpServer.Worker;
 using Xunit;
-using TiaMcpServer.Tests.TestSupport;
 
 namespace TiaMcpServer.Tests.Tools;
 
 public sealed class StandaloneCompileContractTests
 {
-    private static CompileCheckReport Report() => new()
-    {
-        Plcs = [new() { PlcName = "PLC_1", State = "Success", Messages = [new() { Severity = "Information" }] }]
-    };
+    private static CompileCheckReport Report() =>
+        new()
+        {
+            Plcs =
+            [
+                new()
+                {
+                    PlcName = "PLC_1",
+                    State = "Success",
+                    Messages = [new() { Severity = "Information" }],
+                },
+            ],
+        };
 
     [Theory]
     [InlineData("missing")]
@@ -49,47 +58,108 @@ public sealed class StandaloneCompileContractTests
     [InlineData("unitWithBlockPath")]
     public void InvalidCompilePayload_IsFixedProtocolFailure(string variant)
     {
-        var node = JsonSerializer.SerializeToNode(Report(), WorkerJson.ExplicitNullPayload)!.AsObject();
+        var node = JsonSerializer
+            .SerializeToNode(Report(), WorkerJson.ExplicitNullPayload)!
+            .AsObject();
         var plc = node["plcs"]![0]!;
         switch (variant)
         {
-            case "missing": node.Remove("blockPath"); break;
-            case "extra": node["PRIVATE_COMPILER_MARKER"] = true; break;
-            case "nestedMissing": plc.AsObject().Remove("deviceName"); break;
-            case "wrongCase": node["Scope"] = "plc"; node.Remove("scope"); break;
-            case "nullPlcs": node["plcs"] = null; break;
-            case "emptyPlcs": node["plcs"] = new JsonArray(); break;
-            case "nullPlc": node["plcs"]![0] = null; break;
-            case "nullMessages": plc["messages"] = null; break;
-            case "nullMessage": plc["messages"]![0] = null; break;
-            case "nullNotes": plc["diagnosticNotes"] = null; break;
-            case "nullNote": plc["diagnosticNotes"] = new JsonArray((JsonNode?)null); break;
-            case "nullDescription": plc["messages"]![0]!["description"] = null; break;
-            case "unknownSeverity": plc["messages"]![0]!["severity"] = "PRIVATE_COMPILER_MARKER"; break;
-            case "emptyState": plc["state"] = ""; break;
-            case "emptyPlcName": plc["plcName"] = ""; break;
-            case "negativeCount": plc["errorCount"] = -1; break;
-            case "wrongTotals": node["totalWarningCount"] = 1; break;
-            case "successWithErrors": plc["errorCount"] = 1; node["totalErrorCount"] = 1; break;
-            case "wrongOverallState": node["overallState"] = "Warning"; break;
-            case "wrongScope": node["scope"] = "PRIVATE_COMPILER_MARKER"; break;
-            case "plcWithBlockPath": node["blockPath"] = "Main"; break;
-            case "blockWithoutPath": node["scope"] = "block"; break;
-            case "plcWithUnitName": node["unitName"] = "Motion"; break;
-            case "unitWithoutName": node["scope"] = "unit"; break;
-            case "unitWithBlockPath": node["scope"] = "unit"; node["unitName"] = "Motion"; node["blockPath"] = "Main"; break;
+            case "missing":
+                node.Remove("blockPath");
+                break;
+            case "extra":
+                node["PRIVATE_COMPILER_MARKER"] = true;
+                break;
+            case "nestedMissing":
+                plc.AsObject().Remove("deviceName");
+                break;
+            case "wrongCase":
+                node["Scope"] = "plc";
+                node.Remove("scope");
+                break;
+            case "nullPlcs":
+                node["plcs"] = null;
+                break;
+            case "emptyPlcs":
+                node["plcs"] = new JsonArray();
+                break;
+            case "nullPlc":
+                node["plcs"]![0] = null;
+                break;
+            case "nullMessages":
+                plc["messages"] = null;
+                break;
+            case "nullMessage":
+                plc["messages"]![0] = null;
+                break;
+            case "nullNotes":
+                plc["diagnosticNotes"] = null;
+                break;
+            case "nullNote":
+                plc["diagnosticNotes"] = new JsonArray((JsonNode?)null);
+                break;
+            case "nullDescription":
+                plc["messages"]![0]!["description"] = null;
+                break;
+            case "unknownSeverity":
+                plc["messages"]![0]!["severity"] = "PRIVATE_COMPILER_MARKER";
+                break;
+            case "emptyState":
+                plc["state"] = "";
+                break;
+            case "emptyPlcName":
+                plc["plcName"] = "";
+                break;
+            case "negativeCount":
+                plc["errorCount"] = -1;
+                break;
+            case "wrongTotals":
+                node["totalWarningCount"] = 1;
+                break;
+            case "successWithErrors":
+                plc["errorCount"] = 1;
+                node["totalErrorCount"] = 1;
+                break;
+            case "wrongOverallState":
+                node["overallState"] = "Warning";
+                break;
+            case "wrongScope":
+                node["scope"] = "PRIVATE_COMPILER_MARKER";
+                break;
+            case "plcWithBlockPath":
+                node["blockPath"] = "Main";
+                break;
+            case "blockWithoutPath":
+                node["scope"] = "block";
+                break;
+            case "plcWithUnitName":
+                node["unitName"] = "Motion";
+                break;
+            case "unitWithoutName":
+                node["scope"] = "unit";
+                break;
+            case "unitWithBlockPath":
+                node["scope"] = "unit";
+                node["unitName"] = "Motion";
+                node["blockPath"] = "Main";
+                break;
         }
         var text = variant switch
         {
-            "rootNull" => "null", "rootString" => "\"PRIVATE_COMPILER_MARKER\"",
-            "duplicate" => node.ToJsonString().Insert(1, "\"scope\":\"plc\","), _ => node.ToJsonString()
+            "rootNull" => "null",
+            "rootString" => "\"PRIVATE_COMPILER_MARKER\"",
+            "duplicate" => node.ToJsonString().Insert(1, "\"scope\":\"plc\","),
+            _ => node.ToJsonString(),
         };
         var outcome = StandalonePayloadContract.DecodeCompile(WorkerCallResult.Ok(text));
         Assert.Equal("failed", outcome.Status);
         Assert.Null(outcome.Value);
         Assert.Null(outcome.Omission);
         Assert.Equal("protocol_error", outcome.Failure!.Category);
-        Assert.Equal("The worker payload did not match the declared standalone result contract.", outcome.Failure.Message);
+        Assert.Equal(
+            "The worker payload did not match the declared standalone result contract.",
+            outcome.Failure.Message
+        );
     }
 
     [Fact]
@@ -99,7 +169,9 @@ public sealed class StandaloneCompileContractTests
         report.Scope = "unit";
         report.UnitName = "SafetyUnit";
 
-        var outcome = StandalonePayloadContract.DecodeCompile(WorkerCallResult.Ok(WorkerJson.SerializePayload(report)));
+        var outcome = StandalonePayloadContract.DecodeCompile(
+            WorkerCallResult.Ok(WorkerJson.SerializePayload(report))
+        );
 
         Assert.Equal("succeeded", outcome.Status);
         Assert.Equal("SafetyUnit", outcome.Value!.UnitName);
@@ -112,15 +184,25 @@ public sealed class StandaloneCompileContractTests
         report.OverallState = report.Plcs[0].State = "Error";
         report.TotalErrorCount = report.Plcs[0].ErrorCount = 900;
         report.Plcs[0].Messages = [];
-        report.Plcs[0].DiagnosticNotes = ["Some compiler diagnostics were omitted or shortened because a report limit was reached or a detail could not be read."];
-        var outcome = StandalonePayloadContract.DecodeCompile(WorkerCallResult.Ok(WorkerJson.SerializePayload(report)));
-        var root = CanonicalToolDocument.Read(StructuredStandaloneResult.Create("compile_check", outcome, ["worker warning"]));
+        report.Plcs[0].DiagnosticNotes =
+        [
+            "Some compiler diagnostics were omitted or shortened because a report limit was reached or a detail could not be read.",
+        ];
+        var outcome = StandalonePayloadContract.DecodeCompile(
+            WorkerCallResult.Ok(WorkerJson.SerializePayload(report))
+        );
+        var root = CanonicalToolDocument.Read(
+            StructuredStandaloneResult.Create("compile_check", outcome, ["worker warning"])
+        );
         Assert.Equal("failed", outcome.Status);
         Assert.Null(outcome.Failure);
         var value = root.GetProperty("result").GetProperty("value");
         Assert.Equal(900, value.GetProperty("totalErrorCount").GetInt32());
         Assert.Equal(0, value.GetProperty("plcs")[0].GetProperty("messages").GetArrayLength());
-        Assert.Contains("omitted", value.GetProperty("plcs")[0].GetProperty("diagnosticNotes")[0].GetString());
+        Assert.Contains(
+            "omitted",
+            value.GetProperty("plcs")[0].GetProperty("diagnosticNotes")[0].GetString()
+        );
         Assert.Equal("worker warning", root.GetProperty("warnings")[0].GetString());
     }
 
@@ -133,9 +215,12 @@ public sealed class StandaloneCompileContractTests
     public void BlockScope_UnknownOrUnavailableStatesAreNotPassingReports(string state, bool passed)
     {
         var report = Report();
-        report.Scope = "block"; report.BlockPath = "Main";
+        report.Scope = "block";
+        report.BlockPath = "Main";
         report.OverallState = report.Plcs[0].State = state;
-        var outcome = StandalonePayloadContract.DecodeCompile(WorkerCallResult.Ok(WorkerJson.SerializePayload(report)));
+        var outcome = StandalonePayloadContract.DecodeCompile(
+            WorkerCallResult.Ok(WorkerJson.SerializePayload(report))
+        );
         Assert.Equal(passed ? "succeeded" : "failed", outcome.Status);
         Assert.NotNull(outcome.Value);
         Assert.Null(outcome.Failure);
@@ -144,8 +229,15 @@ public sealed class StandaloneCompileContractTests
     [Fact]
     public void FailedWorkerEnvelope_DoesNotDecodePayloadOrLoseWarnings()
     {
-        var worker = WorkerCallResult.Fail(WorkerFailureCategories.WorkerTimeout, "Compilation outcome is unknown.", ["inspect before retry"])
-            with { Payload = "PRIVATE_COMPILER_MARKER", DispatchState = WorkerDispatchState.Unknown };
+        var worker = WorkerCallResult.Fail(
+            WorkerFailureCategories.WorkerTimeout,
+            "Compilation outcome is unknown.",
+            ["inspect before retry"]
+        ) with
+        {
+            Payload = "PRIVATE_COMPILER_MARKER",
+            DispatchState = WorkerDispatchState.Unknown,
+        };
         var outcome = StandalonePayloadContract.DecodeCompile(worker);
         var response = StructuredStandaloneResult.Create("compile_check", outcome, worker.Warnings);
         var root = CanonicalToolDocument.Read(response);

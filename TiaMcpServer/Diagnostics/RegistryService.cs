@@ -6,7 +6,12 @@ public sealed class RegistryService : IRegistryService
 {
     public static readonly RegistryService Instance = new();
 
-    public string? GetStringValue(RegistryHive hive, RegistryView view, string subKey, string valueName)
+    public string? GetStringValue(
+        RegistryHive hive,
+        RegistryView view,
+        string subKey,
+        string valueName
+    )
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -37,7 +42,7 @@ public sealed class RegistryService : IRegistryService
         {
             int i => i,
             long l when l >= int.MinValue && l <= int.MaxValue => (int)l,
-            _ => null
+            _ => null,
         };
     }
 
@@ -51,5 +56,17 @@ public sealed class RegistryService : IRegistryService
         using var baseKey = RegistryKey.OpenBaseKey(hive, view);
         using var key = baseKey.OpenSubKey(subKey);
         return key is not null;
+    }
+
+    public IReadOnlyList<string> GetSubKeyNames(RegistryHive hive, RegistryView view, string subKey)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return Array.Empty<string>();
+        }
+
+        using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+        using var key = baseKey.OpenSubKey(subKey);
+        return key?.GetSubKeyNames() ?? Array.Empty<string>();
     }
 }

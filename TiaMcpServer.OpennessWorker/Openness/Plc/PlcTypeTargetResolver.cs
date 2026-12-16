@@ -8,6 +8,7 @@ using TiaMcpServer.Contracts.Worker;
 using TiaMcpServer.OpennessWorker.Worker;
 
 namespace TiaMcpServer.OpennessWorker.Openness.Plc;
+
 /// <summary>
 /// Resolves a <see cref="PlcTypeAddress"/> to a live type group and (optionally) the type itself.
 /// Deliberately a mirror of <see cref="BlockTargetResolver"/>: same deterministic walk, same fuzzy
@@ -24,38 +25,71 @@ namespace TiaMcpServer.OpennessWorker.Openness.Plc;
 /// </summary>
 internal static class PlcTypeTargetResolver
 {
-    public static ResolvedTypeTarget ResolveForExport(ProjectBase project, PlcTypeAddress address)
+    public static ResolvedTypeTarget ResolveForExport(
+        ProjectBase project,
+        PlcTypeAddress address,
+        bool includeCanonicalIdentity = false
+    )
     {
         var resolvedPlc = PlcSoftwareLocator.FindUnique(project, address.PlcName);
         var plcSoftware = resolvedPlc.Software;
-        var canonicalPlcName = PlcWriteExecutionScope.IsEnabled ? plcSoftware.Name : null;
+        var canonicalPlcName =
+            includeCanonicalIdentity || PlcWriteExecutionScope.IsEnabled ? plcSoftware.Name : null;
 
         if (address.IsDeterministic)
         {
             var owner = ResolveDeterministicOwner(plcSoftware, address, canonicalPlcName);
             var path = ResolveTypeGroupPath(owner.RootTypeGroup, address.FolderPath);
             var type = path.Group.Types.Find(address.TypeName)
-                ?? throw new WorkerOperationException(WorkerFailureCategories.TargetNotFound, $"PLC data type '{address.TypeName}' was not found at '{address.ToDisplayPath()}'.");
+                ?? throw new WorkerOperationException(
+                    WorkerFailureCategories.TargetNotFound,
+                    $"PLC data type '{address.TypeName}' was not found at '{address.ToDisplayPath()}'."
+                );
 
-            return new ResolvedTypeTarget(owner.ExternalSourceGroup, path.Group, type, address.TypeName,
-                resolvedPlc.DeviceName, canonicalPlcName, CanonicalGroupPath(owner.RootTypesPath, path.FolderNames));
+            return new ResolvedTypeTarget(
+                owner.ExternalSourceGroup,
+                path.Group,
+                type,
+                address.TypeName,
+                resolvedPlc.DeviceName,
+                canonicalPlcName,
+                CanonicalGroupPath(owner.RootTypesPath, path.FolderNames),
+                path.FolderNames,
+                owner.IsSoftwareUnit,
+                scopeTypeGroup: owner.RootTypeGroup
+            );
         }
 
-        var matches = FindLegacyMatches(plcSoftware, address.TypeName, resolvedPlc.DeviceName, canonicalPlcName);
+        var matches = FindLegacyMatches(
+            plcSoftware,
+            address.TypeName,
+            resolvedPlc.DeviceName,
+            canonicalPlcName
+        );
         if (matches.Count == 0)
         {
-            throw new WorkerOperationException(WorkerFailureCategories.TargetNotFound, $"PLC data type '{address.TypeName}' not found.");
+            throw new WorkerOperationException(
+                WorkerFailureCategories.TargetNotFound,
+                $"PLC data type '{address.TypeName}' not found."
+            );
         }
 
         if (matches.Count > 1)
         {
-            throw new WorkerOperationException(WorkerFailureCategories.TargetAmbiguous, AmbiguousPathMessage(address.TypeName));
+            throw new WorkerOperationException(
+                WorkerFailureCategories.TargetAmbiguous,
+                AmbiguousPathMessage(address.TypeName)
+            );
         }
 
         return matches[0];
     }
 
-    public static ResolvedTypeTarget ResolveForImport(ProjectBase project, PlcTypeAddress address)
+    public static ResolvedTypeTarget ResolveForImport(
+        ProjectBase project,
+        PlcTypeAddress address,
+        bool resolveExisting = true
+    )
     {
         var resolvedPlc = PlcSoftwareLocator.FindUnique(project, address.PlcName);
         var plcSoftware = resolvedPlc.Software;
@@ -65,26 +99,84 @@ internal static class PlcTypeTargetResolver
         {
             var owner = ResolveDeterministicOwner(plcSoftware, address, canonicalPlcName);
             var path = ResolveTypeGroupPath(owner.RootTypeGroup, address.FolderPath);
-            var existing = path.Group.Types.Find(address.TypeName);
+            var existing = resolveExisting ? path.Group.Types.Find(address.TypeName) : null;
 
-            return new ResolvedTypeTarget(owner.ExternalSourceGroup, path.Group, existing, address.TypeName,
-                resolvedPlc.DeviceName, canonicalPlcName, CanonicalGroupPath(owner.RootTypesPath, path.FolderNames));
+            return new ResolvedTypeTarget(
+                owner.ExternalSourceGroup,
+                path.Group,
+                existing,
+                address.TypeName,
+                resolvedPlc.DeviceName,
+                canonicalPlcName,
+                CanonicalGroupPath(owner.RootTypesPath, path.FolderNames),
+                path.FolderNames,
+                owner.IsSoftwareUnit,
+                scopeTypeGroup: owner.RootTypeGroup
+            );
         }
 
         // No root-group fallback: a name that matches nothing is not a place to import into.
-        var matches = FindLegacyMatches(plcSoftware, address.TypeName, resolvedPlc.DeviceName, canonicalPlcName);
+        var matches = FindLegacyMatches(
+            plcSoftware,
+            address.TypeName,
+            resolvedPlc.DeviceName,
+            canonicalPlcName
+        );
         if (matches.Count > 1)
         {
             throw new WorkerOperationException(
                 WorkerFailureCategories.TargetAmbiguous,
-                AmbiguousPathMessage(address.TypeName));
+                AmbiguousPathMessage(address.TypeName)
+            );
         }
 
         return matches.Count == 1
             ? matches[0]
             : throw new WorkerOperationException(
                 WorkerFailureCategories.TargetNotFound,
-                $"PLC data type '{address.TypeName}' was not found.");
+                $"PLC data type '{address.TypeName}' was not found."
+            );
+    }
+
+    /// <summary>
+    /// Resolves the parent a type-group path names: the deterministic folder path below the PLC's
+    /// or a unit's type root, or the PLC's type root for the two-segment 'PLC/Name'. A bare name is
+    /// not accepted. <see cref="ResolvedTypeGroupParent.CanonicalPath"/> is null unless execution
+    /// evidence is captured.
+    /// </summary>
+    public static ResolvedTypeGroupParent ResolveGroupParent(
+        ProjectBase project,
+        PlcTypeAddress address
+    )
+    {
+        if (address.PlcName is null)
+        {
+            throw new WorkerOperationException(
+                WorkerFailureCategories.ValidationError,
+                "The type path must name the PLC: use 'PLC/Name' for the PLC root type group or "
+                    + "'PLC/Types/.../Name' for a folder."
+            );
+        }
+
+        var resolvedPlc = PlcSoftwareLocator.FindUnique(project, address.PlcName);
+        var plcSoftware = resolvedPlc.Software;
+        var canonicalPlcName = PlcWriteExecutionScope.IsEnabled ? plcSoftware.Name : null;
+        var owner = address.IsDeterministic
+            ? ResolveDeterministicOwner(plcSoftware, address, canonicalPlcName)
+            : new TypeOwner(
+                plcSoftware.TypeGroup,
+                plcSoftware.ExternalSourceGroup,
+                canonicalPlcName is null ? null : canonicalPlcName + "/Types",
+                isSoftwareUnit: false
+            );
+        var path = ResolveTypeGroupPath(owner.RootTypeGroup, address.FolderPath);
+
+        return new ResolvedTypeGroupParent(
+            path.Group,
+            resolvedPlc.DeviceName,
+            plcSoftware.Name,
+            CanonicalGroupPath(owner.RootTypesPath, path.FolderNames)
+        );
     }
 
     private static string AmbiguousPathMessage(string typeName)
@@ -92,24 +184,40 @@ internal static class PlcTypeTargetResolver
         return $"PLC data type '{typeName}' is ambiguous. Use the deterministic Path from browse_project_tree, for example 'PLC/Types/.../Type' or 'PLC/Units/Unit/Types/.../Type'.";
     }
 
-    private static TypeOwner ResolveDeterministicOwner(PlcSoftware plcSoftware, PlcTypeAddress address, string? canonicalPlcName)
+    private static TypeOwner ResolveDeterministicOwner(
+        PlcSoftware plcSoftware,
+        PlcTypeAddress address,
+        string? canonicalPlcName
+    )
     {
         if (!address.UsesSoftwareUnit)
         {
-            return new TypeOwner(plcSoftware.TypeGroup, plcSoftware.ExternalSourceGroup,
-                canonicalPlcName is null ? null : canonicalPlcName + "/Types");
+            return new TypeOwner(
+                plcSoftware.TypeGroup,
+                plcSoftware.ExternalSourceGroup,
+                canonicalPlcName is null ? null : canonicalPlcName + "/Types",
+                isSoftwareUnit: false
+            );
         }
 
         var unit = SoftwareUnitLocator.Find(plcSoftware, address.UnitName!).Unit;
-        return new TypeOwner(unit.TypeGroup, unit.ExternalSourceGroup,
-            canonicalPlcName is null ? null : canonicalPlcName + "/Units/" + unit.Name + "/Types");
+        return new TypeOwner(
+            unit.TypeGroup,
+            unit.ExternalSourceGroup,
+            canonicalPlcName is null ? null : canonicalPlcName + "/Units/" + unit.Name + "/Types",
+            isSoftwareUnit: true
+        );
     }
 
-    internal static PlcTypeGroup FindTypeGroup(PlcTypeGroup rootGroup, IReadOnlyList<string> folderPath)
-        => ResolveTypeGroupPath(rootGroup, folderPath).Group;
+    internal static PlcTypeGroup FindTypeGroup(
+        PlcTypeGroup rootGroup,
+        IReadOnlyList<string> folderPath
+    ) => ResolveTypeGroupPath(rootGroup, folderPath).Group;
 
     private static (PlcTypeGroup Group, IReadOnlyList<string> FolderNames) ResolveTypeGroupPath(
-        PlcTypeGroup rootGroup, IReadOnlyList<string> folderPath)
+        PlcTypeGroup rootGroup,
+        IReadOnlyList<string> folderPath
+    )
     {
         PlcTypeGroup current = rootGroup;
         var folderNames = new List<string>(folderPath.Count);
@@ -128,21 +236,36 @@ internal static class PlcTypeTargetResolver
                 }
             }
 
-            current = next ?? throw new WorkerOperationException(WorkerFailureCategories.TargetNotFound, $"Type folder '{folderName}' not found.");
+            current = next
+                ?? throw new WorkerOperationException(
+                    WorkerFailureCategories.TargetNotFound,
+                    $"Type folder '{folderName}' not found."
+                );
         }
 
         return (current, folderNames.AsReadOnly());
     }
 
     private static List<ResolvedTypeTarget> FindLegacyMatches(
-        PlcSoftware plcSoftware, string typeName, string? deviceName, string? canonicalPlcName)
+        PlcSoftware plcSoftware,
+        string typeName,
+        string? deviceName,
+        string? canonicalPlcName
+    )
     {
         var matches = new List<ResolvedTypeTarget>();
 
         foreach (var owner in EnumerateOwners(plcSoftware, canonicalPlcName))
         {
-            CollectMatches(owner, owner.RootTypeGroup, typeName, matches,
-                deviceName, canonicalPlcName, new List<PlcTypeGroup>());
+            CollectMatches(
+                owner,
+                owner.RootTypeGroup,
+                typeName,
+                matches,
+                deviceName,
+                canonicalPlcName,
+                new List<PlcTypeGroup>()
+            );
         }
 
         return matches;
@@ -152,16 +275,29 @@ internal static class PlcTypeTargetResolver
     /// The PLC itself, then each of its software units (standard, then safety) — every scope that owns
     /// both a type tree and its own external source group.
     /// </summary>
-    private static IEnumerable<TypeOwner> EnumerateOwners(PlcSoftware plcSoftware, string? canonicalPlcName)
+    private static IEnumerable<TypeOwner> EnumerateOwners(
+        PlcSoftware plcSoftware,
+        string? canonicalPlcName
+    )
     {
-        yield return new TypeOwner(plcSoftware.TypeGroup, plcSoftware.ExternalSourceGroup,
-            canonicalPlcName is null ? null : canonicalPlcName + "/Types");
+        yield return new TypeOwner(
+            plcSoftware.TypeGroup,
+            plcSoftware.ExternalSourceGroup,
+            canonicalPlcName is null ? null : canonicalPlcName + "/Types",
+            isSoftwareUnit: false
+        );
 
         foreach (var entry in SoftwareUnitLocator.Enumerate(plcSoftware))
         {
             var unit = entry.Unit;
-            yield return new TypeOwner(unit.TypeGroup, unit.ExternalSourceGroup,
-                canonicalPlcName is null ? null : canonicalPlcName + "/Units/" + unit.Name + "/Types");
+            yield return new TypeOwner(
+                unit.TypeGroup,
+                unit.ExternalSourceGroup,
+                canonicalPlcName is null
+                    ? null
+                    : canonicalPlcName + "/Units/" + unit.Name + "/Types",
+                isSoftwareUnit: true
+            );
         }
     }
 
@@ -172,36 +308,64 @@ internal static class PlcTypeTargetResolver
         List<ResolvedTypeTarget> matches,
         string? deviceName,
         string? canonicalPlcName,
-        List<PlcTypeGroup> ancestors)
+        List<PlcTypeGroup> ancestors
+    )
     {
         var type = group.Types.Find(typeName);
         if (type is not null)
         {
-            matches.Add(new ResolvedTypeTarget(owner.ExternalSourceGroup, group, type, typeName,
-                deviceName, canonicalPlcName,
-                owner.RootTypesPath is null ? null
-                    : CanonicalGroupPath(owner.RootTypesPath, ancestors.Select(ancestor => ancestor.Name))));
+            var groupNames = owner.RootTypesPath is null
+                ? null
+                : ancestors.Select(ancestor => ancestor.Name).ToArray();
+            matches.Add(
+                new ResolvedTypeTarget(
+                    owner.ExternalSourceGroup,
+                    group,
+                    type,
+                    typeName,
+                    deviceName,
+                    canonicalPlcName,
+                    groupNames is null ? null : CanonicalGroupPath(owner.RootTypesPath, groupNames),
+                    groupNames,
+                    owner.IsSoftwareUnit,
+                    scopeTypeGroup: owner.RootTypeGroup
+                )
+            );
         }
 
         foreach (PlcTypeUserGroup childGroup in group.Groups)
         {
             ancestors.Add(childGroup);
-            CollectMatches(owner, childGroup, typeName, matches, deviceName, canonicalPlcName, ancestors);
+            CollectMatches(
+                owner,
+                childGroup,
+                typeName,
+                matches,
+                deviceName,
+                canonicalPlcName,
+                ancestors
+            );
             ancestors.RemoveAt(ancestors.Count - 1);
         }
     }
 
-    private static string? CanonicalGroupPath(string? rootPath, IEnumerable<string> folderNames)
-        => rootPath is null ? null : string.Join("/", new[] { rootPath }.Concat(folderNames));
+    private static string? CanonicalGroupPath(string? rootPath, IEnumerable<string> folderNames) =>
+        rootPath is null ? null : string.Join("/", new[] { rootPath }.Concat(folderNames));
 
     /// <summary>A software scope that owns a type tree: either the PLC itself or one software unit.</summary>
     private readonly struct TypeOwner
     {
-        public TypeOwner(PlcTypeGroup rootTypeGroup, PlcExternalSourceSystemGroup externalSourceGroup, string? rootTypesPath)
+        public TypeOwner(
+            PlcTypeGroup rootTypeGroup,
+            PlcExternalSourceSystemGroup externalSourceGroup,
+            string? rootTypesPath,
+            bool isSoftwareUnit
+        )
         {
             RootTypeGroup = rootTypeGroup;
             ExternalSourceGroup = externalSourceGroup;
             RootTypesPath = rootTypesPath;
+            IsSoftwareUnit = isSoftwareUnit;
         }
 
         public PlcTypeGroup RootTypeGroup { get; }
@@ -209,6 +373,53 @@ internal static class PlcTypeTargetResolver
         public PlcExternalSourceSystemGroup ExternalSourceGroup { get; }
 
         public string? RootTypesPath { get; }
+
+        public bool IsSoftwareUnit { get; }
+    }
+}
+
+internal sealed class ResolvedTypeGroupParent
+{
+    public ResolvedTypeGroupParent(
+        PlcTypeGroup group,
+        string deviceName,
+        string plcName,
+        string? canonicalPath
+    )
+    {
+        Group = group;
+        DeviceName = deviceName;
+        PlcName = plcName;
+        CanonicalPath = canonicalPath;
+    }
+
+    public PlcTypeGroup Group { get; }
+
+    public string DeviceName { get; }
+
+    public string PlcName { get; }
+
+    public string? CanonicalPath { get; }
+
+    /// <summary>Records the user group at <c>CanonicalPath/groupName</c> as the execution target.</summary>
+    public void CaptureExecutionTarget(string groupName)
+    {
+        if (!PlcWriteExecutionScope.IsEnabled)
+            return;
+        if (string.IsNullOrEmpty(CanonicalPath))
+            throw new InvalidOperationException(
+                "The selected PLC type group has no canonical parent identity."
+            );
+        PlcWriteExecutionScope.SetTarget(
+            new PlcWriteExecutionTargetInfo
+            {
+                Kind = PlcNameRules.TypeGroup,
+                DeviceName = DeviceName,
+                PlcName = PlcName,
+                Name = groupName,
+                TypePath = CanonicalPath + "/" + groupName,
+            }
+        );
     }
 }
 
@@ -221,11 +432,18 @@ internal sealed class ResolvedTypeTarget
         string documentName,
         string? deviceName = null,
         string? plcName = null,
-        string? canonicalGroupPath = null)
+        string? canonicalGroupPath = null,
+        IReadOnlyList<string>? groupNames = null,
+        bool isSoftwareUnit = false,
+        PlcTypeGroup? scopeTypeGroup = null
+    )
     {
         ExternalSourceGroup = externalSourceGroup;
         Group = group;
+        ScopeTypeGroup = scopeTypeGroup ?? group;
         Type = type;
+        GroupNames = groupNames;
+        IsSoftwareUnit = isSoftwareUnit;
         DocumentName = documentName;
         DeviceName = deviceName;
         PlcName = plcName;
@@ -242,6 +460,8 @@ internal sealed class ResolvedTypeTarget
 
     public PlcTypeGroup Group { get; }
 
+    public PlcTypeGroup ScopeTypeGroup { get; }
+
     public PlcType? Type { get; }
 
     public string DocumentName { get; }
@@ -252,10 +472,34 @@ internal sealed class ResolvedTypeTarget
 
     public string? CanonicalGroupPath { get; }
 
+    /// <summary>User-group names below the root type group, as resolved; null when no PLC name was recorded.</summary>
+    public IReadOnlyList<string>? GroupNames { get; }
+
+    /// <summary>True when the type lives in a software unit rather than the PLC itself.</summary>
+    public bool IsSoftwareUnit { get; }
+
     /// <summary>
     /// GenerateBlocksFromSource targets a PlcTypeUserGroup; the root PlcTypeSystemGroup is not one.
     /// Callers must keep the root case distinguishable so they can use a group-less overload when
     /// required.
     /// </summary>
     public PlcTypeUserGroup? UserGroup => Group as PlcTypeUserGroup;
+
+    public void CaptureExecutionTarget(string targetName)
+    {
+        if (!PlcWriteExecutionScope.IsEnabled)
+            return;
+        PlcWriteExecutionScope.SetTarget(
+            new PlcWriteExecutionTargetInfo
+            {
+                Kind = "Type",
+                DeviceName = DeviceName ?? string.Empty,
+                PlcName = PlcName ?? string.Empty,
+                Name = targetName,
+                TypePath = CanonicalGroupPath is null
+                    ? null
+                    : CanonicalGroupPath + "/" + targetName,
+            }
+        );
+    }
 }

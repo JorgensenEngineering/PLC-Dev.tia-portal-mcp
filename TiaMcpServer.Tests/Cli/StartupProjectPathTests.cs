@@ -14,6 +14,7 @@ public class StartupProjectPathTests
     [InlineData(@"C:\Projects\Line.AP21_1")]
     [InlineData(@"C:\Projects\Local.amc21_1")]
     [InlineData(@"\\server\share\Line.ap21_1")]
+    [InlineData(@"C:\Projects\Line.ap21_2")]
     public void Validate_AcceptsAbsoluteAp21OrAmc21(string path)
     {
         Assert.Null(ConfiguredProjectPath.Validate(path));
@@ -30,11 +31,14 @@ public class StartupProjectPathTests
     [InlineData(@"C:\Projects\Line")]
     [InlineData("Line.ap21_1")]
     [InlineData(@"C:\Projects\Line.als21_1")]
-    [InlineData(@"C:\Projects\Line.ap21_2")]
+    [InlineData(@"C:\Projects\Line.ap22")]
     [InlineData(@"C:\Projects\Line.zap21_1")]
     public void Validate_RejectsRelativeOrUnsupportedPath(string? path)
     {
-        Assert.Equal("must be an absolute .ap21_1/.ap21 or .amc21_1/.amc21 engineering path.", ConfiguredProjectPath.Validate(path));
+        Assert.Equal(
+            "must be an absolute .ap21_1/.ap21 or .amc21_1/.amc21 engineering path.",
+            ConfiguredProjectPath.Validate(path)
+        );
     }
 
     [Theory]
@@ -46,8 +50,11 @@ public class StartupProjectPathTests
         var result = await StartupProcess.RunAsync(null, args);
 
         Assert.Equal(1, result.ExitCode);
-        Assert.StartsWith("Error: --project must be an absolute .ap21_1/.ap21 or .amc21_1/.amc21 engineering path.",
-            result.StandardError, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "Error: --project must be an absolute .ap21_1/.ap21 or .amc21_1/.amc21 engineering path.",
+            result.StandardError,
+            StringComparison.Ordinal
+        );
         Assert.Empty(result.StandardOutput);
     }
 
@@ -56,14 +63,16 @@ public class StartupProjectPathTests
     [InlineData(@"C:\Projects\Line.zap21")]
     public async Task StartupRejectsInvalidProjectEnvironment(string value)
     {
-        var result = await StartupProcess.RunAsync(new Dictionary<string, string>
-        {
-            [ConfiguredProjectPath.EnvVar] = value
-        });
+        var result = await StartupProcess.RunAsync(
+            new Dictionary<string, string> { [ConfiguredProjectPath.EnvVar] = value }
+        );
 
         Assert.Equal(1, result.ExitCode);
-        Assert.StartsWith($"Error: {ConfiguredProjectPath.EnvVar} must be an absolute .ap21_1/.ap21 or .amc21_1/.amc21 engineering path.",
-            result.StandardError, StringComparison.Ordinal);
+        Assert.StartsWith(
+            $"Error: {ConfiguredProjectPath.EnvVar} must be an absolute .ap21_1/.ap21 or .amc21_1/.amc21 engineering path.",
+            result.StandardError,
+            StringComparison.Ordinal
+        );
         Assert.Empty(result.StandardOutput);
     }
 
@@ -83,10 +92,9 @@ public class StartupProjectPathTests
     [InlineData("   ")]
     public async Task StartupAcceptsAbsoluteOrBlankProjectEnvironment(string value)
     {
-        var result = await StartupProcess.RunAsync(new Dictionary<string, string>
-        {
-            [ConfiguredProjectPath.EnvVar] = value
-        });
+        var result = await StartupProcess.RunAsync(
+            new Dictionary<string, string> { [ConfiguredProjectPath.EnvVar] = value }
+        );
 
         Assert.Equal(0, result.ExitCode);
         Assert.DoesNotContain("Error:", result.StandardError, StringComparison.Ordinal);
