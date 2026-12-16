@@ -290,7 +290,11 @@ public static class AssemblyResolver
                 continue;
             }
 
-            foreach (var installationKey in OpennessApiTarget.OrderInstallationKeys(root.GetSubKeyNames()))
+            foreach (
+                var installationKey in OpennessApiTarget.OrderInstallationKeys(
+                    root.GetSubKeyNames()
+                )
+            )
             {
                 var subKey = OpennessApiTarget.ApiRegistrySubKey(installationKey);
                 using var key = baseKey.OpenSubKey(subKey);
@@ -303,7 +307,10 @@ public static class AssemblyResolver
                     continue;
                 }
 
-                if (WindowsPath.GetDirectoryName(value.Trim().Trim('"')) is { Length: > 0 } directory)
+                if (
+                    WindowsPath.GetDirectoryName(value.Trim().Trim('"')) is
+                    { Length: > 0 } directory
+                )
                     entries.Add((installationKey, directory));
             }
         }
@@ -311,7 +318,9 @@ public static class AssemblyResolver
         // Newest first across both views; within one minor the 64-bit entry stays first.
         return entries
             .Select((entry, index) => (entry, index))
-            .OrderByDescending(item => OpennessApiTarget.InstallationMinor(item.entry.InstallationKey))
+            .OrderByDescending(item =>
+                OpennessApiTarget.InstallationMinor(item.entry.InstallationKey)
+            )
             .ThenBy(item => item.index)
             .Select(item => item.entry)
             .ToList();
