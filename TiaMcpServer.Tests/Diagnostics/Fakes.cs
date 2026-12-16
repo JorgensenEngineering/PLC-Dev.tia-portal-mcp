@@ -71,6 +71,25 @@ public sealed class FakeRegistryService : IRegistryService
 
     public bool KeyExists(RegistryHive hive, RegistryView view, string subKey) =>
         _existingKeys.Contains((hive, view, subKey));
+
+    /// <summary>The direct subkeys implied by every key a value or existence was set on.</summary>
+    public IReadOnlyList<string> GetSubKeyNames(RegistryHive hive, RegistryView view, string subKey)
+    {
+        var prefix = subKey.TrimEnd('\\') + "\\";
+        return _stringValues
+            .Keys.Select(k => (k.Item1, k.Item2, k.Item3))
+            .Concat(_intValues.Keys.Select(k => (k.Item1, k.Item2, k.Item3)))
+            .Concat(_existingKeys)
+            .Where(k =>
+                k.Item1 == hive
+                && k.Item2 == view
+                && k.Item3.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            )
+            .Select(k => k.Item3.Substring(prefix.Length).Split('\\')[0])
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 }
 
 public sealed class FakeFileSystemService : IFileSystemService

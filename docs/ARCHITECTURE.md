@@ -74,15 +74,27 @@ fails on an extension literal in product code. Elsewhere in this document a V21 
 
 This fork targets the TIA Portal V21.1 Openness API (assembly 21.1.0.0).
 `TiaMcpServer.Contracts.Diagnostics.OpennessApiTarget` names the version, the `PublicAPI\V21.1\net48`
-folder, the registry values and the environment variables. The worker's `AssemblyResolver` and the
-doctor's `TiaPortalInstallationLocator` share its precedence: `TiaPortalOpennessDir`, then the legacy
-`TiaPortalV21Dir` (both API folders), then `TiaPortalLocation` (Portal root), then the Openness
-registry value `Siemens.Engineering.Base` (an API folder), then the installed-software value `Path`
-(a Portal root), then the default installation. A folder qualifies only when its
-`Siemens.Engineering.Base` has exactly the target version; the worker resolves once per process. The
-build reads `TiaPortalOpennessDir` and ignores `TiaPortalV21Dir` with a warning. Each Openness API
-lists only its own Portal version, so the worker never sees a V21 Portal; the doctor classifies
-running Portals by executable path. The worker saves projects and global libraries only with
+folder, the registry layout and the environment variables. The worker's `AssemblyResolver` and the
+doctor's `TiaPortalInstallationLocator` share its precedence:
+1. `TiaPortalOpennessDir`, then the legacy `TiaPortalV21Dir` (both API folders).
+2. `TiaPortalLocation` (a Portal root).
+3. The Openness registry: every installation key `Openness\21.<n>` that lists
+   `PublicAPI\21.1.0.0\net48`, newest first across both registry views, with its
+   `Siemens.Engineering.Base` value as the API folder.
+4. The installed-software value `Path` (a Portal root).
+5. The default installation.
+
+A folder qualifies only when its `Siemens.Engineering.Base` has exactly the target version, and every Siemens
+assembly is loaded from that one folder; the worker resolves once per process, at startup. The build reads
+`TiaPortalOpennessDir` and ignores `TiaPortalV21Dir` with a warning.
+
+The selected installation sets `EngineeringFileExtensions.CurrentMinor`: the minor of its registry key, or
+1 when no key lists the folder. The host sets it at server start, and the worker when it selects its folder.
+Engineering files are one family per kind (`.ap21`, `.ap21_1`, `.ap21_2`, …), and the rules for an
+older-minor file, archive names and the upgraded names (`.ap21_<n>`, `_V21_<n>` folders) follow the current
+minor. Each installation's API copy lists only that installation's Portals; the doctor counts a running
+Portal as the target when its executable lies under the selected installation. See
+[F-0008](adr/fork/F-0008-v21x-installation-and-file-families.md). The worker saves projects and global libraries only with
 `ProjectSaveMode.None` (`DeterministicSaveGuardTests`). See
 [F-0001](adr/fork/F-0001-target-tia-portal-v21-1.md).
 

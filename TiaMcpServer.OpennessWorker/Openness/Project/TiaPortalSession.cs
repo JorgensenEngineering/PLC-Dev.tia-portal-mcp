@@ -820,7 +820,7 @@ public class TiaPortalSession : IDisposable
             throw new WorkerOperationException(
                 WorkerFailureCategories.PostconditionFailed,
                 $"OpenWithUpgrade opened '{upgradedPath ?? "(no readable path)"}', which is not an upgraded "
-                    + $"{EngineeringFileExtensions.Project} copy in a '{ProjectUpgrade.FolderSuffix}' folder next to the folder of '{requestedPath}'. "
+                    + $"{EngineeringFileExtensions.CurrentProjectExtension} copy in a '{ProjectUpgrade.FolderSuffix}' folder next to the folder of '{requestedPath}'. "
                     + "The project was not selected.",
                 warnings: new[]
                 {

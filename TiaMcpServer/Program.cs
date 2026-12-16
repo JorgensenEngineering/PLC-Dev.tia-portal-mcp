@@ -6,6 +6,7 @@ using TiaMcpServer.Cli.Install;
 using TiaMcpServer.Contracts.Project;
 using TiaMcpServer.Contracts.Safety;
 using TiaMcpServer.Cursors;
+using TiaMcpServer.Diagnostics;
 using TiaMcpServer.Hmi;
 using TiaMcpServer.Network;
 using TiaMcpServer.OperationBatches;
@@ -187,6 +188,13 @@ namespace TiaMcpServer
                 sp.GetRequiredService<HardwarePaginationCoordinator>(),
                 sp.GetRequiredService<NetworkObjectPaginationCoordinator>()
             ));
+
+            // The installation the worker will load decides the V21.x file-family rules (F-0008).
+            TiaPortalInstallationLocator.ApplyCurrentMinor(
+                EnvironmentVariableService.Instance,
+                RegistryService.Instance,
+                FileSystemService.Instance
+            );
 
             builder
                 .Services.AddMcpServer()

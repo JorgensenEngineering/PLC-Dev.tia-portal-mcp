@@ -13,7 +13,8 @@ public sealed record TiaPortalCandidate(
     bool DirectoryPresent,
     bool AssembliesPresent,
     IReadOnlyList<string> MissingAssemblies,
-    string? BaseAssemblyVersion = null
+    string? BaseAssemblyVersion = null,
+    int? PortalMinor = null
 );
 
 public sealed record TiaPortalInstallationResult(
@@ -24,7 +25,9 @@ public sealed record TiaPortalInstallationResult(
     bool OpennessFound,
     string? SelectedOpennessPath,
     string? OpennessSource,
-    IReadOnlyList<TiaPortalCandidate> Candidates
+    IReadOnlyList<TiaPortalCandidate> Candidates,
+    int? SelectedPortalMinor = null,
+    string? SelectedOpennessInstallationPath = null
 );
 
 /// <summary>
@@ -34,7 +37,8 @@ public sealed record TiaPortalInstallationResult(
 /// net48 worker and cannot be referenced here:
 /// 1. <c>TiaPortalOpennessDir</c>, then the legacy <c>TiaPortalV21Dir</c> (API folder, used as-is).
 /// 2. <c>TiaPortalLocation</c> (Portal root; the API suffix is appended).
-/// 3. The Openness registry value (API folder of the target assembly version; 64- then 32-bit view).
+/// 3. The Openness registry value of every installed V21.x that lists the target API, newest first
+///    (both registry views; F-0008).
 /// 4. The installed-software registry value (Portal root; 64- then 32-bit view).
 /// 5. The default installation path.
 /// The first existing directory is selected as the installation. Assembly completeness, including
@@ -56,6 +60,9 @@ public static class TiaPortalInstallationLocator
     )
     {
         var candidates = new List<TiaPortalCandidate>();
+        var registryEntries = OperatingSystem.IsWindows()
+            ? RegistryInstallations(registry)
+            : new List<(string InstallationKey, RegistryView View, string ApiDirectory)>();
 
         foreach (
             var variable in new[]
@@ -88,28 +95,15 @@ public static class TiaPortalInstallationLocator
 
         if (OperatingSystem.IsWindows())
         {
-            foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            foreach (var (_, view, apiDirectory) in registryEntries)
             {
-                var basePath = registry.GetStringValue(
-                    RegistryHive.LocalMachine,
-                    view,
-                    OpennessApiTarget.OpennessRegistrySubKey,
-                    OpennessApiTarget.OpennessRegistryValue
+                AddCandidate(
+                    candidates,
+                    fileSystem,
+                    InstallationRootOf(apiDirectory),
+                    apiDirectory,
+                    $"registry-openness:{view}"
                 );
-                if (
-                    !string.IsNullOrWhiteSpace(basePath)
-                    && WindowsPath.GetDirectoryName(basePath!.Trim().Trim('"'))
-                        is { Length: > 0 } apiDirectory
-                )
-                {
-                    AddCandidate(
-                        candidates,
-                        fileSystem,
-                        InstallationRootOf(apiDirectory),
-                        apiDirectory,
-                        $"registry-openness:{view}"
-                    );
-                }
             }
 
             foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
@@ -142,6 +136,14 @@ public static class TiaPortalInstallationLocator
             "default"
         );
 
+        candidates = candidates
+            .Select(candidate =>
+                candidate with
+                {
+                    PortalMinor = MinorOf(candidate.Path, registryEntries),
+                }
+            )
+            .ToList();
         var selected = candidates.FirstOrDefault(c => c.InstallationPresent);
         var selectedOpenness = candidates.FirstOrDefault(c => c.AssembliesPresent);
         return new TiaPortalInstallationResult(
@@ -152,8 +154,85 @@ public static class TiaPortalInstallationLocator
             selectedOpenness is not null,
             selectedOpenness?.Path,
             selectedOpenness?.Source,
-            candidates
+            candidates,
+            selectedOpenness?.PortalMinor,
+            selectedOpenness?.InstallationPath
         );
+    }
+
+    /// <summary>
+    /// Sets <see cref="EngineeringFileExtensions.CurrentMinor"/> from the installation whose API the worker will
+    /// load (F-0008); <see cref="OpennessApiTarget.TargetMinor"/> when none is found. Returns the minor.
+    /// </summary>
+    public static int ApplyCurrentMinor(
+        IEnvironmentVariableService env,
+        IRegistryService registry,
+        IFileSystemService fileSystem
+    )
+    {
+        var minor = Locate(env, registry, fileSystem).SelectedPortalMinor ?? OpennessApiTarget.TargetMinor;
+        EngineeringFileExtensions.UseCurrentMinor(minor);
+        return minor;
+    }
+
+    /// <summary>
+    /// Every installed V21.x that lists the target API, newest first across both registry views, with the
+    /// API folder its <see cref="OpennessApiTarget.OpennessRegistryValue"/> names.
+    /// </summary>
+    private static List<(string InstallationKey, RegistryView View, string ApiDirectory)> RegistryInstallations(
+        IRegistryService registry
+    )
+    {
+        var entries = new List<(string InstallationKey, RegistryView View, string ApiDirectory)>();
+        foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+        {
+            var keys = registry.GetSubKeyNames(
+                RegistryHive.LocalMachine,
+                view,
+                OpennessApiTarget.OpennessRegistryRoot
+            );
+            foreach (var key in OpennessApiTarget.OrderInstallationKeys(keys))
+            {
+                var basePath = registry.GetStringValue(
+                    RegistryHive.LocalMachine,
+                    view,
+                    OpennessApiTarget.ApiRegistrySubKey(key),
+                    OpennessApiTarget.OpennessRegistryValue
+                );
+                if (
+                    !string.IsNullOrWhiteSpace(basePath)
+                    && WindowsPath.GetDirectoryName(basePath!.Trim().Trim('"'))
+                        is { Length: > 0 } apiDirectory
+                )
+                    entries.Add((key, view, apiDirectory));
+            }
+        }
+
+        return entries
+            .Select((entry, index) => (entry, index))
+            .OrderByDescending(item => OpennessApiTarget.InstallationMinor(item.entry.InstallationKey))
+            .ThenBy(item => item.index)
+            .Select(item => item.entry)
+            .ToList();
+    }
+
+    /// <summary>The minor of the newest installation listing <paramref name="apiDirectory"/>; null when none does.</summary>
+    private static int? MinorOf(
+        string apiDirectory,
+        IEnumerable<(string InstallationKey, RegistryView View, string ApiDirectory)> registryEntries
+    )
+    {
+        foreach (var entry in registryEntries)
+        {
+            if (
+                WindowsPath.PathsEqual(
+                    entry.ApiDirectory.TrimEnd('\\', '/'),
+                    apiDirectory.TrimEnd('\\', '/')
+                )
+            )
+                return OpennessApiTarget.InstallationMinor(entry.InstallationKey);
+        }
+        return null;
     }
 
     /// <summary>The Portal root above an API folder ending in the target suffix; otherwise the folder itself.</summary>

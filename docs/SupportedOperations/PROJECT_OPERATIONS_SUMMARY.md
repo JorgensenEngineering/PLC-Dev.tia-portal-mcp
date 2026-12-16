@@ -1,11 +1,12 @@
 # TIA Portal Project and Portal Operations
 
-Engineering-file extensions: every input accepts the V21 and the V21.1 family. A project is
-`.ap21` or `.ap21_1`, a local-session file `.als21` or `.als21_1`, and a local-session engineering
-path `.amc21` or `.amc21_1`; where this page names the V21 form it means the family. A compressed
-`archive_project` name gets `.zap21_1` appended unless it already ends with `.zap21_1` or `.zap21`;
-for a V21 (`.ap21`) project it gets `.zap21`, which Portal writes for such a project even when
-`.zap21_1` is requested. See [V21 projects in TIA Portal V21.1](#v21-projects-in-tia-portal-v211). Project files of
+Engineering-file extensions: every input accepts each V21.x family member. A project is `.ap21`,
+`.ap21_1`, `.ap21_2`, …, and likewise a local-session file `.als21…` and a local-session engineering path
+`.amc21…`; where this page names the V21 form it means the family. The TIA Portal installation in use
+(V21.1 today) decides the current form ([F-0008](../adr/fork/F-0008-v21x-installation-and-file-families.md)).
+A compressed `archive_project` name gets the current archive form (`.zap21_1`) appended unless it already
+ends with a `.zap21…` member; for a project of an older V21.x it gets that project's own form: `.zap21` for a
+V21 project, which Portal V21.1 writes even when `.zap21_1` is requested. See [V21 projects in TIA Portal V21.1](#v21-projects-in-tia-portal-v211). Project files of
 V20 and older open only as an upgraded copy; see [Projects older than V21](#projects-older-than-v21).
 
 ## Read operations

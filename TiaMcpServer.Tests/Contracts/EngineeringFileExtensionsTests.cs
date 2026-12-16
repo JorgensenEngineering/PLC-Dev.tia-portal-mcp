@@ -20,7 +20,7 @@ public class EngineeringFileExtensionsTests
     [InlineData("")]
     [InlineData(@"C:\Projects\Line")]
     [InlineData(@"C:\Projects\Line.ap20")]
-    [InlineData(@"C:\Projects\Line.ap21_2")]
+    [InlineData(@"C:\Projects\Line.ap22")]
     [InlineData(@"C:\Projects\Line.ap21x")]
     [InlineData(@"C:\Projects\Line.ap2")]
     [InlineData(@"C:\Projects\Line.zap21_1")]
@@ -177,7 +177,11 @@ public class EngineeringFileExtensionsTests
     ) =>
         Assert.Equal(
             expected,
-            EngineeringFileExtensions.EnsureProjectArchiveExtension(name, legacySource)
+            EngineeringFileExtensions.EnsureProjectArchiveExtension(
+                name,
+                sourceMinor: legacySource ? 0 : 1,
+                currentMinor: 1
+            )
         );
 
     [Theory]

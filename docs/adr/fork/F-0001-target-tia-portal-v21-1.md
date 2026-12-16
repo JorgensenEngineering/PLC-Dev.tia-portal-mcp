@@ -1,6 +1,7 @@
 # F-0001: This fork targets the TIA Portal V21.1 Openness API
 
-**Status:** Accepted
+**Status:** Accepted; the installation lookup and the extension families are narrowed by
+[F-0008](F-0008-v21x-installation-and-file-families.md)
 **Decided:** 2026-12-09   **Recorded:** 2026-12-09
 **Area:** platform
 **Current home:** [Openness API target](../../ARCHITECTURE.md#openness-api-target-opennessapitarget).
