@@ -7,7 +7,9 @@ public static class InstallCommand
     private const string UsageText = """
         Usage: tia-mcp install <client> [options]
 
-        Register the TIA Portal MCP server with a supported MCP client.
+        Register the TIA Portal MCP server with a supported MCP client. For Claude Code it also
+        installs the tia-portal-mcp skill, the agent guide to the server's tools, into the user's
+        Claude Code skills folder.
 
         Supported clients:
           claude-code, claude    Claude Code (Anthropic)
@@ -20,6 +22,7 @@ public static class InstallCommand
           --access-mode <mode>   Access mode: read-only, read-write, full (default: read-only).
           --tia-project <path>   Bind to a specific TIA Portal project.
           --server-path <path>   Explicit path to the tia-mcp executable.
+          --no-skill             Claude Code only: do not install the tia-portal-mcp skill.
           --dry-run              Print the install command without executing.
           --json                 Emit JSON output.
           --help                 Show this help message and exit.
@@ -37,18 +40,24 @@ public static class InstallCommand
         """;
 
     public static Task<int> RunAsync(string[] args)
-        => RunAsync(args, new NativeProcessRunner(), Console.Out, Console.Error);
+        => RunAsync(args, new NativeProcessRunner(), Console.Out, Console.Error,
+            ExecutableResolver.ResolveServerExecutable, ExecutableResolver.ResolveClientExecutable, ClaudeCodeSkill.DefaultSkillsRoot());
 
     internal static Task<int> RunAsync(string[] args, INativeProcessRunner runner, TextWriter output, TextWriter error)
         => RunAsync(args, runner, output, error, ExecutableResolver.ResolveServerExecutable, ExecutableResolver.ResolveClientExecutable);
 
+    /// <param name="claudeSkillsRoot">
+    /// Claude Code's skills folder for the tia-portal-mcp skill; null skips the skill, so tests never write
+    /// into the real user profile. Only the public entry point passes the user's folder.
+    /// </param>
     internal static async Task<int> RunAsync(
         string[] args,
         INativeProcessRunner runner,
         TextWriter output,
         TextWriter error,
         Func<string?, string?> resolveServerExe,
-        Func<string, ExecutableResolutionResult> resolveClientExe)
+        Func<string, ExecutableResolutionResult> resolveClientExe,
+        string? claudeSkillsRoot = null)
     {
         var options = InstallCliParser.Parse(args);
 
@@ -117,6 +126,7 @@ public static class InstallCommand
         }
 
         var spec = new McpLaunchSpec(options.ServerName, serverExePath, launchArgs);
+        var skillsRoot = client == ClientKind.ClaudeCode && !options.SkipSkill ? claudeSkillsRoot : null;
 
         // Detect and resolve client executable
         var detection = await installer.DetectAsync(resolveClientExe, CancellationToken.None);
@@ -176,7 +186,8 @@ public static class InstallCommand
                     clientExecutableKind = FormatKind(detection.Kind),
                     serverPath = spec.ExecutablePath,
                     nativeCommand = FormatCommand(installCommand),
-                    interactive = installCommand.Interactive
+                    interactive = installCommand.Interactive,
+                    skillPath = skillsRoot is null ? null : ClaudeCodeSkill.SkillPath(skillsRoot)
                 }));
             }
             else
@@ -201,6 +212,13 @@ public static class InstallCommand
                 output.WriteLine();
                 output.WriteLine("Native command:");
                 output.WriteLine($"  {string.Join(" ", FormatCommand(installCommand))}");
+
+                if (skillsRoot is not null)
+                {
+                    output.WriteLine();
+                    output.WriteLine("Skill (written after registration):");
+                    output.WriteLine($"  {ClaudeCodeSkill.SkillPath(skillsRoot)}");
+                }
 
                 // Print interactive guide for MiMoCode
                 if (installCommand.Interactive)
@@ -275,6 +293,9 @@ public static class InstallCommand
             verificationStderr = verifyResult.Stderr;
         }
 
+        // The registration stands even when the skill cannot be written; the outcome reports why.
+        var skill = skillsRoot is null ? null : ClaudeCodeSkill.Install(skillsRoot);
+
         // Output success
         if (options.Json)
         {
@@ -291,7 +312,8 @@ public static class InstallCommand
                 interactive = installCommand.Interactive,
                 installCommand = FormatCommand(installCommand),
                 installExitCode = installResult.ExitCode,
-                verificationExitCode = verificationExitCode
+                verificationExitCode = verificationExitCode,
+                skill = skill is null ? null : new { path = skill.Path, status = skill.Status, message = skill.Message }
             }));
         }
         else
@@ -309,6 +331,15 @@ public static class InstallCommand
                 output.WriteLine(verificationExitCode == 0
                     ? "  Verification: passed"
                     : $"  Verification: failed (exit code {verificationExitCode})");
+            }
+
+            if (skill is not null)
+            {
+                output.WriteLine($"  Skill: {skill.Status} {skill.Path}");
+                if (skill.Message is not null)
+                {
+                    output.WriteLine($"    {skill.Message}");
+                }
             }
         }
 

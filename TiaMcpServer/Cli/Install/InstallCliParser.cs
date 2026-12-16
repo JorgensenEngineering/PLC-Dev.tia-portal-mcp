@@ -13,6 +13,7 @@ public static class InstallCliParser
     private const string ServerPathFlag = "--server-path";
     private const string ServerPathPrefix = "--server-path=";
     private const string DryRunFlag = "--dry-run";
+    private const string NoSkillFlag = "--no-skill";
     private const string JsonFlag = "--json";
     private const string HelpFlag = "--help";
 
@@ -27,6 +28,7 @@ public static class InstallCliParser
         }
 
         bool dryRun = false;
+        bool skipSkill = false;
         string? serverName = null;
         string? accessMode = null;
         string? tiaProject = null;
@@ -45,6 +47,12 @@ public static class InstallCliParser
 
             if (IsFlag(arg, JsonFlag))
             {
+                continue;
+            }
+
+            if (IsFlag(arg, NoSkillFlag))
+            {
+                skipSkill = true;
                 continue;
             }
 
@@ -178,6 +186,12 @@ public static class InstallCliParser
             return Invalid($"--tia-project {invalidProject} Got '{tiaProject}'.", json);
         }
 
+        // Only Claude Code receives the tia-portal-mcp skill, so --no-skill means nothing for another client.
+        if (skipSkill && client != ClientKind.ClaudeCode)
+        {
+            return Invalid("--no-skill applies only to claude-code, the one client that receives the tia-portal-mcp skill.", json, 8);
+        }
+
         // Validate MiMoCode + --json is not supported
         if (client == ClientKind.MiMoCode && json)
         {
@@ -205,7 +219,8 @@ public static class InstallCliParser
             dryRun,
             json,
             false,
-            null);
+            null,
+            SkipSkill: skipSkill);
     }
 
     private static bool IsFlag(string arg, string flag)
