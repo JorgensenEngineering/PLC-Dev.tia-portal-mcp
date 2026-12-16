@@ -113,7 +113,9 @@ internal static partial class Program
 
     private static WorkerResponse HandleLine(string line)
     {
-        using var plcExecution = new PlcWriteExecutionScope();
+        using var plcExecution = new PlcWriteExecutionScope(portalDisposalRevision: () =>
+            _sharedSession.PortalDisposalRevision
+        );
         using var networkExecution = NetworkWriteExecutionScope.Begin();
         using var hmiExecution = HmiWriteExecutionScope.Begin(() =>
             _sharedSession.PortalDisposalRevision
@@ -194,13 +196,23 @@ internal static partial class Program
             var denial = WorkerOperationAuthorization.Authorize(_accessMode, request.Method);
             if (denial is not null)
             {
-                return request.Method == "update_block_logic"
-                    ? BlockUpdateOutcomeDecorator.Decorate(
+                return request.Method switch
+                {
+                    "update_block_logic" => BlockUpdateOutcomeDecorator.Decorate(
                         denial,
                         BlockUpdateOutcomeDecorator.NormalizeFormatOrNull(request.Format),
                         importerEntered: false
-                    )
-                    : denial;
+                    ),
+                    "create_type" or "update_type_content" => BlockUpdateOutcomeDecorator.Decorate(
+                        denial,
+                        BlockUpdateOutcomeDecorator.NormalizeFormatOrNull(
+                            request.Format,
+                            SourceFormatNames.Source
+                        ),
+                        importerEntered: false
+                    ),
+                    _ => denial,
+                };
             }
 
             return request.Method switch
@@ -233,7 +245,12 @@ internal static partial class Program
                 "update_block_logic" => PlcWorkerDispatch.UpdateBlockLogic(request),
                 "get_type_content" => PlcWorkerDispatch.GetTypeContent(request),
                 "update_type_content" => PlcWorkerDispatch.UpdateTypeContent(request),
+                "create_type" => PlcWorkerDispatch.CreateType(request),
+                "delete_type" => PlcWorkerDispatch.DeleteType(request),
                 "list_tag_tables" => PlcWorkerDispatch.ListTagTables(request),
+                "list_opcua_server_interfaces" => PlcWorkerDispatch.ListOpcUaServerInterfaces(
+                    request
+                ),
                 "list_software_units" => PlcWorkerDispatch.ListSoftwareUnits(request),
                 "compile_check" => PlcWorkerDispatch.CompileCheck(request),
                 "create_tag_table" => PlcWorkerDispatch.CreateTagTable(request),
@@ -252,6 +269,8 @@ internal static partial class Program
                 "delete_block" => PlcWorkerDispatch.DeleteBlock(request),
                 "create_block_group" => PlcWorkerDispatch.CreateBlockGroup(request),
                 "delete_block_group" => PlcWorkerDispatch.DeleteBlockGroup(request),
+                "create_type_group" => PlcWorkerDispatch.CreateTypeGroup(request),
+                "delete_type_group" => PlcWorkerDispatch.DeleteTypeGroup(request),
                 "create_software_unit" => PlcWorkerDispatch.CreateSoftwareUnit(request),
                 "update_software_unit" => PlcWorkerDispatch.UpdateSoftwareUnit(request),
                 "delete_software_unit" => PlcWorkerDispatch.DeleteSoftwareUnit(request),

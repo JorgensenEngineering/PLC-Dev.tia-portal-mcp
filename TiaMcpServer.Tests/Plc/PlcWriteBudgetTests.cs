@@ -134,34 +134,19 @@ public sealed class PlcWriteBudgetTests
         );
     }
 
-    [Fact]
-    public void FailureImportOutcomeOmittedWholeBeforeDocumentOverflow()
+    private static PlcGuardedWriteResponse FailedImportResponse(StructuredOperationFailure failure)
     {
-        var outcome = new BlockImportOutcomeInfo
-        {
-            ImportStage = "completed",
-            ImportResultState = "success",
-            TargetMutationCommitted = true,
-            CompileStage = "unavailable",
-            FinalReadStage = "unavailable",
-            TemporarySourceState = "not_applicable",
-            ContentRelation = new string('r', 5_000),
-        };
         var failed = new StructuredOperationItem(
             "content",
             "update_block_logic",
             OperationBatchStatus.Failed,
             null,
-            new StructuredOperationFailure(
-                WorkerFailureCategories.WorkerOperationFailed,
-                "Compile failed.",
-                outcome
-            ),
+            failure,
             null,
             null,
             Array.Empty<string>()
         );
-        var response = new PlcGuardedWriteResponse(
+        return new PlcGuardedWriteResponse(
             "plc_write",
             PlcWriteContractVersion.Current,
             "applied",
@@ -176,12 +161,194 @@ public sealed class PlcWriteBudgetTests
             null,
             null
         );
+    }
+
+    // A worker-projected outcome at its 48,000-character bound (#268).
+    private static BlockImportOutcomeInfo MaximalProjectedOutcome()
+    {
+        var report = new CompileCheckReport
+        {
+            Scope = "plc",
+            OverallState = "Error",
+            TotalErrorCount = 200,
+        };
+        for (var plcIndex = 0; plcIndex < 8; plcIndex++)
+        {
+            var plc = new TiaMcpServer.Contracts.Plc.PlcCompileInfo
+            {
+                PlcName = "PLC_" + plcIndex,
+                State = "Error",
+                ErrorCount = plcIndex == 0 ? 200 : 0,
+            };
+            for (var index = 0; index < 25; index++)
+                plc.Messages.Add(
+                    new CompileMessageInfo
+                    {
+                        Description = new string('x', 150),
+                        Path = "Network 1",
+                        Severity = "Error",
+                        Owner = "other",
+                        Object = "Group/Helper (FC2)",
+                    }
+                );
+            report.Plcs.Add(plc);
+        }
+        return TiaMcpServer.OpennessWorker.Openness.Block.BlockImportOutcomeProjection.Project(
+            new BlockImportOutcomeInfo
+            {
+                ImportStage = "completed",
+                ImportResultState = "success",
+                TargetMutationCommitted = true,
+                CompileStage = "failed",
+                CompileReport = report,
+                FinalReadStage = "succeeded",
+                TargetPresent = true,
+                ContentRelation = "unknown",
+                TemporarySourceState = "not_applicable",
+            }
+        );
+    }
+
+    [Fact]
+    public void MaximalImportOutcomeFitsTheDefaultItemBudgetInASucceededTypeResult()
+    {
+        // Catches: the worker's outcome bound leaving no room for the enclosing type result.
+        var outcome = MaximalProjectedOutcome();
+        Assert.InRange(CanonicalJson.Serialize(outcome).Length, 40_000, 48_000);
+        var typePath = "PLC_1/Types/" + new string('g', 1_000) + "/" + new string('t', 128);
+        var result = new PlcTypeImportResult(
+            true,
+            "update_type_content",
+            typePath,
+            new string('t', 128),
+            "source",
+            true,
+            0,
+            outcome
+        );
+        var item = new StructuredOperationItem(
+            "type",
+            "update_type_content",
+            OperationBatchStatus.Succeeded,
+            CanonicalJson.ToElement(result),
+            null,
+            null,
+            null,
+            Array.Empty<string>()
+        );
+        var response = FailedImportResponse(
+            new StructuredOperationFailure(WorkerFailureCategories.WorkerOperationFailed, "x")
+        ) with
+        {
+            Success = true,
+            Batch = StructuredOperationBatch.FromItems(new[] { item }),
+        };
+
+        var bounded = PlcWritePayloadBudget.Apply(
+            response,
+            maxItemChars: StructuredOperationBatchPayloadBudget.DefaultItemChars
+        );
+
+        var delivered = Assert.Single(bounded.Batch!.Operations);
+        Assert.NotNull(delivered.Result);
+        Assert.Null(delivered.Omission);
+        Assert.Null(bounded.Omission);
+    }
+
+    [Fact]
+    public void MaximalImportOutcomeOnAFailedItemWithMaximalEngineeringErrorFollowsOmitOutcome()
+    {
+        var engineeringError = new EngineeringErrorInfo
+        {
+            Type = "EngineeringTargetInvocationException",
+            Message = new string('m', 4_000),
+        };
+        var response = FailedImportResponse(
+            new StructuredOperationFailure(
+                WorkerFailureCategories.EngineeringRejected,
+                "TIA Portal rejected the operation.",
+                MaximalProjectedOutcome(),
+                engineeringError
+            )
+        );
+
+        var bounded = PlcWritePayloadBudget.Apply(response, maxDocumentChars: 20_000);
+
+        var item = Assert.Single(bounded.Batch!.Operations);
+        Assert.Equal(engineeringError, item.Failure!.EngineeringError);
+        Assert.Null(item.Failure.BlockImportOutcome);
+        Assert.NotNull(item.Omission);
+        Assert.True(CanonicalJson.Serialize(bounded).Length <= 20_000);
+    }
+
+    [Fact]
+    public void FailureImportOutcomeOmittedWholeBeforeDocumentOverflow()
+    {
+        var outcome = new BlockImportOutcomeInfo
+        {
+            ImportStage = "completed",
+            ImportResultState = "success",
+            TargetMutationCommitted = true,
+            CompileStage = "unavailable",
+            FinalReadStage = "unavailable",
+            TemporarySourceState = "not_applicable",
+            ContentRelation = new string('r', 5_000),
+        };
+        var response = FailedImportResponse(
+            new StructuredOperationFailure(
+                WorkerFailureCategories.WorkerOperationFailed,
+                "Compile failed.",
+                outcome
+            )
+        );
 
         var bounded = PlcWritePayloadBudget.Apply(response, maxDocumentChars: 3_000);
 
         var item = Assert.Single(bounded.Batch!.Operations);
         Assert.Equal("failed", item.Status);
         Assert.Equal(WorkerFailureCategories.WorkerOperationFailed, item.Failure!.Category);
+        Assert.Null(item.Failure.BlockImportOutcome);
+        Assert.Equal(
+            StructuredOperationBatchPayloadBudget.DocumentLimitReason,
+            item.Omission!.Reason
+        );
+        Assert.True(CanonicalJson.Serialize(bounded).Length <= 3_000);
+    }
+
+    [Fact]
+    public void FailureImportOutcomeYieldsToDocumentLimitWhileEngineeringErrorStays()
+    {
+        var outcome = new BlockImportOutcomeInfo
+        {
+            ImportStage = "unknown",
+            ImportResultState = "unavailable",
+            TargetMutationCommitted = null,
+            CompileStage = "unavailable",
+            FinalReadStage = "succeeded",
+            TargetPresent = true,
+            TemporarySourceState = "not_applicable",
+            ContentRelation = new string('r', 5_000),
+        };
+        var engineeringError = new EngineeringErrorInfo
+        {
+            Type = "EngineeringTargetInvocationException",
+            Message = "The block import was rejected.",
+        };
+        var response = FailedImportResponse(
+            new StructuredOperationFailure(
+                WorkerFailureCategories.EngineeringRejected,
+                "TIA Portal rejected the operation.",
+                outcome,
+                engineeringError
+            )
+        );
+
+        var bounded = PlcWritePayloadBudget.Apply(response, maxDocumentChars: 3_000);
+
+        var item = Assert.Single(bounded.Batch!.Operations);
+        Assert.Equal("failed", item.Status);
+        Assert.Equal(WorkerFailureCategories.EngineeringRejected, item.Failure!.Category);
+        Assert.Equal(engineeringError, item.Failure.EngineeringError);
         Assert.Null(item.Failure.BlockImportOutcome);
         Assert.Equal(
             StructuredOperationBatchPayloadBudget.DocumentLimitReason,
@@ -854,6 +1021,97 @@ public sealed class PlcWriteBudgetTests
             """{"batch":null,"contractVersion":"3.1","effects":[],"error":null,"guards":[],"omission":null,"phase":"applied","success":true,"tool":"plc_write","verification":null,"warnings":[]}""",
             document.ToJsonString()
         );
+    }
+
+    [Fact]
+    public void FiftyUpdateTagsWithSixDifferences_FitDefaultBudget()
+    {
+        var source = TagStateResponse(50);
+
+        var bounded = PlcWritePayloadBudget.Apply(source);
+
+        Assert.True(bounded.Success);
+        Assert.Null(bounded.Verification!.Omission);
+        Assert.Equal(50, bounded.Verification.Operations.Count);
+        Assert.All(
+            bounded.Verification.Operations,
+            check => Assert.Equal(6, check.TagStateDifferences!.Count)
+        );
+        Assert.InRange(
+            CanonicalJson.Serialize(bounded).Length,
+            1,
+            StructuredOperationBatchPayloadBudget.MaxDocumentChars
+        );
+    }
+
+    [Fact]
+    public void OmittedChecks_DropTagStateWhole()
+    {
+        var source = TagStateResponse(1);
+        var check = Assert.Single(source.Verification!.Operations);
+        var itemLimit = CanonicalJson.Serialize(check.TagStateDifferences).Length;
+
+        var bounded = PlcWritePayloadBudget.Apply(source, maxItemChars: itemLimit);
+
+        Assert.False(bounded.Success);
+        Assert.True(bounded.Verification!.Success);
+        Assert.Empty(bounded.Verification.Operations);
+        Assert.NotNull(bounded.Verification.Omission);
+        Assert.DoesNotContain("tagStateDifferences", CanonicalJson.Serialize(bounded));
+        Assert.Equal(
+            OperationBatchStatus.Succeeded,
+            Assert.Single(bounded.Batch!.Operations).Status
+        );
+    }
+
+    private static PlcGuardedWriteResponse TagStateResponse(int count)
+    {
+        PlcTagStateDifference[] differences =
+        [
+            new("newName", "mismatch", "Target", "Source", "Source"),
+            new("dataType", "mismatch", "Word", "Byte", "Byte"),
+            new("logicalAddress", "mismatch", "%MW20", "%MB10", "%MB10"),
+            new("externalAccessible", "unrequestedChange", null, "false", "true"),
+            new("externalVisible", "unrequestedChange", null, "false", "true"),
+            new("externalWritable", "mismatch", "true", "false", "false"),
+        ];
+        var checks = Enumerable
+            .Range(0, count)
+            .Select(i =>
+            {
+                var id = $"tag{i}";
+                return new PlcOperationVerification(
+                    id,
+                    true,
+                    "tagState",
+                    null,
+                    null,
+                    null,
+                    $"Operation '{id}': the tag was read back after the update; 6 difference(s) from the request."
+                )
+                {
+                    TagStateDifferences = differences,
+                };
+            })
+            .ToArray();
+        return WithDiagnostics("applied", true, null) with
+        {
+            Verification = new(true, checks, null),
+            Batch = StructuredOperationBatch.FromItems(
+                checks
+                    .Select(check => new StructuredOperationItem(
+                        check.OperationId,
+                        "update_tag",
+                        OperationBatchStatus.Succeeded,
+                        null,
+                        null,
+                        null,
+                        null,
+                        []
+                    ))
+                    .ToArray()
+            ),
+        };
     }
 
     private static PlcGuardedWriteResponse ReadBackResponse(

@@ -444,6 +444,186 @@ public sealed class PlcGuardedWriteMcpTests
     }
 
     [Fact]
+    public async Task PlcTypeCreateAndDeleteRoundTripThroughRegisteredTool()
+    {
+        using var audit = new TempAuditDirectory();
+        Directory.CreateDirectory(audit.Path);
+        await using var harness = await McpProtocolTestHarness.StartProductionSurfaceAsync(
+            McpAccessMode.ReadWrite,
+            audit.Path,
+            Scenario
+        );
+        const string content =
+            "TYPE \"UDT_Fresh\"\nSTRUCT\n    Enabled : Bool;\nEND_STRUCT;\nEND_TYPE";
+        var created = CanonicalToolDocument.Read(
+            await harness.Client.CallToolAsync(
+                "plc_write",
+                new Dictionary<string, object?>
+                {
+                    ["operations"] = new[]
+                    {
+                        new
+                        {
+                            operationId = "create",
+                            operation = "create_type",
+                            typePath = "Station_1/Types/UDT_Fresh",
+                            content,
+                        },
+                    },
+                }
+            )
+        );
+        Assert.True(created.GetProperty("success").GetBoolean(), created.GetRawText());
+        var createCheck = Assert.Single(
+            created.GetProperty("verification").GetProperty("operations").EnumerateArray()
+        );
+        Assert.Equal(
+            ContentHashRules.Compute("source", content),
+            createCheck.GetProperty("contentHash").GetString()
+        );
+
+        const string deletePath = "Station_1/UDT_Settings";
+        var arguments = new Dictionary<string, object?>
+        {
+            ["operations"] = new[]
+            {
+                new
+                {
+                    operationId = "delete",
+                    operation = "delete_type",
+                    typePath = deletePath,
+                },
+            },
+        };
+        var preview = CanonicalToolDocument.Read(
+            await harness.Client.CallToolAsync(
+                "plc_write",
+                new Dictionary<string, object?>(arguments) { ["dryRun"] = true }
+            )
+        );
+        Assert.True(preview.GetProperty("success").GetBoolean(), preview.GetRawText());
+        Assert.Equal("preview", preview.GetProperty("phase").GetString());
+        var guard = Assert.Single(preview.GetProperty("guards").EnumerateArray());
+        Assert.Equal("plc_deletes_type", guard.GetProperty("id").GetString());
+        var users = Assert
+            .Single(preview.GetProperty("effects").EnumerateArray())
+            .GetProperty("effect")
+            .GetProperty("removes")
+            .GetProperty("users");
+        Assert.Equal(3, users.GetProperty("total").GetInt32());
+        Assert.True(users.GetProperty("complete").GetBoolean());
+        Assert.Equal(
+            new (string?, string?)[]
+            {
+                ("DB_Settings", "TypeInstance"),
+                ("FB_Motor", "UsedBy"),
+                ("UDT_Recipe", "TypeInstance"),
+            },
+            users
+                .GetProperty("listed")
+                .EnumerateArray()
+                .Select(user =>
+                    (
+                        user.GetProperty("name").GetString(),
+                        Assert
+                            .Single(user.GetProperty("referenceTypes").EnumerateArray())
+                            .GetString()
+                    )
+                )
+                .OrderBy(user => user.Item1, StringComparer.Ordinal)
+        );
+
+        var applied = CanonicalToolDocument.Read(
+            await harness.Client.CallToolAsync("plc_write", arguments)
+        );
+        Assert.True(applied.GetProperty("success").GetBoolean(), applied.GetRawText());
+        var deletion = Assert.Single(
+            applied.GetProperty("batch").GetProperty("operations").EnumerateArray()
+        );
+        Assert.Equal(
+            deletePath,
+            deletion.GetProperty("result").GetProperty("typePath").GetString()
+        );
+        var deleteCheck = Assert.Single(
+            applied.GetProperty("verification").GetProperty("operations").EnumerateArray()
+        );
+        Assert.Equal("trusted", deleteCheck.GetProperty("check").GetString());
+
+        var missing = CanonicalToolDocument.Read(
+            await harness.Client.CallToolAsync("plc_write", arguments)
+        );
+        Assert.Equal("applied", missing.GetProperty("phase").GetString());
+        Assert.False(missing.GetProperty("success").GetBoolean());
+        var failure = Assert
+            .Single(missing.GetProperty("batch").GetProperty("operations").EnumerateArray())
+            .GetProperty("failure");
+        Assert.Equal("target_not_found", failure.GetProperty("category").GetString());
+    }
+
+    [Fact]
+    public async Task PlcTypeBatchStopsAtFirstFailedItem()
+    {
+        using var audit = new TempAuditDirectory();
+        Directory.CreateDirectory(audit.Path);
+        using var requests = new FakeWorkerRequestLog(audit.Path);
+        await using var harness = await McpProtocolTestHarness.StartProductionSurfaceAsync(
+            McpAccessMode.ReadWrite,
+            audit.Path,
+            Scenario
+        );
+
+        var reply = await harness.Client.CallToolAsync(
+            "plc_write",
+            new Dictionary<string, object?>
+            {
+                ["operations"] = new object[]
+                {
+                    new
+                    {
+                        operationId = "create",
+                        operation = "create_type",
+                        typePath = "Station_1/Types/UDT_Fresh",
+                        content = "TYPE \"UDT_Fresh\"\nSTRUCT\n    Enabled : Bool;\nEND_STRUCT;\nEND_TYPE",
+                    },
+                    new
+                    {
+                        operationId = "missing",
+                        operation = "delete_type",
+                        typePath = "Station_1/Types/UDT_Missing",
+                    },
+                    new
+                    {
+                        operationId = "existing",
+                        operation = "delete_type",
+                        typePath = "Station_1/Types/UDT_Settings",
+                    },
+                },
+            }
+        );
+
+        var root = CanonicalToolDocument.Read(reply);
+        Assert.False(reply.IsError == true);
+        Assert.Equal("applied", root.GetProperty("phase").GetString());
+        Assert.False(root.GetProperty("success").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("error").ValueKind);
+        var results = root.GetProperty("batch")
+            .GetProperty("operations")
+            .EnumerateArray()
+            .ToArray();
+        Assert.Equal(
+            new[] { "succeeded", "failed", "skipped" },
+            results.Select(item => item.GetProperty("status").GetString())
+        );
+        Assert.Equal(
+            "target_not_found",
+            results[1].GetProperty("failure").GetProperty("category").GetString()
+        );
+        Assert.Single(requests.Methods(), method => method == "delete_type");
+        Assert.Single(requests.Methods(), method => method == "get_type_content");
+        Assert.DoesNotContain("read_cross_references", requests.Methods());
+    }
+
+    [Fact]
     public async Task RegisteredPatch_EmptyReplacementPassesShapeAndPreviewsWholeScopeDeletion()
     {
         using var audit = new TempAuditDirectory();
@@ -677,6 +857,111 @@ public sealed class PlcGuardedWriteMcpTests
         Assert.Equal("applied", root.GetProperty("phase").GetString());
         Assert.Contains("update_tag", requests.Methods());
         Assert.Single(NetworkGuardedWriteMcpTests.AuditLines(audit.Path));
+    }
+
+    [Fact]
+    public async Task PlcWrite_UpdateTag_ReportsUnrequestedChangeEndToEnd()
+    {
+        using var audit = new TempAuditDirectory();
+        await using var harness = await McpProtocolTestHarness.StartProductionSurfaceAsync(
+            McpAccessMode.ReadWrite,
+            audit.Path,
+            Scenario
+        );
+        var setup = CanonicalToolDocument.Read(
+            await harness.Client.CallToolAsync(
+                "plc_write",
+                UpdateStartTag(
+                    ("externalAccessible", false),
+                    ("externalVisible", false),
+                    ("externalWritable", false)
+                )
+            )
+        );
+        Assert.True(setup.GetProperty("success").GetBoolean(), setup.GetRawText());
+
+        var reply = await harness.Client.CallToolAsync(
+            "plc_write",
+            UpdateStartTag(
+                ("newName", "StartWord"),
+                ("dataType", "Word"),
+                ("externalWritable", true)
+            )
+        );
+
+        var root = CanonicalToolDocument.Read(reply);
+        Assert.False(reply.IsError == true);
+        Assert.True(root.GetProperty("success").GetBoolean(), root.GetRawText());
+        Assert.Equal("3.1", root.GetProperty("contractVersion").GetString());
+        var item = Assert.Single(
+            root.GetProperty("batch").GetProperty("operations").EnumerateArray()
+        );
+        Assert.Equal("succeeded", item.GetProperty("status").GetString());
+        var result = item.GetProperty("result");
+        Assert.Equal("StartWord", result.GetProperty("tagName").GetString());
+        Assert.False(result.TryGetProperty("before", out _));
+        Assert.False(result.TryGetProperty("observed", out _));
+        Assert.False(result.TryGetProperty("readBackError", out _));
+        var verification = root.GetProperty("verification");
+        Assert.True(verification.GetProperty("success").GetBoolean());
+        var check = Assert.Single(verification.GetProperty("operations").EnumerateArray());
+        Assert.Equal("tagState", check.GetProperty("check").GetString());
+        Assert.True(check.GetProperty("success").GetBoolean());
+        var difference = Assert.Single(check.GetProperty("tagStateDifferences").EnumerateArray());
+        Assert.Equal("externalAccessible", difference.GetProperty("property").GetString());
+        Assert.Equal("unrequestedChange", difference.GetProperty("kind").GetString());
+        Assert.Equal(JsonValueKind.Null, difference.GetProperty("requested").ValueKind);
+        Assert.Equal("false", difference.GetProperty("before").GetString());
+        Assert.Equal("true", difference.GetProperty("observed").GetString());
+    }
+
+    [Fact]
+    public async Task PlcWrite_UpdateTag_ReadBackErrorStillSucceedsEndToEnd()
+    {
+        using var audit = new TempAuditDirectory();
+        await using var harness = await McpProtocolTestHarness.StartProductionSurfaceAsync(
+            McpAccessMode.ReadWrite,
+            audit.Path,
+            "plc-write-update-tag-read-back-error"
+        );
+
+        var reply = await harness.Client.CallToolAsync(
+            "plc_write",
+            UpdateStartTag(("externalWritable", false))
+        );
+
+        var root = CanonicalToolDocument.Read(reply);
+        Assert.False(reply.IsError == true);
+        Assert.True(root.GetProperty("success").GetBoolean(), root.GetRawText());
+        var item = Assert.Single(
+            root.GetProperty("batch").GetProperty("operations").EnumerateArray()
+        );
+        Assert.Equal("succeeded", item.GetProperty("status").GetString());
+        Assert.False(item.GetProperty("result").TryGetProperty("readBackError", out _));
+        var verification = root.GetProperty("verification");
+        Assert.True(verification.GetProperty("success").GetBoolean());
+        var check = Assert.Single(verification.GetProperty("operations").EnumerateArray());
+        Assert.Equal("trusted", check.GetProperty("check").GetString());
+        Assert.True(check.GetProperty("success").GetBoolean());
+        Assert.Contains("scripted tag read-back failure", check.GetProperty("message").GetString());
+        Assert.False(check.TryGetProperty("tagStateDifferences", out _));
+    }
+
+    private static Dictionary<string, object?> UpdateStartTag(
+        params (string Property, object Value)[] changes
+    )
+    {
+        var update = new Dictionary<string, object?>
+        {
+            ["operationId"] = "tag",
+            ["operation"] = "update_tag",
+            ["plcName"] = "PLC_2",
+            ["tableName"] = "Default tag table",
+            ["name"] = "Start",
+        };
+        foreach (var (property, value) in changes)
+            update.Add(property, value);
+        return new() { ["operations"] = new[] { update } };
     }
 
     // Captured live (Task 6, L1/L10: TIA Portal V21, English UI); the FakeWorker replays it verbatim.

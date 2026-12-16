@@ -37,6 +37,7 @@ public static class PlcOperationCatalog
             Array.Empty<string>(),
             new[] { "plcName", "unitName", "tableName", "folderPath" }
         ),
+        ["list_opcua_server_interfaces"] = Read(new[] { "exportDirectory" }, new[] { "plcName" }),
         ["list_software_units"] = Read(Array.Empty<string>(), new[] { "plcName" }),
 
         // Public patch requests carry edits; normalized execution uses the full-replacement operation.
@@ -52,6 +53,8 @@ public static class PlcOperationCatalog
             new[] { "typePath", "content", "expectedContentHash" },
             new[] { "format" }
         ),
+        ["create_type"] = Write(new[] { "typePath", "content" }, new[] { "format" }),
+        ["delete_type"] = Write(new[] { "typePath" }, Array.Empty<string>()),
         ["create_tag_table"] = Write(
             new[] { "tableName" },
             new[] { "plcName", "unitName", "folderPath" }
@@ -102,6 +105,8 @@ public static class PlcOperationCatalog
         ["delete_block"] = Write(new[] { "blockPath" }, Array.Empty<string>()),
         ["create_block_group"] = Write(new[] { "blockPath" }, Array.Empty<string>()),
         ["delete_block_group"] = Write(new[] { "blockPath" }, Array.Empty<string>()),
+        ["create_type_group"] = Write(new[] { "typePath" }, Array.Empty<string>()),
+        ["delete_type_group"] = Write(new[] { "typePath" }, Array.Empty<string>()),
         ["create_software_unit"] = Write(
             new[] { "unitName" },
             new[] { "plcName", "author", "namespacePreset", "comment" }
@@ -145,6 +150,7 @@ public static class PlcOperationCatalog
         ("blockType", op => op.BlockType),
         ("language", op => op.Language),
         ("obEventClass", op => op.ObEventClass),
+        ("exportDirectory", op => op.ExportDirectory),
         ("author", op => op.Author),
         ("namespacePreset", op => op.NamespacePreset),
         ("relatedObject", op => op.RelatedObject),
@@ -205,9 +211,28 @@ public static class PlcOperationCatalog
         return false;
     }
 
+    /// <summary>
+    /// Call-level read validation: count, operationId envelope and a known read operation name.
+    /// Item field errors are left to <see cref="ValidateReadItem"/> so one bad item fails alone.
+    /// </summary>
     public static OperationValidation ValidateRead(
         IReadOnlyList<PlcOperationRequest>? operations
     ) => Validate(operations, write: false);
+
+    /// <summary>
+    /// Field validation for one read item that passed <see cref="ValidateRead"/>; returns the
+    /// joined errors, or null when the item may run.
+    /// </summary>
+    public static string? ValidateReadItem(PlcOperationRequest operation)
+    {
+        var errors = new List<string>();
+        if (ResolveSpec(operation, errors, write: false) is { } spec)
+        {
+            ValidateFields(operation, spec, errors, write: false);
+        }
+
+        return errors.Count == 0 ? null : string.Join("\n", errors);
+    }
 
     public static OperationValidation ValidateWrite(
         IReadOnlyList<PlcOperationRequest>? operations
@@ -259,7 +284,11 @@ public static class PlcOperationCatalog
             }
 
             envelopeValid.Add(operation);
-            ValidateItem(operation, errors, write);
+            // Reads check only the operation name here; ValidateReadItem fails bad fields per item.
+            if (ResolveSpec(operation, errors, write) is { } spec && write)
+            {
+                ValidateFields(operation, spec, errors, write);
+            }
         }
 
         if (write)
@@ -275,12 +304,12 @@ public static class PlcOperationCatalog
             );
     }
 
-    private static void ValidateItem(PlcOperationRequest operation, List<string> errors, bool write)
+    private static Spec? ResolveSpec(PlcOperationRequest operation, List<string> errors, bool write)
     {
         if (string.IsNullOrWhiteSpace(operation.Operation))
         {
             errors.Add($"Operation name is required for operationId '{operation.OperationId}'.");
-            return;
+            return null;
         }
 
         if (!Specs.TryGetValue(operation.Operation, out var spec))
@@ -290,7 +319,7 @@ public static class PlcOperationCatalog
                     + $"Valid {(write ? "write" : "read")} operations: "
                     + $"{string.Join(", ", write ? WriteOperationNames : ReadOperationNames)}."
             );
-            return;
+            return null;
         }
 
         if (spec.IsWrite != write)
@@ -300,9 +329,19 @@ public static class PlcOperationCatalog
                     ? $"'{operation.Operation}' is a read operation; use plc_read."
                     : $"'{operation.Operation}' is a write operation; use plc_write."
             );
-            return;
+            return null;
         }
 
+        return spec;
+    }
+
+    private static void ValidateFields(
+        PlcOperationRequest operation,
+        Spec spec,
+        List<string> errors,
+        bool write
+    )
+    {
         var prefix = $"Operation '{operation.Operation}' (operationId '{operation.OperationId}')";
         foreach (var (name, isSet) in OperationFields)
         {
@@ -351,16 +390,31 @@ public static class PlcOperationCatalog
             }
         }
 
+        ValidatePaths(operation, prefix, errors);
+
+        if (
+            operation.Operation == "list_opcua_server_interfaces"
+            && operation.ExportDirectory is { } exportDirectory
+        )
+        {
+            var check = TiaMcpServer.Contracts.Vci.VciPathPolicy.ValidateRoot(exportDirectory);
+            if (!check.IsValid)
+            {
+                errors.Add(
+                    $"{prefix}: exportDirectory '{exportDirectory}' is not valid ({check.Reason})."
+                );
+            }
+        }
+
         if (write)
         {
             ValidateWriteItem(operation, prefix, formatIsValid, errors);
         }
     }
 
-    private static void ValidateWriteItem(
+    private static void ValidatePaths(
         PlcOperationRequest operation,
         string prefix,
-        bool formatIsValid,
         List<string> errors
     )
     {
@@ -387,17 +441,41 @@ public static class PlcOperationCatalog
         {
             try
             {
-                _ = PlcTypeAddress.Parse(operation.TypePath);
+                var address = PlcTypeAddress.Parse(operation.TypePath);
+                if (
+                    operation.Operation is "create_type_group" or "delete_type_group"
+                    && address.PlcName is null
+                )
+                {
+                    errors.Add(
+                        $"{prefix}: typePath '{operation.TypePath}' is a single name. Use 'PLC/Name' (the PLC root type group) "
+                            + "or the deterministic 'PLC/Types/.../Name'."
+                    );
+                }
+                else if (operation.Operation == "create_type" && !address.IsDeterministic)
+                {
+                    errors.Add(
+                        $"{prefix}: create_type requires a deterministic typePath ('PLC/Types/.../TypeName' or 'PLC/Units/Unit/Types/.../TypeName')."
+                    );
+                }
             }
             catch (ArgumentException exception)
             {
                 errors.Add($"{prefix}: {exception.Message}");
             }
         }
+    }
 
+    private static void ValidateWriteItem(
+        PlcOperationRequest operation,
+        string prefix,
+        bool formatIsValid,
+        List<string> errors
+    )
+    {
         if (operation.Operation == "create_block")
         {
-            ValidateObCreation(operation, prefix, errors);
+            ValidateBlockCreation(operation, prefix, errors);
         }
 
         if (operation.Operation == "patch_block_logic" && operation.Edits is { } edits)
@@ -483,7 +561,7 @@ public static class PlcOperationCatalog
         }
     }
 
-    private static void ValidateObCreation(
+    private static void ValidateBlockCreation(
         PlcOperationRequest operation,
         string prefix,
         List<string> errors
@@ -504,9 +582,17 @@ public static class PlcOperationCatalog
             }
         }
 
-        if (isOb && string.Equals(operation.Language, "GRAPH", StringComparison.OrdinalIgnoreCase))
+        // Shared with the worker, so dryRun refuses exactly the pairs apply refuses (#264).
+        if (!string.IsNullOrWhiteSpace(operation.BlockType))
         {
-            errors.Add($"{prefix}: language GRAPH is not supported for blockType OB.");
+            var (blockType, language) = BlockCreateRules.Normalize(
+                operation.BlockType!,
+                operation.Language
+            );
+            if (BlockCreateRules.Validate(blockType, language) is { } typeLanguageError)
+            {
+                errors.Add($"{prefix}: {typeLanguageError}");
+            }
         }
     }
 
@@ -580,6 +666,52 @@ public static class PlcOperationCatalog
                     $"Operation '{operation.Operation}' (operationId '{operation.OperationId}'): block '{operation.BlockPath}' "
                         + "is created earlier in this call, so no content hash can exist for it. Read it after the call."
                 );
+            }
+        }
+
+        ValidateTypeWriteCall(operations, errors);
+    }
+
+    private static void ValidateTypeWriteCall(
+        IReadOnlyList<PlcOperationRequest> operations,
+        List<string> errors
+    )
+    {
+        var typeMutations = new List<PlcOperationRequest>();
+        foreach (var operation in operations)
+        {
+            var typePath = operation.TypePath;
+            if (string.IsNullOrWhiteSpace(typePath))
+                continue;
+
+            var prefix =
+                $"Operation '{operation.Operation}' (operationId '{operation.OperationId}'): type '{typePath}'";
+            bool SameType(PlcOperationRequest earlier) =>
+                PlcTypeKey.SameType(earlier.TypePath!, typePath);
+
+            switch (operation.Operation)
+            {
+                case "update_type_content":
+                    if (
+                        typeMutations.Exists(earlier =>
+                            earlier.Operation == "create_type" && SameType(earlier)
+                        )
+                    )
+                    {
+                        errors.Add(
+                            $"{prefix} is created earlier in this call, so no content hash can exist for it. Read it after the call."
+                        );
+                    }
+                    break;
+                case "create_type":
+                case "delete_type":
+                    if (typeMutations.FindLast(SameType)?.Operation == operation.Operation)
+                    {
+                        var action = operation.Operation == "create_type" ? "created" : "deleted";
+                        errors.Add($"{prefix} is {action} earlier in this call.");
+                    }
+                    typeMutations.Add(operation);
+                    break;
             }
         }
     }

@@ -1,3 +1,4 @@
+using Siemens.Engineering;
 using TiaMcpServer.Contracts.Block;
 using TiaMcpServer.Contracts.Worker;
 using TiaMcpServer.OpennessWorker.Openness.Infrastructure;
@@ -82,19 +83,33 @@ internal static class BlockImportCoordinator
     public static BlockImportResult ExecuteSource(
         Action<BlockImportInvocationBoundary, BlockSourceArtifactTracker> importSource,
         Func<bool, BlockPostconditionEvidence> observePostcondition
+    ) => ExecuteDirect(sourceApplicable: true, importSource, observePostcondition);
+
+    /// <summary>
+    /// Runs an import whose caller owns staging (the type route): the source route reports
+    /// generation failures and tracks its temporary external source, the XML route reports
+    /// import failures. <paramref name="cleanup"/> runs once on every path.
+    /// </summary>
+    internal static BlockImportResult ExecuteDirect(
+        bool sourceApplicable,
+        Action<BlockImportInvocationBoundary, BlockSourceArtifactTracker> invokeTarget,
+        Func<bool, BlockPostconditionEvidence> observePostcondition,
+        Func<string?>? cleanup = null
     )
     {
-        if (importSource is null)
-            throw new ArgumentNullException(nameof(importSource));
+        if (invokeTarget is null)
+            throw new ArgumentNullException(nameof(invokeTarget));
         if (observePostcondition is null)
             throw new ArgumentNullException(nameof(observePostcondition));
 
         return RunOutcome(
-            new BlockSourceArtifactTracker(sourceApplicable: true),
-            importSource,
+            new BlockSourceArtifactTracker(sourceApplicable),
+            invokeTarget,
             observePostcondition,
-            BlockImportDiagnosticContext.Generation,
-            cleanup: null
+            sourceApplicable
+                ? BlockImportDiagnosticContext.Generation
+                : BlockImportDiagnosticContext.Import,
+            cleanup
         );
     }
 
@@ -130,6 +145,7 @@ internal static class BlockImportCoordinator
         var boundary = new BlockImportInvocationBoundary();
         var warnings = new List<string>();
         Exception? primaryFailure = null;
+        var targetFailed = false;
 
         try
         {
@@ -138,18 +154,13 @@ internal static class BlockImportCoordinator
         catch (Exception exception) when (IsRecoverableFailure(exception))
         {
             primaryFailure = exception;
+            targetFailed = true;
         }
         catch
         {
             // A fatal target failure keeps its original identity. XML staging still
             // belongs to this operation and must be cleaned before propagating that failure.
-            try
-            {
-                cleanup?.Invoke();
-            }
-            catch
-            { /* Cleanup cannot replace the original fatal failure. */
-            }
+            CleanupBeforeFatal(cleanup);
             throw;
         }
 
@@ -162,6 +173,7 @@ internal static class BlockImportCoordinator
         {
             throw CreateAmbiguousBoundaryFailure(
                 primaryFailure ?? snapshotFailure,
+                targetFailed,
                 sourceTracker,
                 observePostcondition,
                 failureContext,
@@ -190,6 +202,11 @@ internal static class BlockImportCoordinator
             }
             catch (Exception observationFailure)
             {
+                if (!IsRecoverableFailure(observationFailure))
+                {
+                    CleanupBeforeFatal(cleanup);
+                    throw;
+                }
                 if (primaryFailure is null)
                     primaryFailure = observationFailure;
                 warnings.Add(
@@ -224,21 +241,15 @@ internal static class BlockImportCoordinator
         if (primaryFailure is not null)
         {
             if (primaryFailure is WorkerOperationException workerFailure)
-            {
                 AddWarnings(warnings, workerFailure.Warnings);
-                throw new WorkerOperationException(
-                    workerFailure.FailureCategory,
-                    BlockImportDiagnosticSanitizer.Failure(failureContext, workerFailure),
-                    BlockImportDiagnosticSanitizer.SanitizeWarnings(warnings),
-                    outcome
-                );
-            }
 
+            var (category, engineeringError) = ClassifyFailure(primaryFailure, targetFailed);
             throw new WorkerOperationException(
-                WorkerFailureCategories.WorkerOperationFailed,
+                category,
                 BlockImportDiagnosticSanitizer.Failure(failureContext, primaryFailure),
-                warnings,
-                outcome
+                BlockImportDiagnosticSanitizer.SanitizeWarnings(warnings),
+                outcome,
+                engineeringError: engineeringError
             );
         }
 
@@ -270,6 +281,7 @@ internal static class BlockImportCoordinator
 
     private static WorkerOperationException CreateAmbiguousBoundaryFailure(
         Exception failure,
+        bool targetFailed,
         BlockSourceArtifactTracker sourceTracker,
         Func<bool, BlockPostconditionEvidence> observePostcondition,
         BlockImportDiagnosticContext failureContext,
@@ -297,6 +309,11 @@ internal static class BlockImportCoordinator
         }
         catch (Exception observationFailure)
         {
+            if (!IsRecoverableFailure(observationFailure))
+            {
+                CleanupBeforeFatal(cleanup);
+                throw;
+            }
             warnings.Add(
                 BlockImportDiagnosticSanitizer.Failure(
                     BlockImportDiagnosticContext.Verification,
@@ -331,15 +348,37 @@ internal static class BlockImportCoordinator
             sourceTracker.Snapshot()
         );
 
+        var (category, engineeringError) = ClassifyFailure(failure, targetFailed);
         return new WorkerOperationException(
-            failure is WorkerOperationException categorized
-                ? categorized.FailureCategory
-                : WorkerFailureCategories.WorkerOperationFailed,
+            category,
             BlockImportDiagnosticSanitizer.Failure(failureContext, failure),
             BlockImportDiagnosticSanitizer.SanitizeWarnings(warnings),
-            outcome
+            outcome,
+            engineeringError: engineeringError
         );
     }
+
+    /// <summary>
+    /// A categorized worker failure keeps its category and engineering error. A native Siemens
+    /// failure from the target invocation (the import or generation call) takes the shared
+    /// classification and is described; any other failure, observation included, stays generic.
+    /// </summary>
+    private static (string Category, EngineeringErrorInfo? EngineeringError) ClassifyFailure(
+        Exception failure,
+        bool targetFailed
+    ) =>
+        failure switch
+        {
+            WorkerOperationException categorized => (
+                categorized.FailureCategory,
+                categorized.EngineeringError
+            ),
+            EngineeringException native when targetFailed => (
+                WorkerExecution.Classify(native, mutates: true),
+                WorkerExecution.Describe(native)
+            ),
+            _ => (WorkerFailureCategories.WorkerOperationFailed, null),
+        };
 
     private static WorkerOperationException CreatePreTargetFailure(
         Exception failure,
@@ -422,6 +461,17 @@ internal static class BlockImportCoordinator
                 throw new InvalidOperationException(
                     "Block import staging did not preserve the declared document order."
                 );
+        }
+    }
+
+    private static void CleanupBeforeFatal(Func<string?>? cleanup)
+    {
+        try
+        {
+            cleanup?.Invoke();
+        }
+        catch
+        { /* Cleanup cannot replace the original fatal failure. */
         }
     }
 

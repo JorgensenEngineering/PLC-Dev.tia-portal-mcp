@@ -1,3 +1,6 @@
+using System.Text.Json;
+using TiaMcpServer.Contracts.Block;
+using TiaMcpServer.Contracts.Worker;
 using TiaMcpServer.OpennessWorker.Openness.Plc;
 using TiaMcpServer.OpennessWorker.Worker;
 
@@ -21,11 +24,32 @@ internal static class BlockImportDiagnosticSanitizer
     internal const string StaleTargetRefusal =
         "The block target or owner changed after its content was checked. Read the current content before retrying.";
 
+    internal const string TypeStaleTargetRefusal =
+        "The PLC data type target or owner changed after its content was checked. Read the current content before retrying.";
+
+    private const string TypeSourceCollisionPrefix =
+        "A PLC data type with the same name already exists at ";
+    private const int MaxTypeCollisionPathChars = 128;
+
+    // This path is composed from resolved type and folder names, never the submitted document or
+    // a Siemens exception. JSON quoting escapes control characters and directional overrides.
+    internal static string TypeSourceCollision(string existingPath)
+    {
+        var half = MaxTypeCollisionPathChars / 2;
+        var path =
+            existingPath.Length <= MaxTypeCollisionPathChars
+                ? existingPath
+                : existingPath.Substring(0, half)
+                    + "..."
+                    + existingPath.Substring(existingPath.Length - half);
+        return TypeSourceCollisionPrefix + JsonSerializer.Serialize(path) + ".";
+    }
+
     public static string Failure(BlockImportDiagnosticContext context, Exception? exception = null)
     {
         if (
             exception is WorkerOperationException workerFailure
-            && IsClosedFailureSummary(workerFailure.Message)
+            && IsClosedFailureSummary(workerFailure)
         )
             return workerFailure.Message;
 
@@ -88,8 +112,36 @@ internal static class BlockImportDiagnosticSanitizer
             );
     }
 
-    private static bool IsClosedFailureSummary(string message)
+    private static bool IsClosedFailureSummary(WorkerOperationException failure)
     {
+        var message = failure.Message;
+        if (
+            failure.FailureCategory == WorkerFailureCategories.ValidationError
+            && message.StartsWith(TypeSourceCollisionPrefix + "\"", StringComparison.Ordinal)
+            && message.EndsWith("\".", StringComparison.Ordinal)
+        )
+            return true;
+
+        // Fixed request-shape refusals carry no submitted content or project data and name the
+        // fix; replacing them with a stage summary leaves the caller guessing.
+        if (
+            failure.FailureCategory == WorkerFailureCategories.ValidationError
+            && (
+                BlockBundleFormatMessages.IsFormatRefusal(message)
+                || string.Equals(
+                    message,
+                    BlockImportRouting.NoSimaticMlDocumentRefusal,
+                    StringComparison.Ordinal
+                )
+                || string.Equals(
+                    message,
+                    BlockImportRouting.CompanionDocumentChangedRefusal,
+                    StringComparison.Ordinal
+                )
+            )
+        )
+            return true;
+
         // Fixed stale-state refusals carry no project data and tell the caller to re-read;
         // replacing them with a stage summary hides why nothing was imported.
         if (
@@ -97,7 +149,9 @@ internal static class BlockImportDiagnosticSanitizer
                 message,
                 PlcWritePreconditions.ContentHashMismatchMessage,
                 StringComparison.Ordinal
-            ) || string.Equals(message, StaleTargetRefusal, StringComparison.Ordinal)
+            )
+            || string.Equals(message, StaleTargetRefusal, StringComparison.Ordinal)
+            || string.Equals(message, TypeStaleTargetRefusal, StringComparison.Ordinal)
         )
             return true;
 

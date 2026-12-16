@@ -15,7 +15,7 @@ public sealed class PlcOperationRequest : IOperationBatchItem
     public string OperationId { get; set; } = string.Empty;
 
     [Description(
-        "PLC operation to run. Reads (plc_read): get_block_content, get_type_content, list_tag_tables, list_software_units. Writes (plc_write): update_block_logic, patch_block_logic, update_type_content, create_tag_table, delete_tag_table, create_tag, update_tag, delete_tag, create_user_constant, update_user_constant, delete_user_constant, create_block, delete_block, create_block_group, delete_block_group, create_software_unit, update_software_unit, delete_software_unit, create_unit_relation, delete_unit_relation."
+        "PLC operation to run. Reads (plc_read): get_block_content, get_type_content, list_tag_tables, list_opcua_server_interfaces, list_software_units. Writes (plc_write): update_block_logic, patch_block_logic, update_type_content, create_type, delete_type, create_tag_table, delete_tag_table, create_tag, update_tag, delete_tag, create_user_constant, update_user_constant, delete_user_constant, create_block, delete_block, create_block_group, delete_block_group, create_type_group, delete_type_group, create_software_unit, update_software_unit, delete_software_unit, create_unit_relation, delete_unit_relation."
     )]
     public string Operation { get; set; } = string.Empty;
 
@@ -25,12 +25,12 @@ public sealed class PlcOperationRequest : IOperationBatchItem
     public string? BlockPath { get; set; }
 
     [Description(
-        "PLC data type path, e.g. PLC_1/Types/AnalogInputSettings. Required by get_type_content and update_type_content."
+        "Required by get_type_content, update_type_content, create_type, delete_type, create_type_group and delete_type_group. For create_type, use PLC/Types/[folder/...]/Name or PLC/Units/Unit/Types/[folder/...]/Name. create_type_group and delete_type_group name the group itself the same way, or PLC/Name for a group directly in the PLC's data types root."
     )]
     public string? TypePath { get; set; }
 
     [Description(
-        "Document format. Valid values: source, xml. Content writes require expectedContentHash in the same format. Block reads, update_block_logic and patch_block_logic default to xml; type reads/writes default to source. Block source export is supported for global data blocks and SCL-language FB/FC/OB. XML patch anchors match only the authoritative .xml document."
+        "Document format. Valid values: source, xml. When expectedContentHash is required, it must be in the same format. Block reads, update_block_logic and patch_block_logic default to xml; type content operations default to source. Block source export is supported for global data blocks and SCL-language FB/FC/OB. XML patch anchors match only the authoritative .xml document."
     )]
     public string? Format { get; set; }
 
@@ -60,7 +60,7 @@ public sealed class PlcOperationRequest : IOperationBatchItem
     public string? FolderPath { get; set; }
 
     [Description(
-        "Full replacement document for update_block_logic (Simatic ML XML or external source) or update_type_content (external source or Simatic ML XML), in the write format. Required by both."
+        "Full Simatic ML XML or external-source document in the write format. Required by update_block_logic, update_type_content and create_type."
     )]
     public string? Content { get; set; }
 
@@ -119,7 +119,7 @@ public sealed class PlcOperationRequest : IOperationBatchItem
     public string? BlockType { get; set; }
 
     [Description(
-        "Programming language for create_block (FB/FC/OB only). Valid values: LAD, FBD, STL, SCL, GRAPH. Defaults to LAD. Omit for blockType=GlobalDB, which always uses DB."
+        "Programming language for create_block (FB/FC/OB only). Valid values: LAD, FBD, STL, SCL, GRAPH (FB only). Defaults to LAD. Omit for blockType=GlobalDB, which always uses DB."
     )]
     public string? Language { get; set; }
 
@@ -127,6 +127,11 @@ public sealed class PlcOperationRequest : IOperationBatchItem
         "OB event class for create_block when blockType=OB; defaults to ProgramCycle. The server assigns the OB number."
     )]
     public string? ObEventClass { get; set; }
+
+    [Description(
+        "Required by list_opcua_server_interfaces: absolute local directory the exported NodeSet XML files are written to. Must not be the user profile root or a drive root and must not traverse outside itself ('..'); created if missing."
+    )]
+    public string? ExportDirectory { get; set; }
 
     [Description(
         "Optional software-unit author for create_software_unit and update_software_unit; an empty string clears it."

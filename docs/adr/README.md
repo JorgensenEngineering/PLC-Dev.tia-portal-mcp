@@ -51,6 +51,9 @@ To add one, copy [TEMPLATE.md](TEMPLATE.md) to `NNNN-<slug>.md` with the next fr
 | [0026](0026-direct-vci-apply.md) | VCI resolves current targets on apply and guards the confirmed SIMATIC SD hazard | Accepted | vci | 2026-12-02 |  |
 | [0027](0027-direct-project-lifecycle-apply.md) | Full-mode project lifecycle applies directly with execution admission checks | Accepted | write-safety | 2026-12-05 |  |
 | [0028](0028-write-preview-references.md) | Preview references restore exact write requests through normal apply | Accepted | write-safety | 2026-12-05 |  |
+| [0029](0029-content-import-native-rejections-expose-engineering-error.md) | Content-import native rejections expose a bounded engineering error | Accepted | plc | 2026-12-09 |  |
+| [0030](0030-import-compile-diagnostics-owner-and-exposure.md) | Import compile diagnostics carry compiler text, owner and object | Accepted | plc | 2026-12-11 |  |
+| [0031](0031-plc-update-tag-property-read-back.md) | PLC tag updates report property read-back | Accepted | plc | 2026-12-11 |  |
 | [0029](0029-target-tia-portal-v21-1.md) | This fork targets the TIA Portal V21.1 Openness API | Accepted | platform | 2026-12-09 |  |
 | [0030](0030-software-unit-support.md) | Standard and safety software units resolve through one locator, with Portal as the authority | Accepted | plc | 2026-12-09 |  |
 | [0031](0031-explicit-v21-project-upgrade.md) | V21 projects are upgraded to the V21.1 format only on an explicit save_project opt-in | Accepted | platform | 2026-12-09 |  |

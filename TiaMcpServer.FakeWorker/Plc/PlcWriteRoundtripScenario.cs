@@ -1,5 +1,6 @@
 using System.Text.Json;
 using TiaMcpServer.Contracts.Block;
+using TiaMcpServer.Contracts.CrossReferences;
 using TiaMcpServer.Contracts.Json;
 using TiaMcpServer.Contracts.Network;
 using TiaMcpServer.Contracts.Plc;
@@ -21,6 +22,7 @@ namespace TiaMcpServer.FakeWorker.Plc;
 /// <c>driftAtImport</c> edits block content just before an import checks its hash (a TIA UI edit);
 /// <c>driftAfterWrite</c> changes exports after an earlier mutation, exercising a dependent late replan;
 /// <c>skippedBlock</c> makes the tree walker report an unreadable block under PLC_1's program blocks.
+/// <c>failTagReadBack</c> leaves the update applied and reports an error for the final tag read.
 /// Creating the tag <c>RejectedByPortal</c>, or a block, block group or tag table whose name is taken, fails as Portal's own
 /// rejection (<c>engineering_rejected</c> with Siemens evidence): the worker no longer pre-checks those names.
 /// Creating a tag whose name the table already holds returns the live-captured Siemens document verbatim.
@@ -28,6 +30,8 @@ namespace TiaMcpServer.FakeWorker.Plc;
 /// the safety unit cannot be deleted, and a taken unit name or a duplicate relation fails as Portal's rejection.
 /// Source comments <c>// fixture: shared-compile-errors</c>, <c>// fixture: shared-compile-worker-failure</c>,
 /// and <c>// fixture: shared-compile-malformed</c> select the corresponding later compile outcome on that PLC.
+/// Type content containing <c>fixture: type-compile-failed</c> reports a failed whole-PLC compile
+/// (an unrelated broken block, #261) while the type update itself completes.
 /// </summary>
 sealed class PlcWriteRoundtripScenario(
     Func<string, BlockImportOutcomeInfo> completedOutcome,
@@ -40,9 +44,13 @@ sealed class PlcWriteRoundtripScenario(
     string? importFailure = null,
     bool invalidImportOutcome = false,
     bool normalizeReadBackConstant = false,
-    bool transformReadBackOnCompile = false
+    bool transformReadBackOnCompile = false,
+    bool failTagReadBack = false
 )
 {
+    private const string TagReadBackError =
+        "InvalidOperationException: scripted tag read-back failure";
+
     private const string RejectedTagName = "RejectedByPortal";
 
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
@@ -62,7 +70,8 @@ sealed class PlcWriteRoundtripScenario(
         public string Device { get; } = device;
         public List<TagTableInfo> Tables { get; } = new();
         public Group Root { get; } = new("Program blocks");
-        public List<string> Types { get; } = new();
+        public HashSet<string> Types { get; } = new(Names);
+        public Group TypeRoot { get; } = new("PLC data types");
         public List<SoftwareUnitInfo> Units { get; } = new();
     }
 
@@ -90,6 +99,7 @@ sealed class PlcWriteRoundtripScenario(
                         or "browse_project_tree_v3_snapshot"
                         or "get_block_content"
                         or "get_type_content"
+                        or "read_cross_references"
                         or "read_hardware_config"
                         or "compile_check"
                     );
@@ -97,31 +107,35 @@ sealed class PlcWriteRoundtripScenario(
         }
         catch (WorkerOperationException ex)
         {
-            // These exception fixtures do not commit replacement content. Keep that target-import
-            // outcome separate from the execution envelope's possible native mutation.
-            var notStarted =
-                request.Method != "update_block_logic"
-                    ? null
-                    : new BlockImportOutcomeInfo
-                    {
-                        ImportStage = "not_started",
-                        ImportResultState = "unavailable",
-                        TargetMutationCommitted = false,
-                        CompileStage = "not_started",
-                        FinalReadStage = "not_started",
-                        ContentRelation = "unknown",
-                        TemporarySourceState =
-                            request.Format == SourceFormatNames.Source
-                                ? "not_created"
-                                : "not_applicable",
-                    };
+            // An exception fixture carries its own attempted import outcome; otherwise a content
+            // update reports a not-started preflight outcome, separate from the execution envelope.
+            var outcome =
+                ex.BlockImportOutcome
+                ?? (
+                    request.Method
+                        is not ("update_block_logic" or "update_type_content" or "create_type")
+                        ? null
+                        : new BlockImportOutcomeInfo
+                        {
+                            ImportStage = "not_started",
+                            ImportResultState = "unavailable",
+                            TargetMutationCommitted = false,
+                            CompileStage = "not_started",
+                            FinalReadStage = "not_started",
+                            ContentRelation = "unknown",
+                            TemporarySourceState =
+                                request.Format == SourceFormatNames.Source
+                                    ? "not_created"
+                                    : "not_applicable",
+                        }
+                );
             return JsonSerializer.Serialize(
                 new WorkerResponse
                 {
                     Success = false,
                     FailureCategory = ex.FailureCategory,
                     Error = ex.Message,
-                    BlockImportOutcome = notStarted,
+                    BlockImportOutcome = outcome,
                     EngineeringError = ex.EngineeringError,
                     PlcWriteExecution = _execution,
                 },
@@ -134,10 +148,14 @@ sealed class PlcWriteRoundtripScenario(
         method
             is "update_block_logic"
                 or "update_type_content"
+                or "create_type"
+                or "delete_type"
                 or "create_block"
                 or "delete_block"
                 or "create_block_group"
                 or "delete_block_group"
+                or "create_type_group"
+                or "delete_type_group"
                 or "create_tag_table"
                 or "delete_tag_table"
                 or "create_tag"
@@ -237,8 +255,11 @@ sealed class PlcWriteRoundtripScenario(
             "browse_project_tree_v3_snapshot" => Tree(request, fallbackProjectPath),
             "get_block_content" => Export(request),
             "get_type_content" => ExportType(request),
+            "read_cross_references" => ReadTypeReferences(request),
             "update_block_logic" => UpdateBlock(request),
-            "update_type_content" => UpdateType(request),
+            "update_type_content" or "create_type" => ImportType(request),
+            "delete_type" => DeleteType(request),
+            "create_type_group" or "delete_type_group" => TypeGroupWrite(request),
             "compile_check" => Compile(request),
             "create_block" or "delete_block" or "create_block_group" or "delete_block_group" =>
                 BlockWrite(request),
@@ -455,6 +476,7 @@ sealed class PlcWriteRoundtripScenario(
                             NodeType = ProjectTreeNodeTypes.Type,
                             Children = new(),
                         })
+                        .Concat(plc.TypeRoot.Groups.Select(TypeGroupNode))
                         .ToList(),
                 },
             },
@@ -614,11 +636,17 @@ sealed class PlcWriteRoundtripScenario(
                 StringComparison.Ordinal
             )
         )
-            throw PortalRejection("The scripted source generation was rejected.");
+            throw PortalRejection(
+                "The scripted source generation was rejected.",
+                RejectedImportOutcome(format)
+            );
         if (importFailure is not null)
         {
             if (importFailure == WorkerFailureCategories.EngineeringRejected)
-                throw PortalRejection("The block import was rejected.");
+                throw PortalRejection(
+                    "The block import was rejected.",
+                    RejectedImportOutcome(format)
+                );
             Throw(importFailure, "The scripted block import failed.");
         }
         _content[Key(path, format)] = normalizeReadBackConstant
@@ -784,27 +812,204 @@ sealed class PlcWriteRoundtripScenario(
         return Ok(report);
     }
 
-    private string UpdateType(WorkerRequest request)
+    private string ImportType(WorkerRequest request)
     {
-        var (plc, type) = ResolveType(request.TypePath!);
         var format = request.Format ?? SourceFormatNames.Source;
+        var create = request.Method == "create_type";
+        var (plc, type) = create
+            ? ResolveTypeCreation(request.TypePath!)
+            : ResolveType(request.TypePath!);
         var path = $"{plc.Software}/Types/{type}";
         Target(plc, "Type", type, typePath: path);
-        RequireHash(request, format, Content(plc, path, format));
+        if (!create)
+            RequireHash(request, format, Content(plc, path, format));
+        if (create && format == SourceFormatNames.Source && plc.Types.Contains(type))
+            Throw(
+                WorkerFailureCategories.ValidationError,
+                $"PLC data type '{type}' already exists."
+            );
         MutationBoundary();
+        if (create && !plc.Types.Add(type))
+            throw PortalRejection(
+                $"PLC data type '{type}' already exists.",
+                RejectedImportOutcome(format)
+            );
         _content[Key(path, format)] = request.Content!;
-        return Ok(
-            new PlcTypeImportResultInfo
+        return JsonSerializer.Serialize(
+            new WorkerResponse
             {
-                Operation = "update_type_content",
+                Success = true,
+                Payload = WorkerJson.SerializePayload(
+                    new PlcTypeImportResultInfo
+                    {
+                        Operation = request.Method,
+                        TypePath = request.TypePath!,
+                        TypeName = type,
+                        Format = format,
+                        ProjectNodeRemoved = true,
+                        GeneratedObjectCount = 1,
+                    }
+                ),
+                BlockImportOutcome = Block.BlockScenarios.CompletedTypeOutcome(
+                    format,
+                    request.Content!.Contains(
+                        "fixture: type-compile-failed",
+                        StringComparison.Ordinal
+                    )
+                        ? "failed"
+                        : "succeeded"
+                ),
+            },
+            WorkerJson.Envelope
+        );
+    }
+
+    private string DeleteType(WorkerRequest request)
+    {
+        var (plc, type) = ResolveType(request.TypePath!);
+        var path = $"{plc.Software}/Types/{type}";
+        Target(plc, "Type", type, typePath: path);
+        MutationBoundary();
+        if (Names.Equals(type, "UDT_InWork"))
+            throw PortalRejection("The type is linked to an InWork library version.");
+        plc.Types.Remove(type);
+        _content.Remove(Key(path, SourceFormatNames.Source));
+        _content.Remove(Key(path, SourceFormatNames.Xml));
+        return Ok(
+            new PlcTypeMutationResultInfo
+            {
+                Success = true,
+                Operation = request.Method,
+                PlcName = plc.Software,
                 TypePath = request.TypePath!,
                 TypeName = type,
-                Format = format,
-                ProjectNodeRemoved = true,
-                GeneratedObjectCount = 1,
             }
         );
     }
+
+    /// <summary>Type groups of the fixture hold no types; the fixture's types stay at the PLC type root.</summary>
+    private string TypeGroupWrite(WorkerRequest request)
+    {
+        var address = PlcTypeAddress.Parse(request.TypePath!);
+        var plc = FindPlc(address.PlcName);
+        if (address.UsesSoftwareUnit)
+            Throw(WorkerFailureCategories.TargetNotFound, "The fixture has no software units.");
+        var group = address.IsDeterministic
+            ? WalkTypes(plc.TypeRoot, address.FolderPath)
+            : plc.TypeRoot;
+        var path = string.Join(
+            "/",
+            new[] { plc.Software, "Types" }.Concat(address.FolderPath).Append(address.TypeName)
+        );
+        if (request.Method == "create_type_group")
+        {
+            MutationBoundary();
+            if (group.Groups.Any(g => Names.Equals(g.Name, address.TypeName)))
+                throw PortalRejection("The type group already exists.");
+            group.Groups.Add(new Group(address.TypeName));
+            Target(plc, "TypeGroup", address.TypeName, typePath: path);
+        }
+        else
+        {
+            var doomed =
+                group.Groups.FirstOrDefault(g => Names.Equals(g.Name, address.TypeName))
+                ?? Throw<Group>(
+                    WorkerFailureCategories.TargetNotFound,
+                    $"Type group '{address.TypeName}' was not found."
+                );
+            Target(plc, "TypeGroup", doomed.Name, typePath: path);
+            MutationBoundary();
+            group.Groups.Remove(doomed);
+        }
+
+        return Ok(
+            new PlcTypeMutationResultInfo
+            {
+                Success = true,
+                Operation = request.Method,
+                PlcName = plc.Software,
+                TypePath = request.TypePath!,
+                TypeName = address.TypeName,
+            }
+        );
+    }
+
+    private static ProjectTreeNode TypeGroupNode(Group group) =>
+        new()
+        {
+            Name = group.Name,
+            NodeType = ProjectTreeNodeTypes.TypeFolder,
+            Children = group.Groups.Select(TypeGroupNode).ToList(),
+        };
+
+    private static Group WalkTypes(Group root, IEnumerable<string> folders)
+    {
+        var current = root;
+        foreach (var folder in folders)
+            current =
+                current.Groups.FirstOrDefault(g => Names.Equals(g.Name, folder))
+                ?? Throw<Group>(
+                    WorkerFailureCategories.TargetNotFound,
+                    $"Type folder '{folder}' not found."
+                );
+        return current;
+    }
+
+    private string ReadTypeReferences(WorkerRequest request)
+    {
+        if (request.CrossReferenceSelector is not { PlcType: { } selector } target)
+            return Throw<string>(
+                WorkerFailureCategories.InvalidSelector,
+                "Expected a PLC type selector."
+            );
+        var (plc, type) = ResolveType(selector.TypePath);
+        CrossReferenceTargetInfo[] references = Names.Equals(type, "UDT_Settings")
+            ?
+            [
+                TypeUser("FB_Motor", "FB", $"{plc.Software}/Blocks/Motors/FB_Motor", "UsedBy"),
+                TypeUser("DB_Settings", "DB", $"{plc.Software}/Blocks/DB_Settings", "TypeInstance"),
+                TypeUser("UDT_Recipe", "Type", $"{plc.Software}/Types/UDT_Recipe", "TypeInstance"),
+            ]
+            : [];
+        return Ok(
+            new CrossReferenceReport
+            {
+                Target = target,
+                Filter = request.CrossReferenceFilter ?? CrossReferenceFilterNames.Default,
+                IsComplete = true,
+                OwnerQueryCount = 1,
+                SuccessfulOwnerQueryCount = 1,
+                TotalSourceCount = 1,
+                TotalReferenceCount = references.Length,
+                TotalLocationCount = references.Length,
+                Sources =
+                [
+                    new()
+                    {
+                        Name = type,
+                        TypeName = "Type",
+                        Path = $"{plc.Software}/Types/{type}",
+                        Device = plc.Device,
+                        References = references.ToList(),
+                    },
+                ],
+            }
+        );
+    }
+
+    private static CrossReferenceTargetInfo TypeUser(
+        string name,
+        string type,
+        string path,
+        string referenceType
+    ) =>
+        new()
+        {
+            Name = name,
+            TypeName = type,
+            Path = path,
+            Locations = [new() { Access = "Declaration", ReferenceType = referenceType }],
+        };
 
     private string BlockWrite(WorkerRequest request)
     {
@@ -907,10 +1112,30 @@ sealed class PlcWriteRoundtripScenario(
         Group group
     ) => group.Blocks.Concat(group.Groups.SelectMany(AllBlocks));
 
-    private static WorkerOperationException PortalRejection(string message) =>
+    // A native rejection thrown inside the Siemens import call: the worker cannot tell whether
+    // the target changed, and its read-back still sees the target.
+    private static BlockImportOutcomeInfo RejectedImportOutcome(string? format) =>
+        new()
+        {
+            ImportStage = "unknown",
+            ImportResultState = "unavailable",
+            TargetMutationCommitted = null,
+            CompileStage = "unavailable",
+            FinalReadStage = "succeeded",
+            TargetPresent = true,
+            ContentRelation = "unknown",
+            TemporarySourceState =
+                format == SourceFormatNames.Source ? "removed" : "not_applicable",
+        };
+
+    private static WorkerOperationException PortalRejection(
+        string message,
+        BlockImportOutcomeInfo? blockImportOutcome = null
+    ) =>
         new(
             WorkerFailureCategories.EngineeringRejected,
             "TIA Portal rejected the operation: " + message,
+            blockImportOutcome: blockImportOutcome,
             engineeringError: new EngineeringErrorInfo
             {
                 Type = "EngineeringTargetInvocationException",
@@ -955,6 +1180,9 @@ sealed class PlcWriteRoundtripScenario(
             Names.Equals(t.FolderPath, folder) && Names.Equals(t.Name, request.TableName)
         );
         string? memberName = null;
+        PlcTagStateInfo? tagBefore = null;
+        PlcTagStateInfo? tagObserved = null;
+        string? tagReadBackError = null;
         switch (request.Method)
         {
             case "create_tag_table":
@@ -999,6 +1227,7 @@ sealed class PlcWriteRoundtripScenario(
                     "tag"
                 );
                 Target(plc, "Tag", tag.Name, table: table);
+                tagBefore = TagState(tag);
                 MutationBoundary();
                 tag.Name = request.NewName ?? tag.Name;
                 tag.DataType = request.DataType ?? tag.DataType;
@@ -1006,6 +1235,12 @@ sealed class PlcWriteRoundtripScenario(
                 tag.ExternalAccessible = request.ExternalAccessible ?? tag.ExternalAccessible;
                 tag.ExternalVisible = request.ExternalVisible ?? tag.ExternalVisible;
                 tag.ExternalWritable = request.ExternalWritable ?? tag.ExternalWritable;
+                if (request.ExternalWritable is true)
+                    tag.ExternalAccessible = true;
+                if (failTagReadBack)
+                    tagReadBackError = TagReadBackError;
+                else
+                    tagObserved = TagState(tag);
                 memberName = tag.Name;
                 Target(plc, "Tag", memberName, table: table);
                 break;
@@ -1078,9 +1313,23 @@ sealed class PlcWriteRoundtripScenario(
                     ? memberName
                     : null,
                 UserConstantName = isConstant ? memberName : null,
+                Before = tagBefore,
+                Observed = tagObserved,
+                ReadBackError = tagReadBackError,
             }
         );
     }
+
+    private static PlcTagStateInfo TagState(TagInfo tag) =>
+        new()
+        {
+            Name = tag.Name,
+            DataTypeName = tag.DataType,
+            LogicalAddress = tag.LogicalAddress,
+            ExternalAccessible = tag.ExternalAccessible,
+            ExternalVisible = tag.ExternalVisible,
+            ExternalWritable = tag.ExternalWritable,
+        };
 
     private string UnitWrite(WorkerRequest request)
     {
@@ -1255,6 +1504,23 @@ sealed class PlcWriteRoundtripScenario(
                     .Groups.Where(g => !g.IsSystem)
                     .SelectMany(g => UserBlocks(g, folders.Append(g.Name).ToList()))
             );
+
+    private (Plc Plc, string Type) ResolveTypeCreation(string typePath)
+    {
+        var address = PlcTypeAddress.Parse(typePath);
+        if (!address.IsDeterministic)
+            Throw(
+                WorkerFailureCategories.ValidationError,
+                "Type creation requires a deterministic path."
+            );
+        var plc = FindPlc(address.PlcName);
+        if (address.UsesSoftwareUnit || address.FolderPath.Count != 0)
+            Throw(
+                WorkerFailureCategories.TargetNotFound,
+                "The fixture has only root PLC type groups."
+            );
+        return (plc, address.TypeName);
+    }
 
     private (Plc Plc, string Type) ResolveType(string typePath)
     {

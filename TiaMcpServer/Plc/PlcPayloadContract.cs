@@ -111,6 +111,7 @@ public static class PlcPayloadContract
                 Content(operation, payload, warnings)
             ),
             "list_tag_tables" => Inventory(payload),
+            "list_opcua_server_interfaces" => OpcUaInventory(payload),
             "list_software_units" => SoftwareUnits(payload),
             _ => throw new JsonException(
                 $"No declared result contract for PLC operation '{operation.Operation}'."
@@ -163,7 +164,14 @@ public static class PlcPayloadContract
         var name = operation.Operation;
         if (TagOperations.Contains(name))
         {
-            return CanonicalJson.NormalizeWorkerPayload<TagMutationResultInfo>(payload).Element;
+            var result = DecodeTagWrite(name, payload);
+            if (name == "update_tag")
+            {
+                result.Before = null;
+                result.Observed = null;
+                result.ReadBackError = null;
+            }
+            return CanonicalJson.ToElement(result);
         }
 
         if (BlockOperations.Contains(name))
@@ -192,10 +200,33 @@ public static class PlcPayloadContract
 
         switch (name)
         {
-            case "update_type_content":
+            case "delete_type":
+            case "create_type_group":
+            case "delete_type_group":
                 return CanonicalJson
-                    .NormalizeWorkerPayload<PlcTypeImportResultInfo>(payload)
+                    .NormalizeWorkerPayload<PlcTypeMutationResultInfo>(payload)
                     .Element;
+            case "create_type":
+            case "update_type_content":
+            {
+                // A completed type import carries the same typed outcome as a block import.
+                var typeOutcome = workerResult.BlockImportOutcome ?? throw new JsonException();
+                var (info, _, _) = CanonicalJson.NormalizeWorkerPayload<PlcTypeImportResultInfo>(
+                    payload
+                );
+                return CanonicalJson.ToElement(
+                    new PlcTypeImportResult(
+                        info.Success,
+                        info.Operation,
+                        info.TypePath,
+                        info.TypeName,
+                        info.Format,
+                        info.ProjectNodeRemoved,
+                        info.GeneratedObjectCount,
+                        typeOutcome
+                    )
+                );
+            }
             case "update_block_logic":
                 // The worker's text ("Import succeeded.") is not forwarded; the typed outcome is the result.
                 var outcome = workerResult.BlockImportOutcome ?? throw new JsonException();
@@ -210,6 +241,40 @@ public static class PlcPayloadContract
                     $"No declared result contract for PLC write operation '{name}'."
                 );
         }
+    }
+
+    /// <exception cref="JsonException">The tag payload does not match its operation's result contract.</exception>
+    internal static TagMutationResultInfo DecodeTagWrite(string operation, string payload)
+    {
+        TagMutationResultInfo result;
+        try
+        {
+            result = CanonicalJson.DeserializeWorkerPayload<TagMutationResultInfo>(payload);
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        {
+            // JsonDocument can throw these while reading malformed Unicode in a payload.
+            throw new JsonException("Invalid JSON in a PLC tag write payload.", error);
+        }
+
+        if (operation == "update_tag")
+        {
+            var hasBothStates = result.Before is not null && result.Observed is not null;
+            if (
+                hasBothStates
+                    ? result.ReadBackError is not null
+                    : string.IsNullOrWhiteSpace(result.ReadBackError)
+            )
+                throw new JsonException();
+        }
+        else if (
+            result.Before is not null
+            || result.Observed is not null
+            || result.ReadBackError is not null
+        )
+            throw new JsonException();
+
+        return result;
     }
 
     /// <exception cref="JsonException">A list or list element of the inventory is null.</exception>
@@ -236,6 +301,31 @@ public static class PlcPayloadContract
                 StandalonePayloadContract.RejectNullElements(table.Tags);
                 StandalonePayloadContract.RejectNullElements(table.UserConstants);
             }
+        }
+
+        return element;
+    }
+
+    /// <exception cref="JsonException">A list or list element of the inventory is null.</exception>
+    private static JsonElement OpcUaInventory(string payload)
+    {
+        var (inventory, _, element) =
+            CanonicalJson.NormalizeWorkerPayload<PlcOpcUaServerInterfaceInventoryInfo>(payload);
+        if (inventory.Messages is null || inventory.Plcs is null)
+            throw new JsonException();
+        StandalonePayloadContract.RejectNullElements(inventory.Messages);
+        StandalonePayloadContract.RejectNullElements(inventory.Plcs);
+        foreach (var plc in inventory.Plcs)
+        {
+            if (
+                plc.ReferenceNamespaces is null
+                || plc.SimaticInterfaces is null
+                || plc.ServerInterfaces is null
+            )
+                throw new JsonException();
+            StandalonePayloadContract.RejectNullElements(plc.ReferenceNamespaces);
+            StandalonePayloadContract.RejectNullElements(plc.SimaticInterfaces);
+            StandalonePayloadContract.RejectNullElements(plc.ServerInterfaces);
         }
 
         return element;

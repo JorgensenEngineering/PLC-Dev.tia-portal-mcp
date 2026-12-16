@@ -23,6 +23,8 @@ public static class PlcWriteExecutionMethods
     {
         "update_block_logic",
         "update_type_content",
+        "create_type",
+        "delete_type",
         "create_tag_table",
         "delete_tag_table",
         "create_tag",
@@ -35,6 +37,8 @@ public static class PlcWriteExecutionMethods
         "delete_block",
         "create_block_group",
         "delete_block_group",
+        "create_type_group",
+        "delete_type_group",
         "create_software_unit",
         "update_software_unit",
         "delete_software_unit",

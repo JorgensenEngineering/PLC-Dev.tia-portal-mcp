@@ -32,7 +32,7 @@ public static class CrossReferenceReader
         };
 
         if (target.LeafService is not null)
-            QueryService(target.LeafService, filter, maxResults, report);
+            QueryService(target.LeafService, filter, maxResults, report, target.TopLevelOnly);
         else
             FanOut(
                 target.Container!,
@@ -171,18 +171,20 @@ public static class CrossReferenceReader
         CrossReferenceService service,
         CrossReferenceFilter filter,
         int? maxSources,
-        CrossReferenceReport report
+        CrossReferenceReport report,
+        bool topLevelOnly
     )
     {
         report.OwnerQueryCount++;
-        RunQuery(service, filter, maxSources, report);
+        RunQuery(service, filter, maxSources, report, topLevelOnly);
     }
 
     private static void RunQuery(
         CrossReferenceService service,
         CrossReferenceFilter filter,
         int? maxSources,
-        CrossReferenceReport report
+        CrossReferenceReport report,
+        bool topLevelOnly = false
     )
     {
         TryRead(
@@ -199,7 +201,10 @@ public static class CrossReferenceReader
                         MarkIncomplete(report);
                         break;
                     }
-                    TryRead(() => report.Sources.Add(ReadSource(source, report)), report);
+                    TryRead(
+                        () => report.Sources.Add(ReadSource(source, report, topLevelOnly)),
+                        report
+                    );
                 }
             },
             report
@@ -307,7 +312,8 @@ public static class CrossReferenceReader
 
     private static CrossReferenceSourceInfo ReadSource(
         SourceObject source,
-        CrossReferenceReport report
+        CrossReferenceReport report,
+        bool topLevelOnly = false
     )
     {
         var sourceInfo = new CrossReferenceSourceInfo
@@ -324,11 +330,12 @@ public static class CrossReferenceReader
             reference => sourceInfo.References.Add(ReadReference(reference, report)),
             report
         );
-        Visit(
-            () => source.Children,
-            child => sourceInfo.Children.Add(ReadSource(child, report)),
-            report
-        );
+        if (!topLevelOnly)
+            Visit(
+                () => source.Children,
+                child => sourceInfo.Children.Add(ReadSource(child, report)),
+                report
+            );
 
         return sourceInfo;
     }

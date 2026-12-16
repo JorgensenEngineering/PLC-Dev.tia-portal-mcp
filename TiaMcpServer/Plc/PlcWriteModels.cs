@@ -22,9 +22,9 @@ public sealed record PlcWriteEffect(
 );
 
 /// <summary>
-/// Kind is Tag, UserConstant, TagTable, Block, BlockGroup or Type; inapplicable members are null.
-/// <see cref="UnitName"/> names the software unit owning a tag-table target and is omitted at the PLC
-/// root and for blocks and types, whose paths carry the unit.
+/// Kind is Tag, UserConstant, TagTable, Block, BlockGroup, Type, TypeGroup, SoftwareUnit or UnitRelation;
+/// inapplicable members are null. <see cref="UnitName"/> names the software unit owning a tag-table target
+/// and is omitted at the PLC root and for blocks and types, whose paths carry the unit.
 /// </summary>
 public sealed record PlcTargetIdentity(
     string Kind,
@@ -40,13 +40,29 @@ public sealed record PlcTargetIdentity(
 
 public sealed record PlcFieldChange(string Field, string? Current, string? Requested);
 
+public sealed record PlcReference(
+    string Name,
+    string TypeName,
+    string? Path,
+    IReadOnlyList<string> ReferenceTypes
+);
+
+public sealed record PlcTypeUsers(int Total, bool Complete, IReadOnlyList<PlcReference> Listed)
+{
+    public const int MaxListed = 50;
+}
+
 public sealed record PlcRemoval(
     int TagCount,
     int UserConstantCount,
     IReadOnlyList<string> Blocks,
     IReadOnlyList<string> Groups,
     string? BlockType,
-    string? Language
+    string? Language,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        PlcTypeUsers? Users = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        IReadOnlyList<string>? Types = null
 );
 
 public sealed record PlcWriteEffectPresentation(
@@ -99,8 +115,9 @@ public sealed record PlcResolution(
 
 /// <summary>
 /// One post-write check of one attempted item. <see cref="Check"/> is <c>contentHash</c> (a content
-/// item reports its new <see cref="ContentHash"/>), <c>trusted</c> (the Openness call completed
-/// without rejection; nothing was read back) or <c>superseded</c>.
+/// item reports its new <see cref="ContentHash"/>), <c>tagState</c> (the tag properties were read
+/// before and after an update), <c>trusted</c> (the Openness call completed without rejection,
+/// without read-back evidence), or <c>superseded</c>.
 /// </summary>
 public sealed record PlcOperationVerification(
     string OperationId,
@@ -117,6 +134,12 @@ public sealed record PlcOperationVerification(
         "Present only when written PLC content was successfully re-exported and compared with the submitted execution content."
     )]
     public PlcReadBackEvidence? ReadBack { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [Description(
+        "Present only for a tagState check. Lists requested mismatches and unrequested property changes observed after update_tag."
+    )]
+    public IReadOnlyList<PlcTagStateDifference>? TagStateDifferences { get; init; }
 }
 
 /// <summary>Selected-text comparison; side hashes are diagnostics, not concurrency hashes.</summary>

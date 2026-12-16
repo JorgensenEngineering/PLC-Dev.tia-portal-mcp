@@ -262,10 +262,7 @@ public class BlockImportCoordinatorTests
         );
 
         Assert.Equal(WorkerFailureCategories.ValidationError, exception.FailureCategory);
-        Assert.Equal(
-            BlockImportDiagnosticSanitizer.Failure(BlockImportDiagnosticContext.Import),
-            exception.Message
-        );
+        Assert.Equal(BlockBundleFormatMessages.InvalidDocumentName, exception.Message);
         Assert.Equal(0, importCalls);
         Assert.Equal(0, observationCalls);
         Assert.Equal(0, cleanupCalls);
@@ -1044,6 +1041,314 @@ public class BlockImportCoordinatorTests
         Assert.Equal(BlockImportDiagnosticSanitizer.StagingCleanupWarning(), successWarning);
         Assert.DoesNotContain(cleanupFailure, successWarning, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Execute_TargetInvocationRejectionIsEngineeringRejectedWithEngineeringError()
+    {
+        var nativeFailure = new Siemens.Engineering.EngineeringTargetInvocationException(
+            "Portal refused the import.",
+            new InvalidOperationException("Inner reason.")
+        );
+
+        var exception = ExecuteWithTargetFailure(nativeFailure);
+
+        Assert.Equal(WorkerFailureCategories.EngineeringRejected, exception.FailureCategory);
+        Assert.Equal(
+            BlockImportDiagnosticSanitizer.Failure(
+                BlockImportDiagnosticContext.Import,
+                nativeFailure
+            ),
+            exception.Message
+        );
+        Assert.NotNull(exception.EngineeringError);
+        Assert.Equal("EngineeringTargetInvocationException", exception.EngineeringError!.Type);
+        Assert.Equal("Portal refused the import.", exception.EngineeringError.Message);
+        Assert.Single(exception.EngineeringError.Inner);
+        Assert.Equal("unknown", exception.BlockImportOutcome!.ImportStage);
+    }
+
+    [Fact]
+    public void ExecuteSource_PlainEngineeringFailureIsWorkerOperationFailedWithEngineeringError()
+    {
+        var nativeFailure = new Siemens.Engineering.EngineeringException("Generation failed.");
+
+        var exception = Assert.Throws<WorkerOperationException>(() =>
+            BlockImportCoordinator.ExecuteSource(
+                (boundary, tracker) =>
+                {
+                    tracker.BeforeCreateFromFile();
+                    tracker.AfterCreateFromFileReturned();
+                    boundary.BeforeSiemensCall();
+                    throw nativeFailure;
+                },
+                _ => UnavailableEvidence()
+            )
+        );
+
+        Assert.Equal(WorkerFailureCategories.WorkerOperationFailed, exception.FailureCategory);
+        Assert.Equal(
+            BlockImportDiagnosticSanitizer.Failure(
+                BlockImportDiagnosticContext.Generation,
+                nativeFailure
+            ),
+            exception.Message
+        );
+        Assert.Equal("EngineeringException", exception.EngineeringError!.Type);
+        Assert.Equal("Generation failed.", exception.EngineeringError.Message);
+        Assert.Equal("unknown", exception.BlockImportOutcome!.ImportStage);
+    }
+
+    [Fact]
+    public void Execute_ObservationOnlyEngineeringFailureHasNoEngineeringError()
+    {
+        var exception = Assert.Throws<WorkerOperationException>(() =>
+            BlockImportCoordinator.Execute(
+                "Main.xml",
+                "<Main />",
+                (_, _, boundary) =>
+                {
+                    boundary.BeforeSiemensCall();
+                    boundary.AfterSiemensCallReturned();
+                    boundary.RecordReturnedResult(BlockImportReturnedState.Success);
+                },
+                _ =>
+                    throw new Siemens.Engineering.EngineeringTargetInvocationException(
+                        "Re-export refused."
+                    )
+            )
+        );
+
+        Assert.Equal(WorkerFailureCategories.WorkerOperationFailed, exception.FailureCategory);
+        Assert.Null(exception.EngineeringError);
+        Assert.Equal("completed", exception.BlockImportOutcome!.ImportStage);
+    }
+
+    [Fact]
+    public void Execute_RewrappedWorkerFailureKeepsEngineeringError()
+    {
+        var engineeringError = new EngineeringErrorInfo
+        {
+            Type = "EngineeringTargetInvocationException",
+            Message = "Portal refused.",
+        };
+        var workerFailure = new WorkerOperationException(
+            WorkerFailureCategories.EngineeringRejected,
+            "TIA Portal rejected the operation.",
+            engineeringError: engineeringError
+        );
+
+        var exception = ExecuteWithTargetFailure(workerFailure);
+
+        Assert.Equal(WorkerFailureCategories.EngineeringRejected, exception.FailureCategory);
+        Assert.Same(engineeringError, exception.EngineeringError);
+        Assert.NotNull(exception.BlockImportOutcome);
+    }
+
+    [Fact]
+    public void Execute_NonRecoverableTargetFailureEscapesUnchanged()
+    {
+        var fatal = new Siemens.Engineering.NonRecoverableException("Portal closed.");
+
+        var escaped = Assert.Throws<Siemens.Engineering.NonRecoverableException>(() =>
+            BlockImportCoordinator.Execute(
+                "Main.xml",
+                "<Main />",
+                (_, _, boundary) =>
+                {
+                    boundary.BeforeSiemensCall();
+                    throw fatal;
+                },
+                _ => UnavailableEvidence()
+            )
+        );
+
+        Assert.Same(fatal, escaped);
+    }
+
+    [Fact]
+    public void ExecuteSource_NativeFailureWithAmbiguousBoundaryKeepsClassification()
+    {
+        var nativeFailure = new Siemens.Engineering.EngineeringTargetInvocationException(
+            "Portal refused the generation.",
+            new InvalidOperationException("Inner reason.")
+        );
+
+        var exception = Assert.Throws<WorkerOperationException>(() =>
+            BlockImportCoordinator.ExecuteSource(
+                (boundary, tracker) =>
+                {
+                    tracker.BeforeCreateFromFile();
+                    tracker.AfterCreateFromFileReturned();
+                    boundary.BeforeSiemensCall();
+                    // The returned state is never recorded, so the boundary snapshot is ambiguous.
+                    boundary.AfterSiemensCallReturned();
+                    throw nativeFailure;
+                },
+                _ => UnavailableEvidence()
+            )
+        );
+
+        Assert.Equal(WorkerFailureCategories.EngineeringRejected, exception.FailureCategory);
+        Assert.Equal("EngineeringTargetInvocationException", exception.EngineeringError!.Type);
+        Assert.Equal("unknown", exception.BlockImportOutcome!.ImportStage);
+    }
+
+    [Theory]
+    [InlineData(true, "removed")]
+    [InlineData(false, "not_applicable")]
+    public void ExecuteDirect_CompletedImportSucceedsWithFinalRead(
+        bool sourceApplicable,
+        string temporarySourceState
+    )
+    {
+        var cleanups = 0;
+        var result = BlockImportCoordinator.ExecuteDirect(
+            sourceApplicable,
+            (boundary, tracker) =>
+            {
+                if (sourceApplicable)
+                {
+                    tracker.BeforeCreateFromFile();
+                    tracker.AfterCreateFromFileReturned();
+                }
+                boundary.BeforeSiemensCall();
+                boundary.AfterSiemensCallReturned();
+                boundary.RecordReturnedResult(BlockImportReturnedState.Success);
+                if (sourceApplicable)
+                    tracker.AfterDeleteAttempt(removed: true);
+            },
+            compileAllowed =>
+            {
+                Assert.True(compileAllowed);
+                return BlockPostconditionEvidence.Import(
+                    BlockCompileObservation.Unavailable(null),
+                    "succeeded",
+                    targetPresent: true
+                );
+            },
+            () =>
+            {
+                cleanups++;
+                return null;
+            }
+        );
+
+        Assert.Equal(1, cleanups);
+        Assert.Equal("completed", result.Outcome.ImportStage);
+        Assert.Equal("succeeded", result.Outcome.FinalReadStage);
+        Assert.True(result.Outcome.TargetPresent);
+        Assert.Equal(temporarySourceState, result.Outcome.TemporarySourceState);
+    }
+
+    [Theory]
+    [InlineData(true, "Block source generation did not complete.")]
+    [InlineData(false, "Block import did not complete.")]
+    public void ExecuteDirect_TargetFailureCarriesOutcomeAndContextMessage(
+        bool sourceApplicable,
+        string message
+    )
+    {
+        var cleanups = 0;
+        var exception = Assert.Throws<WorkerOperationException>(() =>
+            BlockImportCoordinator.ExecuteDirect(
+                sourceApplicable,
+                (boundary, _) =>
+                {
+                    boundary.BeforeSiemensCall();
+                    throw new InvalidOperationException("Import failed.");
+                },
+                _ => UnavailableEvidence(),
+                () =>
+                {
+                    cleanups++;
+                    return null;
+                }
+            )
+        );
+
+        Assert.Equal(1, cleanups);
+        Assert.Equal(WorkerFailureCategories.WorkerOperationFailed, exception.FailureCategory);
+        Assert.StartsWith(message, exception.Message);
+        Assert.Equal("unknown", exception.BlockImportOutcome!.ImportStage);
+    }
+
+    [Fact]
+    public void ExecuteDirect_NonRecoverableObservationFailureEscapesAfterCleanup()
+    {
+        var fatal = new Siemens.Engineering.NonRecoverableException("Portal closed.");
+        var cleanups = 0;
+
+        var escaped = Assert.Throws<Siemens.Engineering.NonRecoverableException>(() =>
+            BlockImportCoordinator.ExecuteDirect(
+                sourceApplicable: false,
+                (boundary, _) =>
+                {
+                    boundary.BeforeSiemensCall();
+                    boundary.AfterSiemensCallReturned();
+                    boundary.RecordReturnedResult(BlockImportReturnedState.Success);
+                },
+                _ => throw fatal,
+                () =>
+                {
+                    cleanups++;
+                    return null;
+                }
+            )
+        );
+
+        Assert.Same(fatal, escaped);
+        Assert.Equal(1, cleanups);
+    }
+
+    [Fact]
+    public void ExecuteDirect_NonRecoverableObservationOnAmbiguousBoundaryEscapesAfterCleanup()
+    {
+        var fatal = new Siemens.Engineering.NonRecoverableException("Portal closed.");
+        var cleanups = 0;
+
+        var escaped = Assert.Throws<Siemens.Engineering.NonRecoverableException>(() =>
+            BlockImportCoordinator.ExecuteDirect(
+                sourceApplicable: false,
+                (boundary, _) =>
+                {
+                    boundary.BeforeSiemensCall();
+                    // The returned state is never recorded, so the boundary snapshot is ambiguous.
+                    boundary.AfterSiemensCallReturned();
+                    throw new InvalidOperationException("Import failed.");
+                },
+                _ => throw fatal,
+                () =>
+                {
+                    cleanups++;
+                    return null;
+                }
+            )
+        );
+
+        Assert.Same(fatal, escaped);
+        Assert.Equal(1, cleanups);
+    }
+
+    private static WorkerOperationException ExecuteWithTargetFailure(Exception failure) =>
+        Assert.Throws<WorkerOperationException>(() =>
+            BlockImportCoordinator.Execute(
+                "Main.xml",
+                "<Main />",
+                (_, _, boundary) =>
+                {
+                    boundary.BeforeSiemensCall();
+                    throw failure;
+                },
+                _ => UnavailableEvidence()
+            )
+        );
+
+    private static BlockPostconditionEvidence UnavailableEvidence() =>
+        BlockPostconditionEvidence.Import(
+            BlockCompileObservation.Unavailable(null),
+            "unavailable",
+            targetPresent: null
+        );
 
     // Adapts the pre-boundary test shape: an import that always returns successfully and a
     // compile+re-export evidence callback, mapped onto the production boundary overload.

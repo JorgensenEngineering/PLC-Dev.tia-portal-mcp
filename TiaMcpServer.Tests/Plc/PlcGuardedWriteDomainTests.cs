@@ -107,6 +107,42 @@ public sealed class PlcGuardedWriteDomainTests
         Assert.Equal(before, requests.Methods().Length);
     }
 
+    [Theory]
+    [InlineData(true, "GlobalDB", "SCL", "uses language 'DB'; 'SCL' is not supported")]
+    [InlineData(false, "GlobalDB", "SCL", "uses language 'DB'; 'SCL' is not supported")]
+    [InlineData(true, "FC", "GRAPH", "GRAPH is supported only for function blocks (FB).")]
+    [InlineData(false, "FC", "GRAPH", "GRAPH is supported only for function blocks (FB).")]
+    public async Task UnsupportedCreateBlockLanguage_IsRefusedAlikeByPreviewAndApply(
+        bool dryRun,
+        string blockType,
+        string language,
+        string expected
+    )
+    {
+        using var audit = new TempAuditDirectory();
+        using var requests = new FakeWorkerRequestLog(audit.Path);
+        using var fixture = await PlcGuardedWriteFixture.CreateAsync(audit, Roundtrip);
+        var block = new PlcOperationRequest
+        {
+            OperationId = "lang",
+            Operation = "create_block",
+            BlockPath = "PLC_2/T_X",
+            BlockType = blockType,
+            Language = language,
+        };
+
+        var raw = await fixture.RunRawAsync(dryRun, CreateTag("before", "Before"), block);
+
+        var response = Document(raw);
+        Assert.True(raw.IsError);
+        Assert.Equal("error", response.Phase);
+        Assert.Null(response.PreviewId);
+        Assert.Equal(WorkerFailureCategories.ValidationError, response.Error!.Category);
+        Assert.Contains(expected, response.Error.Message);
+        Assert.DoesNotContain("create_tag", requests.Methods());
+        Assert.DoesNotContain("create_block", requests.Methods());
+    }
+
     [Fact]
     public async Task PortalRejectionOfItemTwo_IsTypedWithSiemensEvidence_AndTextEqualsStructured()
     {
@@ -694,6 +730,57 @@ public sealed class PlcGuardedWriteDomainTests
         Assert.Equal(scope, readBack.ComparisonScope);
         Assert.True(readBack.RawTextEqual);
         Assert.Equal(submitted.Length, readBack.Submitted.CharacterCount);
+        var fresh = PlcPayloadContract.Project(
+            read,
+            await PlcWorkerInvoker.InvokeReadAsync(fixture.Client, read)
+        );
+        Assert.Equal(fresh.Result!.Value.GetProperty("contentHash").GetString(), check.ContentHash);
+    }
+
+    [Theory]
+    [InlineData("xml")]
+    [InlineData("source")]
+    public async Task TypeUpdateWithUnrelatedCompileErrorsSucceedsAndLaterItemsRun(string format)
+    {
+        // #261: another block is broken, so the whole-PLC compile after the type update fails.
+        using var audit = new TempAuditDirectory();
+        using var fixture = await PlcGuardedWriteFixture.CreateAsync(audit, Roundtrip);
+        const string path = "Station_1/Types/UDT_Settings";
+        var read = new PlcOperationRequest
+        {
+            OperationId = "read",
+            Operation = "get_type_content",
+            TypePath = path,
+            Format = format,
+        };
+        var initial = PlcPayloadContract.Project(
+            read,
+            await PlcWorkerInvoker.InvokeReadAsync(fixture.Client, read)
+        );
+        var submitted =
+            format == "xml"
+                ? "<SW.Types.PlcStruct><Name>UDT_Settings</Name><!-- fixture: type-compile-failed --></SW.Types.PlcStruct>"
+                : "TYPE \"UDT_Settings\"\nSTRUCT\nValue : Bool; // fixture: type-compile-failed\nEND_STRUCT;\nEND_TYPE";
+        var type = new PlcOperationRequest
+        {
+            OperationId = "type",
+            Operation = "update_type_content",
+            TypePath = path,
+            Format = format,
+            Content = submitted,
+            ExpectedContentHash = initial.Result!.Value.GetProperty("contentHash").GetString(),
+        };
+
+        var response = await fixture.RunAsync(false, type, CreateTable("table"));
+
+        Assert.True(response.Success, CanonicalJson.Serialize(response));
+        var items = response.Batch!.Operations;
+        Assert.Equal(new[] { "succeeded", "succeeded" }, items.Select(item => item.Status));
+        var outcome = items[0].Result!.Value.GetProperty("importOutcome");
+        Assert.Equal("completed", outcome.GetProperty("importStage").GetString());
+        Assert.Equal("failed", outcome.GetProperty("compileStage").GetString());
+        Assert.Equal("succeeded", outcome.GetProperty("finalReadStage").GetString());
+        var check = response.Verification!.Operations.Single(op => op.OperationId == "type");
         var fresh = PlcPayloadContract.Project(
             read,
             await PlcWorkerInvoker.InvokeReadAsync(fixture.Client, read)
@@ -1335,7 +1422,7 @@ public sealed class PlcGuardedWriteDomainTests
                 failed.Failure.EngineeringError!.Type
             );
             Assert.Null(failed.Result);
-            Assert.Equal("not_started", failed.Failure.BlockImportOutcome!.ImportStage);
+            Assert.Equal("unknown", failed.Failure.BlockImportOutcome!.ImportStage);
         }
         Assert.Single(requests.Methods(), method => method == "update_block_logic");
         Assert.Single(requests.Methods(), method => method == "create_tag");
@@ -1349,6 +1436,38 @@ public sealed class PlcGuardedWriteDomainTests
         Assert.False(
             record.RootElement.GetProperty("items")[2].TryGetProperty("resolvedOperation", out _)
         );
+    }
+
+    [Fact]
+    public async Task NativeBlockImportRejection_CarriesEngineeringErrorWithAttemptedOutcome()
+    {
+        using var audit = new TempAuditDirectory();
+        using var fixture = await PlcGuardedWriteFixture.CreateAsync(
+            audit,
+            "plc-write-import-rejected"
+        );
+        var hash = await fixture.ReadHashAsync("PLC_2/Main", "xml");
+
+        var raw = await fixture.RunRawAsync(
+            false,
+            UpdateBlock("update", "PLC_2/Main", hash, "xml")
+        );
+
+        Assert.False(raw.IsError);
+        var failed = Assert.Single(Document(raw).Batch!.Operations);
+        Assert.Equal("update_block_logic", failed.Operation);
+        Assert.Equal("failed", failed.Status);
+        Assert.Null(failed.Result);
+        var failure = failed.Failure!;
+        Assert.Equal(WorkerFailureCategories.EngineeringRejected, failure.Category);
+        Assert.Equal("EngineeringTargetInvocationException", failure.EngineeringError!.Type);
+        Assert.Equal("The block import was rejected.", failure.EngineeringError.Message);
+        var outcome = failure.BlockImportOutcome!;
+        Assert.Equal("unknown", outcome.ImportStage);
+        Assert.Equal("unavailable", outcome.ImportResultState);
+        Assert.Null(outcome.TargetMutationCommitted);
+        Assert.Equal("unavailable", outcome.CompileStage);
+        Assert.Equal("succeeded", outcome.FinalReadStage);
     }
 
     [Fact]

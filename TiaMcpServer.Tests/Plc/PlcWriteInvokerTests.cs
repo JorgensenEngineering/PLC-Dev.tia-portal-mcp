@@ -205,6 +205,40 @@ public sealed class PlcWriteInvokerTests
         Assert.Equal("__sentinel_content__", echoed.RootElement.GetProperty("content").GetString());
     }
 
+    [Theory]
+    [InlineData("create_type")]
+    [InlineData("delete_type")]
+    [InlineData("create_type_group")]
+    [InlineData("delete_type_group")]
+    public async Task DispatchesTypeMutationToMatchingWorkerMethod(string operation)
+    {
+        const string typePath = "PLC/Types/UDT";
+        var binding = new ProjectSessionBinding(null);
+        using var client = FakeWorkerClients.Create(McpAccessMode.Full, binding: binding);
+        await FakeWorkerBinding.BindVerifiedAsync(client, binding, "echo");
+
+        var result = await PlcWorkerInvoker.InvokeWriteAsync(
+            client,
+            new()
+            {
+                OperationId = "type",
+                Operation = operation,
+                TypePath = typePath,
+                Content = operation == "create_type" ? "TYPE UDT" : null,
+            }
+        );
+
+        Assert.True(result.Success, result.Error);
+        using var echoed = JsonDocument.Parse(result.Payload);
+        Assert.Equal(operation, echoed.RootElement.GetProperty("method").GetString());
+        Assert.Equal(typePath, echoed.RootElement.GetProperty("typePath").GetString());
+        if (operation == "create_type")
+        {
+            Assert.Equal("source", echoed.RootElement.GetProperty("format").GetString());
+            Assert.NotNull(result.BlockImportOutcome);
+        }
+    }
+
     [Fact]
     public async Task InvalidFormatIsValidationErrorWithNotSentOutcome()
     {
@@ -237,7 +271,7 @@ public sealed class PlcWriteInvokerTests
     }
 
     [Fact]
-    public async Task InvalidTypeFormatIsValidationErrorWithoutOutcome()
+    public async Task InvalidTypeFormatIsValidationErrorWithNotSentOutcome()
     {
         using var client = FakeWorkerClients.Create(
             McpAccessMode.Full,
@@ -258,7 +292,11 @@ public sealed class PlcWriteInvokerTests
         );
 
         Assert.Equal(WorkerFailureCategories.ValidationError, result.FailureCategory);
-        Assert.Null(result.BlockImportOutcome);
+        Assert.Equal(WorkerDispatchState.NotSent, result.DispatchState);
+        var outcome = result.BlockImportOutcome;
+        Assert.NotNull(outcome);
+        Assert.Equal("not_started", outcome.ImportStage);
+        Assert.False(outcome.TargetMutationCommitted);
     }
 
     [Fact]

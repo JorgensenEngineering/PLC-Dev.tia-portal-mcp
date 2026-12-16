@@ -27,7 +27,7 @@ public static class CompileChecker
     )
     {
         var report = string.IsNullOrWhiteSpace(unitName)
-            ? CompileCore(project, plcName, blockPath, out _, out _)
+            ? CompileCore(project, plcName, blockPath, owner: null, observation: false, out _, out _)
             : CompileUnit(project, plcName, blockPath, unitName!);
         CompileReportProjection.BoundSerializedReport(report);
         return report;
@@ -36,7 +36,8 @@ public static class CompileChecker
     internal static CompileObservationInput CompileObserved(
         ProjectBase project,
         string? plcName,
-        string? blockPath
+        string? blockPath,
+        CompileOwner? owner
     )
     {
         try
@@ -45,6 +46,8 @@ public static class CompileChecker
                 project,
                 plcName,
                 blockPath,
+                owner,
+                observation: true,
                 out var allInvocationsAvailable,
                 out var detailsOmitted
             );
@@ -82,6 +85,8 @@ public static class CompileChecker
         ProjectBase project,
         string? plcName,
         string? blockPath,
+        CompileOwner? owner,
+        bool observation,
         out bool allInvocationsAvailable,
         out bool detailsOmitted
     ) =>
@@ -90,15 +95,26 @@ public static class CompileChecker
                 project,
                 plcName,
                 blockPath!,
+                owner,
+                observation,
                 out allInvocationsAvailable,
                 out detailsOmitted
             )
-            : CompilePlcSoftware(project, plcName, out allInvocationsAvailable, out detailsOmitted);
+            : CompilePlcSoftware(
+                project,
+                plcName,
+                owner,
+                observation,
+                out allInvocationsAvailable,
+                out detailsOmitted
+            );
 
     private static CompileCheckReport CompileBlock(
         ProjectBase project,
         string? plcName,
         string blockPath,
+        CompileOwner? owner,
+        bool observation,
         out bool allInvocationsAvailable,
         out bool detailsOmitted
     )
@@ -118,6 +134,8 @@ public static class CompileChecker
             selectedPlc,
             target.Block!,
             new CompileReportProjection.Budget(),
+            owner,
+            observation,
             out allInvocationsAvailable,
             out detailsOmitted
         );
@@ -176,6 +194,8 @@ public static class CompileChecker
     private static CompileCheckReport CompilePlcSoftware(
         ProjectBase project,
         string? plcName,
+        CompileOwner? owner,
+        bool observation,
         out bool allInvocationsAvailable,
         out bool detailsOmitted
     )
@@ -203,6 +223,8 @@ public static class CompileChecker
                     plc,
                     plc.Software,
                     budget,
+                    owner,
+                    observation,
                     out var invocationAvailable,
                     out var plcDetailsOmitted
                 )
@@ -234,6 +256,8 @@ public static class CompileChecker
         PlcSoftwareLocator.DiscoveredPlcSoftware selectedPlc,
         object target,
         CompileReportProjection.Budget budget,
+        CompileOwner? owner,
+        bool observation,
         out bool invocationAvailable,
         out bool detailsOmitted
     )
@@ -253,7 +277,14 @@ public static class CompileChecker
         }
 
         // Diagnostic access failures must not be mistaken for compiler invocation failures.
-        return BuildPlcCompileInfo(selectedPlc, result, budget, out detailsOmitted);
+        return BuildPlcCompileInfo(
+            selectedPlc,
+            result,
+            budget,
+            owner,
+            observation,
+            out detailsOmitted
+        );
     }
 
     private static bool IsExpectedCompileFailure(Exception exception) =>
@@ -268,6 +299,8 @@ public static class CompileChecker
         PlcSoftwareLocator.DiscoveredPlcSoftware selectedPlc,
         CompilerResult? result,
         CompileReportProjection.Budget budget,
+        CompileOwner? owner,
+        bool observation,
         out bool detailsOmitted
     )
     {
@@ -305,9 +338,15 @@ public static class CompileChecker
             ReadMessagePath,
             MapMessageSeverity,
             message => message.Messages,
-            budget
+            budget,
+            owner,
+            observation,
+            plc.PlcName,
+            plc.DeviceName
         );
         plc.Messages = projection.Messages;
+        plc.TargetErrorCount = projection.TargetErrorCount;
+        plc.OtherErrorCount = projection.OtherErrorCount;
         if (projection.WasTruncated)
         {
             CompileReportProjection.NoteOmission(plc);

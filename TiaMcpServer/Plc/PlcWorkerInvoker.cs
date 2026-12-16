@@ -34,6 +34,10 @@ public static class PlcWorkerInvoker
                     folderPath: operation.FolderPath,
                     unitName: operation.UnitName
                 ),
+                "list_opcua_server_interfaces" => client.ListOpcUaServerInterfacesAsync(
+                    operation.PlcName,
+                    operation.ExportDirectory!
+                ),
                 "list_software_units" => client.ListSoftwareUnitsAsync(operation.PlcName),
                 _ => Task.FromResult(
                     WorkerCallResult.Fail(
@@ -61,7 +65,8 @@ public static class PlcWorkerInvoker
         return op.Operation switch
         {
             "update_block_logic" => InvokeUpdateBlockLogic(client, op, deferCompilation),
-            "update_type_content" => InvokeUpdateTypeContent(client, op),
+            "update_type_content" or "create_type" => InvokeTypeContent(client, op),
+            "delete_type" => client.DeleteTypeAsync(op.TypePath!),
             "create_tag_table" => client.CreateTagTableAsync(
                 op.PlcName,
                 op.TableName!,
@@ -164,6 +169,8 @@ public static class PlcWorkerInvoker
                 op.RelatedObject!
             ),
             "delete_block_group" => client.DeleteBlockGroupAsync(op.BlockPath!),
+            "create_type_group" => client.CreateTypeGroupAsync(op.TypePath!),
+            "delete_type_group" => client.DeleteTypeGroupAsync(op.TypePath!),
             _ => Task.FromResult(
                 WorkerCallResult.Fail(
                     WorkerFailureCategories.ValidationError,
@@ -177,46 +184,50 @@ public static class PlcWorkerInvoker
         OpennessWorkerClient client,
         PlcOperationRequest op,
         bool deferCompilation
+    ) =>
+        PlcFormatNames.TryNormalize(op.Operation, op.Format, out var format, out var error)
+            ? client.UpdateBlockLogicAsync(
+                op.BlockPath!,
+                op.Content!,
+                format: format,
+                expectedContentHash: op.ExpectedContentHash,
+                deferCompilation: deferCompilation
+            )
+            : FormatRejected(error!);
+
+    private static Task<WorkerCallResult> InvokeTypeContent(
+        OpennessWorkerClient client,
+        PlcOperationRequest op
     )
     {
         if (!PlcFormatNames.TryNormalize(op.Operation, op.Format, out var format, out var error))
-        {
-            // Rejected before any worker call: the import never started, and the caller gets typed evidence of that.
-            return Task.FromResult(
-                WorkerCallResult.Fail(WorkerFailureCategories.ValidationError, error!) with
-                {
-                    DispatchState = WorkerDispatchState.NotSent,
-                    BlockImportOutcome = BlockImportOutcomeSynthesizer.Synthesize(
-                        WorkerDispatchState.NotSent,
-                        normalizedFormatOrNull: null
-                    ),
-                }
-            );
-        }
+            return FormatRejected(error!);
 
-        return client.UpdateBlockLogicAsync(
-            op.BlockPath!,
-            op.Content!,
-            format: format,
-            expectedContentHash: op.ExpectedContentHash,
-            deferCompilation: deferCompilation
-        );
-    }
-
-    private static Task<WorkerCallResult> InvokeUpdateTypeContent(
-        OpennessWorkerClient client,
-        PlcOperationRequest op
-    ) =>
-        PlcFormatNames.TryNormalize(op.Operation, op.Format, out var format, out var error)
-            ? client.UpdateTypeContentAsync(
+        return op.Operation == "create_type"
+            ? client.CreateTypeAsync(op.TypePath!, op.Content!, format)
+            : client.UpdateTypeContentAsync(
                 op.TypePath!,
                 op.Content!,
                 format: format,
                 expectedContentHash: op.ExpectedContentHash
-            )
-            : Task.FromResult(
-                WorkerCallResult.Fail(WorkerFailureCategories.ValidationError, error!)
             );
+    }
+
+    /// <summary>
+    /// A content import rejected before any worker call: the import never started, and the caller
+    /// gets typed evidence of that.
+    /// </summary>
+    private static Task<WorkerCallResult> FormatRejected(string error) =>
+        Task.FromResult(
+            WorkerCallResult.Fail(WorkerFailureCategories.ValidationError, error) with
+            {
+                DispatchState = WorkerDispatchState.NotSent,
+                BlockImportOutcome = BlockImportOutcomeSynthesizer.Synthesize(
+                    WorkerDispatchState.NotSent,
+                    normalizedFormatOrNull: null
+                ),
+            }
+        );
 
     private static List<SoftwareUnitTextInfo>? UnitComment(PlcOperationRequest op) =>
         op

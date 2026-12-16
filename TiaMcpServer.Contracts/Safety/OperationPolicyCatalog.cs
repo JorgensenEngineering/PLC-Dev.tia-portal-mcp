@@ -133,6 +133,13 @@ public static class OperationPolicyCatalog
             // TemporaryExport (read-only safe, temporary files with cleanup)
             ["get_block_content"] = OperationCapability.TemporaryExport,
             ["get_type_content"] = OperationCapability.TemporaryExport,
+            // Unlike the two above, the exported NodeSet XML files persist rather than being
+            // cleaned up by the worker; no TIA project data is mutated, so TemporaryExport
+            // (allowed in read-only mode) is still the closest fit. Every call writes into a
+            // fresh, GUID-named subfolder it creates under the caller-supplied exportDirectory and
+            // never deletes or overwrites a file that already exists, so repeated read-only calls
+            // cannot destroy another caller's export.
+            ["list_opcua_server_interfaces"] = OperationCapability.TemporaryExport,
 
             // Compile (NOT read-only safe)
             ["compile_check"] = OperationCapability.Compile,
@@ -149,10 +156,14 @@ public static class OperationPolicyCatalog
             ["update_block_logic"] = OperationCapability.ProjectMutation,
             ["patch_block_logic"] = OperationCapability.ProjectMutation,
             ["update_type_content"] = OperationCapability.ProjectMutation,
+            ["create_type"] = OperationCapability.ProjectMutation,
+            ["delete_type"] = OperationCapability.ProjectMutation,
             ["create_block"] = OperationCapability.ProjectMutation,
             ["delete_block"] = OperationCapability.ProjectMutation,
             ["create_block_group"] = OperationCapability.ProjectMutation,
             ["delete_block_group"] = OperationCapability.ProjectMutation,
+            ["create_type_group"] = OperationCapability.ProjectMutation,
+            ["delete_type_group"] = OperationCapability.ProjectMutation,
             ["create_tag_table"] = OperationCapability.ProjectMutation,
             ["create_software_unit"] = OperationCapability.ProjectMutation,
             ["update_software_unit"] = OperationCapability.ProjectMutation,

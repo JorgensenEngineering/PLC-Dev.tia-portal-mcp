@@ -488,7 +488,7 @@ deliberately calls `Classify` with `mutates:false`, so even a target-invocation 
 remains `worker_operation_failed` with engineering evidence despite the outer mutation method. Both carry `WorkerResponse.EngineeringError`
 (`EngineeringErrorInfo`: type, message bounded at 4,000 characters, inner chain bounded at eight).
 `WorkerExecution.Classify` and `Describe` are shared by this catch, Network configure wrap sites,
-`HmiWriteRun.Failure` and `VciFailureLog`. HMI wraps preserve both `EngineeringError` and the separate
+`HmiWriteRun.Failure`, `VciFailureLog` and the block import coordinator's target-invocation failure. HMI wraps preserve both `EngineeringError` and the separate
 `HmiWriteOutcome` carrier through `WorkerOperationException`, `WorkerResponse` and `WorkerCallResult`.
 An HMI `WorkerOperationException` can carry a partial outcome without an engineering error; its
 original category is preserved, including a refusal raised after earlier setters completed.
@@ -528,7 +528,7 @@ directories and remove them in `finally` blocks.
 
 ## 7. Batch and network execution
 
-`PlcOperationCatalog` owns the PLC read operations and the 15 public `plc_write` operations,
+`PlcOperationCatalog` owns the PLC read operations and the 17 public `plc_write` operations,
 sharing one `PlcOperationRequest` between read and write. `PlcWorkerInvoker` handles the resolved
 execution requests; a public patch is normalized to `update_block_logic` before reaching it.
 `NetworkOperationCatalog` and `NetworkWorkerInvoker` own the nine dedicated network
@@ -982,13 +982,13 @@ or Portal-attachment loss and never opens, retrieves, saves, closes or changes a
 
 ### Library writes (`library_write`)
 
-`library_write` is an `IWriteDomain` (`LibraryWriteDomain`) on `Safety/Pipeline`. `LibraryWriteCatalog` validates 1-50 flat `LibraryWriteItem`s through `LibraryWriteMethods.Validate`; the 22 closed operations include global-library lifecycle, folders, master copies, eight type operations and two global metadata operations. There are 16 global mutation methods, 14 project mutation methods and two Observe plan methods (32 total); tool discovery remains 9/21/21. `LibrarySelectorRules` shares library, name/GUID type and number/GUID version selectors with `library_read`. The shared run mutates in caller order, stops at the first failure and never rolls back the batch or replays. Contracts are write `2.2` and read `1.1`.
+`library_write` is an `IWriteDomain` (`LibraryWriteDomain`) on `Safety/Pipeline`. `LibraryWriteCatalog` validates 1-50 flat `LibraryWriteItem`s through `LibraryWriteMethods.Validate`; the 22 closed operations include global-library lifecycle, folders, master copies, eight type operations and two global metadata operations. There are 16 global mutation methods (`library_global_<operation>`), 14 project mutation methods (`library_project_<operation>`), all `ProjectMutation`, and two Observe plan methods, `library_global_plan` and `library_project_plan` (32 total); tool discovery remains 9/21/21. `LibrarySelectorRules` shares library, name/GUID type and number/GUID version selectors with `library_read`. The shared run mutates in caller order, stops at the first failure and never rolls back the batch or replays. Contracts are write `2.2` and read `1.1`.
 
 Three hooks preserve the Library behavior in the shared pipeline. `ConfirmsCall(items)` defaults to `ConfirmsEveryCall`, with library calls prompting once only for global-library lifecycle in read-write. `CapabilityOperations(items)` defaults to `[ToolName]`, with library items gated individually as `library_global_*` to `library_write` or `library_project_*` to standalone-only `library_project_write`; any unsupported item refuses the whole call before worker activity. Library opts out of `PlansBeforeApply(items)` and keeps execution checks in its writers. Planning still runs for every dry run and prompting call. See [ADR-0016](adr/0016-library-write-staging-and-lifecycle-prompt.md) and [ADR-0017](adr/0017-library-writes-apply-without-planning.md).
 
 `LibraryWritePlanner` makes one Observe plan call per item only when required. Planned calls can describe targets created earlier with `createdByItem`; a library created/opened/retrieved by a lifecycle item is used in a later prompting call. Unplanned apply returns `effects:[]`: each worker mutation resolves its target and runs tool-owned checks beside its native call, so later items can consume earlier creations. A collision or missing target fails that item after earlier mutations rather than blocking the whole call. `LibraryWriteTargets`, `LibraryWritePlanReader`, `LibraryWriter` and `LibraryTypeWriter` own resolution, preview evidence and mutation.
 
-`create_type` uses `ExclusiveAccess` and one project transaction to replace a plain FB, FC or PLC UDT with a linked library instance. It exports to operation-owned storage, deletes the source, calls `Types.CreateFromDocuments`, checks linkage and commits; failure rolls back the conversion. `create_type_version` resolves a project type through a PLC instance, compares its fresh export to the `plc_read` hash and stages SimaticML XML for `Versions.CreateFromDocuments` without a test-environment argument. `replaceInWork` controls native replacement. Release never creates/releases dependencies automatically. Release, set-default and synchronization report default changes and never restore the prior default. A compile-first workflow is recommended for library-placed PLC objects. Portal can require compilation for inconsistent instances, although current uncompiled-instance exports also succeeded; use a fresh content hash rather than inferring exportability from compilation state. Managed version changes use the library version workflow; direct `plc_write` replacements reach Portal and may remove library linkage.
+`create_type` uses `ExclusiveAccess` and one project transaction to replace a plain FB, FC or PLC UDT with a linked library instance. It exports to operation-owned storage, deletes the source, calls `Types.CreateFromDocuments`, checks linkage and commits; failure rolls back the conversion. `create_type_version` resolves a project type through a PLC instance, compares its fresh export to the `plc_read` hash and stages SimaticML XML for `Versions.CreateFromDocuments(new DirectoryInfo(path), ...)` without a test-environment argument; it never passes the `DirectoryInfo` returned by `Directory.CreateDirectory`. `replaceInWork` controls native replacement. Release never creates/releases dependencies automatically. Release, set-default and synchronization report default changes and never restore the prior default. A compile-first workflow is recommended for library-placed PLC objects. Portal can require compilation for inconsistent instances, although current uncompiled-instance exports also succeeded; use a fresh content hash rather than inferring exportability from compilation state. Managed version changes use the library version workflow; direct `plc_write` replacements reach Portal and may remove library linkage.
 
 V21 (`.al21`) libraries follow ADR-0032: every library save uses `ProjectSaveMode.None` except `save_global`
 with `saveAsNewVersion:true`, which saves with `ProjectSaveMode.SaveAsNewVersion`, accepts a moved path only
@@ -1370,7 +1370,7 @@ cleanup and automatic opener replay remain absent.
 
 ### PLC writes (`plc_write`)
 
-`PlcWriteDomain` uses `ConfirmsEveryCall=false` and `PlansBeforeApply=false`. All 20 operations
+`PlcWriteDomain` uses `ConfirmsEveryCall=false` and `PlansBeforeApply=false`. All 24 operations
 prepare and execute each current item without descriptive planning or replanning. Actual apply
 returns `effects:[]`; confirmation is `none` in read-write and `policy` in full. Request, access,
 binding, current target/owner, representation, fresh hash and cleanup protections remain. TIA
@@ -1383,6 +1383,7 @@ field changes, consequences and content diffs. Their descriptive guards are prev
 | --- | --- | --- |
 | `plc_state_unverifiable` | block | Incomplete inventory, target, old-value, deletion or export evidence |
 | `plc_deletes_block` | info | Removed block/content |
+| `plc_deletes_type` | info | Removed type and direct users left inconsistent |
 | `plc_deletes_group_contents` | info | Removed blocks/groups |
 | `plc_deletes_table_contents` | info | Removed tags/constants |
 | `plc_deletes_unit_contents` | info | Removed unit blocks, groups, types, tag tables and relations |
@@ -1393,6 +1394,13 @@ field changes, consequences and content diffs. Their descriptive guards are prev
 Actual apply collects no consequence inventory or old constant value merely to describe effects.
 Worker old-value/descendant readability gates are removed; inability to establish current selected
 target/owner uniqueness still fails the contract. Shared partial-write warnings remain.
+
+A type deletion preview resolves the type with the worker's apply resolver. The internal type
+selector uses `read_cross_references` with `AllObjects` and queries the type's top-level source.
+The planner records all reported reference types and caps the displayed users at 50. Incomplete
+usage evidence triggers `plc_state_unverifiable`. If an earlier item creates the type, the planner
+derives zero users and a dependency from the in-call state. Type creation previews use the
+requested path and format without a worker read.
 
 The singleton-OB host/worker vetoes are removed under
 [ADR-0021](adr/0021-native-evidence-before-write-guards.md). The
@@ -1438,12 +1446,39 @@ becomes `engineering_rejected` with `engineeringError`; other Siemens engineerin
 `worker_operation_failed` (see §6 on the worker mapping and §7a on the member). The item's failure is
 projected by the shared `WriteRun`, the audit keeps the actual statuses, and later items are
 `skipped`. Block creation is an XML import (`PlcBlockComposition.Import`), so a duplicate block is
-Portal's import error. Block-content native `Import`/`Generate` exceptions are locally translated by the
-block coordinator to `worker_operation_failed` with a typed partial outcome and no `EngineeringError`.
-Native type-content `Import`/`Generate` exceptions instead escape to shared classification. The
-unchanged `PlcTypePostconditionVerifier.BuildEvidence` first compiles the whole selected PLC and
-re-exports only after compile success; later compile errors/exceptions and re-export exceptions become
-failing evidence, and `Verify` reports `postcondition_failed`. The exporters also retain local
+Portal's import error. A recoverable Siemens engineering exception from the block coordinator's
+target invocation (native `Import`/`GenerateBlocksFromSource`) takes the same classification and
+carries `EngineeringError` alongside the typed partial outcome; the message stays the fixed sanitized
+summary, and `BlockUpdateOutcomeDecorator` and the portal-loss re-check preserve both. Pre-target
+refusals and post-import observation failures remain `worker_operation_failed` without
+`EngineeringError` ([ADR-0029](adr/0029-content-import-native-rejections-expose-engineering-error.md)).
+Type-content imports (`create_type` and `update_type_content`) use the same coordinator through
+`BlockImportCoordinator.ExecuteDirect`. `PlcTypeImporter` runs its preflight (resolve, declared name,
+expected hash for update) under `ExecuteWithPreTargetOutcome`, so a refusal carries a `not_started` outcome, and
+brackets the native `Types.Import`/`GenerateBlocksFromSource` call with the invocation boundary, so a
+recoverable native exception carries `EngineeringError` and the typed outcome like a block import.
+Source creation checks the owning PLC or software unit for a matching name before and after source
+registration because native generation can silently replace the existing type. XML creation uses
+`ImportOptions.None` and leaves collision handling to Portal.
+After a returned call, `PlcTypePostconditionVerifier.Observe` compiles the whole selected PLC as an
+observation only and then reads the type back (fresh resolve and export in the import format). A type
+is inconsistent right after `Types.Import` or source generation: Portal refuses its XML export until a
+compile, while `GenerateSource` already returns the new content, so only an XML final read implies the
+type compiled. `BlockPostconditionVerifier`
+decides success from the import and the final read, so unrelated compile errors are reported in
+`compileStage`/`compileReport` without failing the item. The observer catches only recoverable
+exceptions; the coordinator rethrows a fatal observation failure after cleanup. The host requires
+worker capability `typed-type-import-outcome-v1` and validates the outcome like a block outcome.
+Source block imports and type imports compile the selected PLC, and XML
+block imports compile only the block, so they do not report broken dependents. Block and type imports pass
+a `CompileOwner` (PLC name, exact user-group chain, object name and kind, from names resolved before the
+import; null for software units) to `CompileChecker.CompileObserved`. `CompileReportProjection.Flatten` in
+observation mode keeps a label stack, treats a root node labelled with the compiled PLC's `deviceName`
+above the PLC node as a device frame, tags the target subtree `target` and other kept rows `other`, adds
+`object`, drops container rows, ranks rows and counts errors; an unrecognized target leaves rows untagged
+with null counts. `BlockImportOutcomeProjection` copies the text through the shared
+`CompileDiagnosticSanitizer` under fixed limits (48,000 serialized), and the host validator enforces the
+same caps ([ADR-0030](adr/0030-import-compile-diagnostics-owner-and-exposure.md)). The exporters also retain local
 `worker_operation_failed` wrapping without `EngineeringError`. Portal silently ignores an `update_tag`
 rename to a colliding name, so `TagMutationService.UpdateTag` applies the rename first, reads
 `Name` back and throws `postcondition_failed` before any other property changes.
@@ -1477,10 +1512,15 @@ still compiles committed selectors unless the first failed item reports `portal_
 `skipped`. Existing cancellation gates can leave deferred imports uncompiled, requiring an explicit
 `compile_check`; no cancellation token, rollback or replay is added to the domain.
 
-Verification (`TrustedWriteVerifier` with `PlcVerificationPolicy`, PLC write contract `3.0`) reads back content only: `contentHash` for a
-content item (one re-export, whose hash cannot be predicted because the export carries a generated
-id), `trusted` for every other completed item, and `superseded` for an item a later item changed
-again or may have changed after an attempted failure; a failed non-content item has no entry and leaves final state unverified, requiring `plc_read`. Canonical execution keys match actual owner/path. After uncertain dispatch without identity,
+Verification (`TrustedWriteVerifier` with `PlcVerificationPolicy`) uses PLC write contract `3.1`.
+Content items can report `contentHash` from one re-export. Its generated id makes the hash
+unpredictable. Completed `update_tag` items can report `tagState` using property snapshots from
+the same worker call. The snapshots support an observational difference list and are removed
+from the public item result. A recoverable snapshot failure yields `trusted` with a diagnostic.
+Other completed items without read-back are `trusted`. An item a later attempt changed or may
+have changed is `superseded`, and a failed non-content item has no entry. See
+[ADR-0031](adr/0031-plc-update-tag-property-read-back.md) for the scope of tag read-back.
+Canonical execution keys match actual owner/path. After uncertain dispatch without identity,
 selector aliases, omitted owners and short paths retain conservative eligible-owner/name/subtree
 matching. Confirmed no-mutation refusals cannot supersede earlier success regardless of category.
 
@@ -1654,9 +1694,13 @@ are `trusted`, and failed items without one have no entry. Skipped items have no
 `{operationId,success,check,expected,actual,message}`; success is the conjunction of entries.
 
 `PlcVerificationPolicy` uses execution-derived object/container keys and retains content re-export
-hash read-back, excluding confirmed preparation/no-dispatch failures. `PlcWriteDomain` maps shared `contentHash` entries back to its unchanged public content
-hash members. `NetworkVerificationPolicy` has no read-back. Its configure key includes the
-case-normalized device name, interface path names/positions and ordinal raw node ID; optional type
+hash read-back, excluding confirmed preparation/no-dispatch failures. It projects `tagState`
+only from a completed `update_tag` entry that the shared verifier marked `trusted`. The typed
+worker snapshots come from the execution ledger and require no follow-up worker call. Differences
+leave item status, verification success and root success intact. `PlcWriteDomain` maps shared
+`contentHash` entries to its public content hash members. `NetworkVerificationPolicy` has no
+read-back. Its configure key includes the case-normalized device name, interface path
+names/positions and ordinal raw node ID; optional type
 evidence does not change identity. Update/delete share the ordinal subnet key; a create has no
 pre-call subnet key. `HmiVerificationPolicy` also has no read-back and uses flat effect keys as
 described in §7a. `VciVerificationPolicy` has no read-back and uses one case-insensitive workspace

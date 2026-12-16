@@ -1068,6 +1068,45 @@ public class OpennessWorkerClientIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task UpdateBlockLogic_AttributedOutcome_ReachesTheHostUnchanged()
+    {
+        // Catches (#268): the host validator or decoder dropping owner, object or owner counts.
+        var binding = new ProjectSessionBinding(null);
+        using var client = FakeWorkerClients.Create(McpAccessMode.Full, binding: binding);
+        await FakeWorkerBinding.BindVerifiedAsync(client, binding, "block-outcome-attributed");
+
+        var result = await client.UpdateBlockLogicAsync(
+            "PLC/Blocks/Main",
+            "source",
+            format: SourceFormatNames.Source
+        );
+
+        Assert.True(result.Success, result.Error);
+        var outcome = Assert.IsType<BlockImportOutcomeInfo>(result.BlockImportOutcome);
+        Assert.Equal("failed", outcome.CompileStage);
+        Assert.False(outcome.CompileDetailsOmitted);
+        var plc = Assert.Single(outcome.CompileReport!.Plcs);
+        Assert.Equal(1, plc.TargetErrorCount);
+        Assert.Equal(1, plc.OtherErrorCount);
+        Assert.Collection(
+            plc.Messages,
+            target =>
+            {
+                Assert.Equal("Expression expected.", target.Description);
+                Assert.Equal("Network 1", target.Path);
+                Assert.Equal("target", target.Owner);
+                Assert.Equal("Group/Main (FC1)", target.Object);
+            },
+            other =>
+            {
+                Assert.Equal("Tag #X not defined.", other.Description);
+                Assert.Equal("other", other.Owner);
+                Assert.Equal("Helper (FC2)", other.Object);
+            }
+        );
+    }
+
     [Theory]
     [InlineData("block-outcome-preimport-validation", WorkerFailureCategories.ValidationError)]
     [InlineData("block-outcome-preimport-access", WorkerFailureCategories.AccessDenied)]
@@ -1126,8 +1165,38 @@ public class OpennessWorkerClientIntegrationTests
         Assert.False(result.Success);
         Assert.Equal(WorkerFailureCategories.ProtocolError, result.FailureCategory);
         Assert.Equal(WorkerDispatchState.Sent, result.DispatchState);
+        AssertInvalidOutcomeFailsClosed(result);
+    }
+
+    [Theory]
+    [InlineData("block-outcome-missing-success")]
+    [InlineData("block-outcome-missing-failure")]
+    [InlineData("block-outcome-invalid")]
+    [InlineData("block-outcome-oversized")]
+    public async Task UpdateTypeContent_MissingOrInvalidReceivedOutcome_FailsClosedWithoutEcho(
+        string scenario
+    )
+    {
+        var binding = new ProjectSessionBinding(null);
+        using var client = FakeWorkerClients.Create(McpAccessMode.Full, binding: binding);
+        await FakeWorkerBinding.BindVerifiedAsync(client, binding, scenario);
+
+        var result = await client.UpdateTypeContentAsync(
+            "PLC/Types/SecretTarget",
+            "submitted private content",
+            format: SourceFormatNames.Source
+        );
+
+        AssertInvalidOutcomeFailsClosed(result);
+    }
+
+    private static void AssertInvalidOutcomeFailsClosed(WorkerCallResult result)
+    {
+        Assert.False(result.Success);
+        Assert.Equal(WorkerFailureCategories.ProtocolError, result.FailureCategory);
+        Assert.Equal(WorkerDispatchState.Sent, result.DispatchState);
         Assert.Equal(
-            "The TIA Openness worker returned invalid block-import outcome evidence.",
+            "The TIA Openness worker returned invalid import outcome evidence.",
             result.Error
         );
         Assert.DoesNotContain("SecretTarget", result.Error, StringComparison.Ordinal);

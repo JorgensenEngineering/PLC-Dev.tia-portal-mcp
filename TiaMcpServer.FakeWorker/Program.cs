@@ -123,6 +123,10 @@ var hmiWriteRoundtrip = new TiaMcpServer.FakeWorker.Hmi.HmiWriteRoundtripScenari
 var plcWriteRoundtrip = new PlcWriteRoundtripScenario(format =>
     CompletedBlockOutcome(format, "succeeded")
 );
+var plcWriteTagReadBackError = new PlcWriteRoundtripScenario(
+    format => CompletedBlockOutcome(format, "succeeded"),
+    failTagReadBack: true
+);
 var plcWriteReadBackNormalizes = new PlcWriteRoundtripScenario(
     format => CompletedBlockOutcome(format, "succeeded"),
     normalizeReadBackConstant: true
@@ -1002,6 +1006,7 @@ while ((line = Console.In.ReadLine()) is not null)
         case "block-outcome-missing-failure":
         case "block-outcome-invalid":
         case "block-outcome-oversized":
+        case "block-outcome-attributed":
         case "block-outcome-preimport-validation":
         case "block-outcome-preimport-access":
         case "block-outcome-preimport-no-project":
@@ -1045,7 +1050,23 @@ while ((line = Console.In.ReadLine()) is not null)
                             "unavailable"
                         )
                     )
-                    : JsonSerializer.Serialize(new { success = true, payload = line })
+                : ReadMethod(line) is "update_type_content" or "create_type"
+                    ? BlockOutcomeResponse(
+                        true,
+                        null,
+                        line,
+                        CompletedTypeOutcome(
+                            string.Equals(
+                                ReadField(line, "format"),
+                                SourceFormatNames.Xml,
+                                StringComparison.Ordinal
+                            )
+                                ? SourceFormatNames.Xml
+                                : SourceFormatNames.Source,
+                            "unavailable"
+                        )
+                    )
+                : JsonSerializer.Serialize(new { success = true, payload = line })
             );
             break;
         case "network-read-warnings":
@@ -1212,6 +1233,42 @@ while ((line = Console.In.ReadLine()) is not null)
                             }
                         )
                     ),
+                    "list_opcua_server_interfaces" => Success(
+                        WorkerJson.SerializePayload(
+                            new PlcOpcUaServerInterfaceInventoryInfo
+                            {
+                                // Echoes the forwarded export directory so the host test can see it reached the worker.
+                                ExportDirectory = Path.Combine(
+                                    ReadField(line, "opcUaExportDirectory") ?? string.Empty,
+                                    "fake-call"
+                                ),
+                                Plcs =
+                                {
+                                    new PlcOpcUaServerInterfacePlcInfo
+                                    {
+                                        PlcName = "PLC_1",
+                                        DeviceName = "PLC_1_Device",
+                                        HasOpcUaProvider = true,
+                                        SimaticInterfaces =
+                                        {
+                                            new PlcOpcUaServerInterfaceExportInfo
+                                            {
+                                                Name = "MIS_PLC_1",
+                                                FilePath = Path.Combine(
+                                                    ReadField(line, "opcUaExportDirectory")
+                                                        ?? string.Empty,
+                                                    "fake-call",
+                                                    "PLC_1",
+                                                    "simatic",
+                                                    "MIS_PLC_1.xml"
+                                                ),
+                                            },
+                                        },
+                                    },
+                                },
+                            }
+                        )
+                    ),
                     "list_software_units" => Success(
                         WorkerJson.SerializePayload(
                             new PlcSoftwareUnitInventoryInfo
@@ -1270,6 +1327,9 @@ while ((line = Console.In.ReadLine()) is not null)
             break;
         case "plc-write-roundtrip":
             Respond(plcWriteRoundtrip.Handle(line, scenario));
+            break;
+        case "plc-write-update-tag-read-back-error":
+            Respond(plcWriteTagReadBackError.Handle(line, scenario));
             break;
         case "plc-write-readback-normalizes":
             Respond(plcWriteReadBackNormalizes.Handle(line, scenario));

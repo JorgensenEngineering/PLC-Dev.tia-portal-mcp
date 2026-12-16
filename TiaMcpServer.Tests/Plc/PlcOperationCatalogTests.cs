@@ -1,6 +1,7 @@
 using System.Text.Json;
 using TiaMcpServer.Contracts.Block;
 using TiaMcpServer.Contracts.Safety;
+using TiaMcpServer.Contracts.Worker;
 using TiaMcpServer.OperationBatches;
 using TiaMcpServer.Plc;
 using Xunit;
@@ -67,9 +68,60 @@ public class PlcOperationCatalogTests
                 Operation = "list_tag_tables",
                 PlcName = "PLC_1",
             },
+            new PlcOperationRequest
+            {
+                OperationId = "d",
+                Operation = "list_opcua_server_interfaces",
+                PlcName = "PLC_1",
+                ExportDirectory = OpcUaExportDirectory,
+            },
         };
 
         Assert.True(PlcOperationCatalog.ValidateRead(ops).IsValid);
+    }
+
+    private const string OpcUaExportDirectory = @"C:\TiaMcpTests\opcua-export";
+
+    [Fact]
+    public void RejectsOpcUaServerInterfacesWithoutExportDirectory()
+    {
+        var op = new PlcOperationRequest
+        {
+            OperationId = "a",
+            Operation = "list_opcua_server_interfaces",
+        };
+
+        Assert.Contains(
+            "missing required field(s): exportDirectory",
+            PlcOperationCatalog.ValidateReadItem(op)
+        );
+    }
+
+    [Theory]
+    [InlineData("relative\\path")]
+    [InlineData("C:\\")]
+    public void RejectsOpcUaServerInterfacesWithInvalidExportDirectory(string exportDirectory)
+    {
+        var op = new PlcOperationRequest
+        {
+            OperationId = "a",
+            Operation = "list_opcua_server_interfaces",
+            ExportDirectory = exportDirectory,
+        };
+
+        Assert.Contains("exportDirectory", PlcOperationCatalog.ValidateReadItem(op));
+    }
+
+    [Fact]
+    public void RejectsExportDirectoryOnOtherOperations()
+    {
+        var op = Block();
+        op.ExportDirectory = OpcUaExportDirectory;
+
+        Assert.Contains(
+            "'exportDirectory' is not valid for get_block_content",
+            PlcOperationCatalog.ValidateReadItem(op)
+        );
     }
 
     [Fact]
@@ -114,10 +166,11 @@ public class PlcOperationCatalogTests
         var op = Block();
         op.TypePath = "PLC_1/Types/T";
 
-        var result = PlcOperationCatalog.ValidateRead(new[] { op });
-
-        Assert.False(result.IsValid);
-        Assert.Contains("'typePath' is not valid for get_block_content", result.Error);
+        Assert.True(PlcOperationCatalog.ValidateRead(new[] { op }).IsValid);
+        Assert.Contains(
+            "'typePath' is not valid for get_block_content",
+            PlcOperationCatalog.ValidateReadItem(op)
+        );
     }
 
     [Fact]
@@ -131,7 +184,7 @@ public class PlcOperationCatalogTests
             TableName = "Motors",
             FolderPath = "/Line",
         };
-        Assert.True(PlcOperationCatalog.ValidateRead(new[] { narrowed }).IsValid);
+        Assert.Null(PlcOperationCatalog.ValidateReadItem(narrowed));
 
         var withTable = Block("b");
         withTable.TableName = "Motors";
@@ -142,10 +195,14 @@ public class PlcOperationCatalogTests
             TypePath = "t",
             FolderPath = "/Line",
         };
-        var error = PlcOperationCatalog.ValidateRead(new[] { withTable, withFolder }).Error;
-
-        Assert.Contains("'tableName' is not valid for get_block_content", error);
-        Assert.Contains("'folderPath' is not valid for get_type_content", error);
+        Assert.Contains(
+            "'tableName' is not valid for get_block_content",
+            PlcOperationCatalog.ValidateReadItem(withTable)
+        );
+        Assert.Contains(
+            "'folderPath' is not valid for get_type_content",
+            PlcOperationCatalog.ValidateReadItem(withFolder)
+        );
     }
 
     [Theory]
@@ -161,7 +218,7 @@ public class PlcOperationCatalogTests
             FolderPath = folderPath,
         };
 
-        Assert.Contains("must be nonblank", PlcOperationCatalog.ValidateRead(new[] { op }).Error);
+        Assert.Contains("must be nonblank", PlcOperationCatalog.ValidateReadItem(op));
     }
 
     [Fact]
@@ -170,15 +227,29 @@ public class PlcOperationCatalogTests
         var missing = new PlcOperationRequest { OperationId = "a", Operation = "get_type_content" };
         Assert.Contains(
             "missing required field(s): typePath",
-            PlcOperationCatalog.ValidateRead(new[] { missing }).Error
+            PlcOperationCatalog.ValidateReadItem(missing)
         );
 
-        var badFormat = Block();
+        var badFormat = Block("b");
         badFormat.Format = "yaml";
-        Assert.Contains(
-            "Invalid format 'yaml'",
-            PlcOperationCatalog.ValidateRead(new[] { badFormat }).Error
-        );
+        Assert.Contains("Invalid format 'yaml'", PlcOperationCatalog.ValidateReadItem(badFormat));
+        Assert.True(PlcOperationCatalog.ValidateRead(new[] { missing, badFormat }).IsValid);
+    }
+
+    [Fact]
+    public void RejectsMalformedReadPathsBeforeDispatch()
+    {
+        var block = Block("b");
+        block.BlockPath = "PLC/SomeFolder/SomeBlock";
+        var type = new PlcOperationRequest
+        {
+            OperationId = "t",
+            Operation = "get_type_content",
+            TypePath = "PLC/DataTypes/SomeFolder/SomeType",
+        };
+
+        Assert.Contains("Block path must be", PlcOperationCatalog.ValidateReadItem(block));
+        Assert.Contains("Type path must be", PlcOperationCatalog.ValidateReadItem(type));
     }
 
     [Fact]
@@ -383,7 +454,8 @@ public class PlcOperationCatalogTests
         {
             OperationId = "g",
             Operation = operation,
-            BlockPath = path,
+            BlockPath = operation.Contains("type", StringComparison.Ordinal) ? null : path,
+            TypePath = operation.Contains("type", StringComparison.Ordinal) ? path : null,
         };
 
     private static PlcOperationRequest CreateTyped(
@@ -433,16 +505,55 @@ public class PlcOperationCatalogTests
     [Theory]
     [InlineData("OB", "GRAPH")]
     [InlineData("ob", "graph")]
-    public void CreateBlockRejectsGraphForOb(string blockType, string language)
+    [InlineData("FC", "GRAPH")]
+    [InlineData("fc", "graph")]
+    public void CreateBlockRejectsGraphOutsideFunctionBlocks(string blockType, string language)
     {
         var result = PlcOperationCatalog.ValidateWrite(new[] { CreateTyped(blockType, language) });
 
         Assert.False(result.IsValid);
         Assert.Contains(
-            "Operation 'create_block' (operationId 'c'): language GRAPH is not supported for blockType OB.",
+            "Operation 'create_block' (operationId 'c'): GRAPH is supported only for function blocks (FB).",
             result.Error
         );
     }
+
+    [Theory]
+    [InlineData(
+        "GlobalDB",
+        "SCL",
+        "Block type 'GLOBALDB' uses language 'DB'; 'SCL' is not supported."
+    )]
+    [InlineData(
+        "globaldb",
+        "lad",
+        "Block type 'GLOBALDB' uses language 'DB'; 'LAD' is not supported."
+    )]
+    [InlineData("DB", "FBD", "Block type 'DB' uses language 'DB'; 'FBD' is not supported.")]
+    [InlineData("UDT", null, "Unsupported block type 'UDT'.")]
+    [InlineData("FC", "CEM", "Unsupported programming language 'CEM'.")]
+    public void CreateBlockRejectsUnsupportedTypeLanguagePair(
+        string blockType,
+        string? language,
+        string expected
+    )
+    {
+        var result = PlcOperationCatalog.ValidateWrite(new[] { CreateTyped(blockType, language) });
+
+        Assert.False(result.IsValid);
+        Assert.Equal(WorkerFailureCategories.ValidationError, result.Category);
+        Assert.Contains($"Operation 'create_block' (operationId 'c'): {expected}", result.Error);
+    }
+
+    [Theory]
+    [InlineData("GlobalDB", null)]
+    [InlineData("GlobalDB", "DB")]
+    [InlineData("fc", "scl")]
+    [InlineData("FB", null)]
+    public void CreateBlockAcceptsSupportedTypeLanguagePair(string blockType, string? language) =>
+        Assert.True(
+            PlcOperationCatalog.ValidateWrite(new[] { CreateTyped(blockType, language) }).IsValid
+        );
 
     [Fact]
     public void CreateBlockAcceptsNullObEventClassForFb() =>
@@ -509,6 +620,109 @@ public class PlcOperationCatalogTests
         Assert.False(result.IsValid);
         Assert.Contains("missing required field(s): content, expectedContentHash", result.Error);
     }
+
+    private static PlcOperationRequest CreateType(string id, string path) =>
+        new()
+        {
+            OperationId = id,
+            Operation = "create_type",
+            TypePath = path,
+            Content = "TYPE T",
+        };
+
+    private static PlcOperationRequest DeleteType(string id, string path) =>
+        new()
+        {
+            OperationId = id,
+            Operation = "delete_type",
+            TypePath = path,
+        };
+
+    [Theory]
+    [InlineData("T")]
+    [InlineData("PLC/T")]
+    public void CreateType_BareName_IsValidationError(string path)
+    {
+        var result = PlcOperationCatalog.ValidateWrite([CreateType("create", path)]);
+
+        Assert.False(result.IsValid);
+        Assert.Equal(WorkerFailureCategories.ValidationError, result.Category);
+        Assert.Contains("deterministic", result.Error);
+    }
+
+    [Theory]
+    [InlineData("T")]
+    [InlineData("PLC/T")]
+    public void DeleteType_BareName_IsAccepted(string path) =>
+        Assert.True(PlcOperationCatalog.ValidateWrite([DeleteType("delete", path)]).IsValid);
+
+    [Fact]
+    public void CreateType_DefaultFormatIsSource() =>
+        Assert.Equal(SourceFormatNames.Source, PlcFormatNames.Normalize("create_type", null));
+
+    [Theory]
+    [InlineData("PLC/Types/Folder/T")]
+    [InlineData("t")]
+    public void UpdateType_AfterCreateSameCall_IsValidationError(string updatePath)
+    {
+        var update = new PlcOperationRequest
+        {
+            OperationId = "update",
+            Operation = "update_type_content",
+            TypePath = updatePath,
+            Content = "replacement content",
+            ExpectedContentHash = SourceHash,
+        };
+
+        var result = PlcOperationCatalog.ValidateWrite([
+            CreateType("create", "PLC/Types/Folder/T"),
+            update,
+        ]);
+
+        Assert.False(result.IsValid);
+        Assert.Equal(WorkerFailureCategories.ValidationError, result.Category);
+        Assert.Contains("no content hash can exist for it", result.Error);
+    }
+
+    [Fact]
+    public void CreateType_Twice_IsValidationError()
+    {
+        var result = PlcOperationCatalog.ValidateWrite([
+            CreateType("first", "PLC/Types/T"),
+            CreateType("second", "plc/types/t"),
+        ]);
+
+        Assert.False(result.IsValid);
+        Assert.Equal(WorkerFailureCategories.ValidationError, result.Category);
+        Assert.Contains("created earlier in this call", result.Error);
+    }
+
+    [Fact]
+    public void DeleteType_Twice_IsValidationError()
+    {
+        var result = PlcOperationCatalog.ValidateWrite([
+            DeleteType("first", "PLC/Types/T"),
+            DeleteType("second", "T"),
+        ]);
+
+        Assert.False(result.IsValid);
+        Assert.Equal(WorkerFailureCategories.ValidationError, result.Category);
+        Assert.Contains("deleted earlier in this call", result.Error);
+    }
+
+    [Theory]
+    [InlineData("PLC/Types/T")]
+    [InlineData("T")]
+    public void CreateDeleteCreate_SameType_IsAccepted(string deletePath) =>
+        Assert.True(
+            PlcOperationCatalog
+                .ValidateWrite([
+                    CreateType("first", "PLC/Types/T"),
+                    DeleteType("delete", deletePath),
+                    CreateType("second", "PLC/Types/T"),
+                ])
+                .IsValid
+        );
 
     [Fact]
     public void RejectsHashFormatMismatch()
@@ -604,6 +818,8 @@ public class PlcOperationCatalogTests
     [Theory]
     [InlineData("create_block_group")]
     [InlineData("delete_block_group")]
+    [InlineData("create_type_group")]
+    [InlineData("delete_type_group")]
     public void RejectsOneSegmentGroupPath(string operation)
     {
         var result = PlcOperationCatalog.ValidateWrite(new[] { Group(operation, "Main") });
@@ -624,6 +840,8 @@ public class PlcOperationCatalogTests
     [Theory]
     [InlineData("create_block_group", "PLC_1/Group")]
     [InlineData("delete_block_group", "PLC_1/Blocks/Group")]
+    [InlineData("create_type_group", "PLC_1/Group")]
+    [InlineData("delete_type_group", "PLC_1/Units/U/Types/Folder/Group")]
     public void AcceptsTwoSegmentRootGroupPath(string operation, string path) =>
         Assert.True(PlcOperationCatalog.ValidateWrite(new[] { Group(operation, path) }).IsValid);
 
@@ -719,6 +937,10 @@ public class PlcOperationCatalogTests
             new[] { "typePath", "content", "expectedContentHash" },
             new[] { "format" }
         ),
+        ("create_type", new[] { "typePath", "content" }, new[] { "format" }),
+        ("delete_type", new[] { "typePath" }, Array.Empty<string>()),
+        ("create_type_group", new[] { "typePath" }, Array.Empty<string>()),
+        ("delete_type_group", new[] { "typePath" }, Array.Empty<string>()),
         (
             "create_software_unit",
             new[] { "unitName" },
@@ -741,7 +963,7 @@ public class PlcOperationCatalogTests
     [Fact]
     public void WriteSpecsMatchTheDedicatedCatalogFieldSets()
     {
-        Assert.Equal(20, ExpectedWriteFields.Length);
+        Assert.Equal(24, ExpectedWriteFields.Length);
         foreach (var (name, expectedRequired, expectedOptional) in ExpectedWriteFields)
         {
             Assert.True(
@@ -752,7 +974,7 @@ public class PlcOperationCatalogTests
             Assert.Equal(expectedOptional.OrderBy(x => x), optional.OrderBy(x => x));
         }
 
-        Assert.Equal(20, PlcOperationCatalog.WriteOperationNames.Count);
+        Assert.Equal(24, PlcOperationCatalog.WriteOperationNames.Count);
         Assert.Equal(
             ExpectedWriteFields.Select(e => e.Name).OrderBy(x => x),
             PlcOperationCatalog.WriteOperationNames.OrderBy(x => x)

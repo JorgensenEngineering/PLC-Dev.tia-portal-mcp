@@ -106,7 +106,7 @@ public partial class OpennessWorkerClient
 
         return WorkerCallResult.Fail(
             WorkerFailureCategories.ProtocolError,
-            "The TIA Openness worker returned invalid block-import outcome evidence.",
+            "The TIA Openness worker returned invalid import outcome evidence.",
             result.Warnings
         ) with
         {
@@ -151,29 +151,83 @@ public partial class OpennessWorkerClient
     }
 
     /// <summary>
-    /// Writes a PLC data type's exported source. Mirrors <see cref="UpdateBlockLogicAsync"/>: same
-    /// <see cref="SendBoundProjectRequestAsync"/> construction as
-    /// its sibling, no bespoke logic.
+    /// Writes a PLC data type's exported source. Mirrors <see cref="UpdateBlockLogicAsync"/>,
+    /// including the typed import outcome check; an omitted format defaults to source.
     /// </summary>
     public Task<WorkerCallResult> UpdateTypeContentAsync(
         string typePath,
         string sourceContent,
         string? format,
         string? expectedContentHash = null
-    )
-    {
-        return SendBoundProjectRequestAsync(
+    ) =>
+        WriteTypeContentAsync(
             "update_type_content",
+            typePath,
+            sourceContent,
+            format,
+            expectedContentHash
+        );
+
+    public Task<WorkerCallResult> CreateTypeAsync(
+        string typePath,
+        string content,
+        string? format
+    ) => WriteTypeContentAsync("create_type", typePath, content, format, expectedContentHash: null);
+
+    public Task<WorkerCallResult> DeleteTypeAsync(string typePath) =>
+        SendBoundProjectRequestAsync(
+            "delete_type",
             null,
-            request =>
-            {
-                request.TypePath = typePath;
-                request.Content = sourceContent;
-                request.ExpectedContentHash = expectedContentHash;
-                request.Format = format;
-            },
+            request => request.TypePath = typePath,
             string.Empty
         );
+
+    public Task<WorkerCallResult> CreateTypeGroupAsync(string typePath) =>
+        SendBoundProjectRequestAsync(
+            "create_type_group",
+            null,
+            request => request.TypePath = typePath,
+            string.Empty
+        );
+
+    public Task<WorkerCallResult> DeleteTypeGroupAsync(string typePath) =>
+        SendBoundProjectRequestAsync(
+            "delete_type_group",
+            null,
+            request => request.TypePath = typePath,
+            string.Empty
+        );
+
+    private async Task<WorkerCallResult> WriteTypeContentAsync(
+        string method,
+        string typePath,
+        string content,
+        string? format,
+        string? expectedContentHash
+    )
+    {
+        var hasNormalizedFormat = SourceFormatNames.TryNormalize(
+            format,
+            SourceFormatNames.Source,
+            out var normalizedFormat,
+            out _
+        );
+
+        var result = await SendBoundProjectRequestAsync(
+                method,
+                null,
+                request =>
+                {
+                    request.TypePath = typePath;
+                    request.Content = content;
+                    request.ExpectedContentHash = expectedContentHash;
+                    request.Format = format;
+                },
+                string.Empty
+            )
+            .ConfigureAwait(false);
+
+        return NormalizeBlockImportOutcome(result, hasNormalizedFormat ? normalizedFormat : null);
     }
 
     public Task<WorkerCallResult> ListTagTablesAsync(
@@ -196,6 +250,24 @@ public partial class OpennessWorkerClient
             "[]"
         );
     }
+
+    public Task<WorkerCallResult> ListOpcUaServerInterfacesAsync(
+        string? plcName,
+        string exportDirectory
+    )
+    {
+        return SendBoundProjectRequestAsync(
+            "list_opcua_server_interfaces",
+            null,
+            request =>
+            {
+                request.PlcName = plcName;
+                request.OpcUaExportDirectory = exportDirectory;
+            },
+            "[]"
+        );
+    }
+
 
     public Task<WorkerCallResult> ListSoftwareUnitsAsync(string? plcName)
     {

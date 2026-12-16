@@ -1,8 +1,10 @@
 using Siemens.Engineering;
 using TiaMcpServer.Contracts.Block;
+using TiaMcpServer.Contracts.Json;
 using TiaMcpServer.Contracts.Plc;
 using TiaMcpServer.Contracts.Worker;
 using TiaMcpServer.OpennessWorker.Openness.Block;
+using TiaMcpServer.OpennessWorker.Openness.Infrastructure;
 using TiaMcpServer.OpennessWorker.Openness.Plc;
 using TiaMcpServer.OpennessWorker.Worker;
 
@@ -142,9 +144,12 @@ internal static partial class Program
             );
         }
 
-        public static WorkerResponse UpdateTypeContent(WorkerRequest request)
+        public static WorkerResponse CreateType(WorkerRequest request) =>
+            ImportTypeContent(request, PlcTypeImportMode.Create);
+
+        public static WorkerResponse DeleteType(WorkerRequest request)
         {
-            if (string.IsNullOrEmpty(request.TypePath))
+            if (string.IsNullOrWhiteSpace(request.TypePath))
             {
                 throw new WorkerOperationException(
                     WorkerFailureCategories.ValidationError,
@@ -152,29 +157,127 @@ internal static partial class Program
                 );
             }
 
-            if (string.IsNullOrEmpty(request.Content))
+            return WithEngineeringRoot(
+                request,
+                project => Success(PlcTypeMutationService.DeleteType(project, request.TypePath!))
+            );
+        }
+
+        public static WorkerResponse CreateTypeGroup(WorkerRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.TypePath))
             {
                 throw new WorkerOperationException(
                     WorkerFailureCategories.ValidationError,
-                    "Content is required."
+                    "TypePath is required."
                 );
             }
-
-            var format = NormalizeFormat(request.Format, SourceFormatNames.Source);
 
             return WithEngineeringRoot(
                 request,
                 project =>
-                    Success(
-                        PlcTypeImporter.Import(
-                            project,
-                            request.TypePath!,
-                            request.Content!,
-                            format,
-                            request.ExpectedContentHash
-                        )
-                    )
+                    Success(PlcTypeMutationService.CreateTypeGroup(project, request.TypePath!))
             );
+        }
+
+        public static WorkerResponse DeleteTypeGroup(WorkerRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.TypePath))
+            {
+                throw new WorkerOperationException(
+                    WorkerFailureCategories.ValidationError,
+                    "TypePath is required."
+                );
+            }
+
+            return WithEngineeringRoot(
+                request,
+                project =>
+                    Success(PlcTypeMutationService.DeleteTypeGroup(project, request.TypePath!))
+            );
+        }
+
+        public static WorkerResponse UpdateTypeContent(WorkerRequest request) =>
+            ImportTypeContent(request, PlcTypeImportMode.Update);
+
+        private static WorkerResponse ImportTypeContent(
+            WorkerRequest request,
+            PlcTypeImportMode mode
+        )
+        {
+            var normalizedFormat = BlockUpdateOutcomeDecorator.NormalizeFormatOrNull(
+                request.Format,
+                SourceFormatNames.Source
+            );
+            var importerEntered = false;
+            try
+            {
+                if (string.IsNullOrEmpty(request.TypePath))
+                {
+                    throw new WorkerOperationException(
+                        WorkerFailureCategories.ValidationError,
+                        "TypePath is required."
+                    );
+                }
+
+                if (string.IsNullOrEmpty(request.Content))
+                {
+                    throw new WorkerOperationException(
+                        WorkerFailureCategories.ValidationError,
+                        "Content is required."
+                    );
+                }
+
+                normalizedFormat = NormalizeFormat(request.Format, SourceFormatNames.Source);
+
+                var response = WithEngineeringRoot(
+                    request,
+                    project =>
+                    {
+                        importerEntered = true;
+                        var (info, result) = PlcTypeImporter.Import(
+                            project,
+                            new PlcTypeImportRequest(
+                                request.TypePath!,
+                                request.Content!,
+                                normalizedFormat,
+                                mode == PlcTypeImportMode.Update
+                                    ? request.ExpectedContentHash
+                                    : null,
+                                mode
+                            )
+                        );
+                        return RawPayload(
+                            WorkerJson.SerializePayload(info),
+                            result.Warnings,
+                            result.Outcome
+                        );
+                    }
+                );
+                return response.Success
+                    ? response
+                    : BlockUpdateOutcomeDecorator.Decorate(
+                        response,
+                        normalizedFormat,
+                        importerEntered
+                    );
+            }
+            catch (WorkerOperationException exception)
+            {
+                return BlockUpdateOutcomeDecorator.Decorate(
+                    exception,
+                    normalizedFormat,
+                    importerEntered
+                );
+            }
+            catch (Exception exception) when (OpennessExceptions.IsRecoverable(exception))
+            {
+                return BlockUpdateOutcomeDecorator.Decorate(
+                    exception,
+                    normalizedFormat,
+                    importerEntered
+                );
+            }
         }
 
         // Direct worker callers retain each operation's default: XML for blocks, source for types.
@@ -205,6 +308,29 @@ internal static partial class Program
                             request.TableName,
                             request.FolderPath,
                             request.UnitName
+                        )
+                    )
+            );
+        }
+
+        public static WorkerResponse ListOpcUaServerInterfaces(WorkerRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.OpcUaExportDirectory))
+            {
+                throw new WorkerOperationException(
+                    WorkerFailureCategories.ValidationError,
+                    "OpcUaExportDirectory is required."
+                );
+            }
+
+            return WithEngineeringRoot(
+                request,
+                project =>
+                    Success(
+                        OpcUaServerInterfaceReader.ReadInventory(
+                            project,
+                            request.PlcName,
+                            request.OpcUaExportDirectory!
                         )
                     )
             );

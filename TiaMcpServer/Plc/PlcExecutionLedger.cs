@@ -1,3 +1,4 @@
+using System.Text.Json;
 using TiaMcpServer.Contracts.Block;
 using TiaMcpServer.Contracts.Plc;
 using TiaMcpServer.Worker;
@@ -41,6 +42,27 @@ public sealed class PlcExecutionLedger
     public PlcOperationRequest ExecutionItem(PlcOperationRequest item) =>
         _byId.TryGetValue(item.OperationId, out var entry) ? entry.Execution : item;
 
+    public TagMutationResultInfo? UpdateTagState(PlcOperationRequest item)
+    {
+        if (
+            item.Operation != "update_tag"
+            || !_byId.TryGetValue(item.OperationId, out var entry)
+            || entry.Requested.Operation != "update_tag"
+            || !entry.Result.Success
+            || string.IsNullOrEmpty(entry.Result.Payload)
+        )
+            return null;
+
+        try
+        {
+            return PlcPayloadContract.DecodeTagWrite(item.Operation, entry.Result.Payload);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     public IReadOnlyList<PlcOperationRequest> VerificationItems =>
         _entries
             .Where(entry => entry.Result.Success || entry.MayHaveChanged)
@@ -56,6 +78,15 @@ public sealed class PlcExecutionLedger
             ? _entries
                 .Where(entry => entry.Requested.Operation == "create_block" && entry.Result.Success)
                 .FirstOrDefault(entry => entry.Target is { } target && MatchesBlock(item, target))
+                ?.Target
+            : null;
+
+    /// <summary>A freshly created type cannot be replaced in the same call, including through aliases.</summary>
+    public PlcWriteExecutionTargetInfo? EarlierCreatedType(PlcOperationRequest item) =>
+        item.Operation == "update_type_content"
+            ? _entries
+                .Where(entry => entry.Requested.Operation == "create_type" && entry.Result.Success)
+                .FirstOrDefault(entry => entry.Target is not null && MatchesRequest(item, entry))
                 ?.Target
             : null;
 
@@ -89,7 +120,16 @@ public sealed class PlcExecutionLedger
             PlcNameRules.TagTable => new[] { table },
             PlcNameRules.Tag or PlcNameRules.UserConstant => MemberNames(entry)
                 .Select(name => $"{table}\n{target.Kind}:{name}"),
-            "Type" => new[] { PathKey(scope, "type", target, target.TypePath!, group: false) },
+            "Type" or PlcNameRules.TypeGroup => new[]
+            {
+                PathKey(
+                    scope,
+                    "type",
+                    target,
+                    target.TypePath!,
+                    target.Kind == PlcNameRules.TypeGroup
+                ),
+            },
             PlcNameRules.SoftwareUnit => UnitKeys(scope, entry),
             PlcNameRules.UnitRelation => new[]
             {
@@ -223,10 +263,18 @@ public sealed class PlcExecutionLedger
             return MatchesBlock(requested, target);
         if (requested.TypePath is not null)
         {
-            if (target.Kind != "Type")
+            if (target.Kind is not ("Type" or PlcNameRules.TypeGroup))
                 return false;
             var address = PlcTypeAddress.Parse(requested.TypePath);
             var (unit, parts) = Location(target, target.TypePath!);
+            if (requested.Operation is "create_type_group" or "delete_type_group")
+            {
+                var groups = target.Kind == PlcNameRules.TypeGroup ? parts : parts[..^1];
+                return Names.Equals(address.UnitName, unit)
+                    && StartsWith(groups, address.FolderPath.Append(address.TypeName).ToArray());
+            }
+            if (target.Kind != "Type")
+                return false;
             return address.IsDeterministic
                 ? Names.Equals(address.UnitName, unit)
                     && address.FolderPath.Append(address.TypeName).SequenceEqual(parts, Names)

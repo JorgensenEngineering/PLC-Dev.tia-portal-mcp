@@ -58,6 +58,7 @@ internal sealed class BlockScenarios
             case "block-outcome-missing-failure":
             case "block-outcome-invalid":
             case "block-outcome-oversized":
+            case "block-outcome-attributed":
                 if (
                     ReadMethod(line) == "get_project_status"
                     && currentExpectedSessionIdentity is null
@@ -71,7 +72,8 @@ internal sealed class BlockScenarios
                         """{"success":true,"payload":"DATA_BLOCK \"Before\"\r\nBEGIN\r\nEND_DATA_BLOCK\r\n"}"""
                     );
                 }
-                else if (ReadMethod(line) == "update_block_logic")
+                // Type updates carry the same typed outcome, so they share these scenarios.
+                else if (ReadMethod(line) is "update_block_logic" or "update_type_content")
                 {
                     blockOutcomeUpdateAttempt++;
                     Respond(
@@ -111,6 +113,12 @@ internal sealed class BlockScenarios
                                 {
                                     TargetMutationCommitted = false,
                                 }
+                            ),
+                            "block-outcome-attributed" => BlockOutcomeResponse(
+                                true,
+                                null,
+                                $"attributed attempt {blockOutcomeUpdateAttempt}",
+                                AttributedBlockOutcome()
                             ),
                             "block-outcome-oversized" => BlockOutcomeResponse(
                                 false,
@@ -275,6 +283,23 @@ internal sealed class BlockScenarios
         };
     }
 
+    /// <summary>
+    /// A completed type update: the same evidence as a block import, but every type update compiles
+    /// the whole PLC, so the report has plc scope and no block path.
+    /// </summary>
+    public static BlockImportOutcomeInfo CompletedTypeOutcome(string format, string compileStage)
+    {
+        var outcome = CompletedBlockOutcome(format, compileStage);
+        if (outcome.CompileReport is { } report)
+        {
+            report.Scope = "plc";
+            report.BlockPath = null;
+            foreach (var message in report.Plcs.SelectMany(plc => plc.Messages))
+                message.Path = "PLC_1/Blocks/Unrelated";
+        }
+        return outcome with { ImportResultState = "success" };
+    }
+
     BlockImportOutcomeInfo NotStartedBlockOutcome(string format) =>
         new()
         {
@@ -310,6 +335,43 @@ internal sealed class BlockScenarios
         return outcome with { ImportResultState = "non_success", CompileDetailsOmitted = true };
     }
 
+    /// <summary>
+    /// A succeeded update whose compile failed: the target's own error row, an unrelated object's
+    /// error row and the owner counts (#268).
+    /// </summary>
+    public static BlockImportOutcomeInfo AttributedBlockOutcome()
+    {
+        var outcome = CompletedBlockOutcome(SourceFormatNames.Source, "failed");
+        var report = outcome.CompileReport!;
+        report.Scope = "plc";
+        report.BlockPath = null;
+        report.TotalErrorCount = 2;
+        var plc = report.Plcs[0];
+        plc.ErrorCount = 2;
+        plc.TargetErrorCount = 1;
+        plc.OtherErrorCount = 1;
+        plc.Messages = new List<CompileMessageInfo>
+        {
+            new()
+            {
+                Description = "Expression expected.",
+                Path = "Network 1",
+                Severity = "Error",
+                Owner = "target",
+                Object = "Group/Main (FC1)",
+            },
+            new()
+            {
+                Description = "Tag #X not defined.",
+                Path = "Network 2",
+                Severity = "Error",
+                Owner = "other",
+                Object = "Helper (FC2)",
+            },
+        };
+        return outcome with { ImportResultState = "success" };
+    }
+
     BlockImportOutcomeInfo OversizedBlockOutcome()
     {
         var escaped = new string('\\', 256);
@@ -331,7 +393,16 @@ internal sealed class BlockScenarios
                         PlcName = escaped,
                         DeviceName = escaped,
                         State = escaped,
-                        Messages = new List<CompileMessageInfo>(),
+                        // Within every field and text cap, but escaping doubles it past 48,000.
+                        Messages = Enumerable
+                            .Range(0, 25)
+                            .Select(_ => new CompileMessageInfo
+                            {
+                                Description = new string('\\', 150),
+                                Path = string.Empty,
+                                Severity = "Warning",
+                            })
+                            .ToList(),
                         DiagnosticNotes = new List<string>(),
                     })
                     .ToList(),

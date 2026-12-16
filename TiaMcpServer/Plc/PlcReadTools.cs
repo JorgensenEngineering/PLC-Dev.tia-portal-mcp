@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using TiaMcpServer.Contracts.Worker;
 using TiaMcpServer.OperationBatches;
 using TiaMcpServer.Tools;
 using TiaMcpServer.Worker;
@@ -21,7 +22,7 @@ public class PlcReadTools
         OutputSchemaType = typeof(OperationBatchReadResponse)
     )]
     [Description(
-        "Run up to 50 PLC read operations in one call. Valid operations: get_block_content (blockPath, optional format xml|source and withDependencies), get_type_content (typePath, optional format and withDependencies), list_tag_tables (optional plcName, omitted reads every PLC; optional unitName reads one software unit's tables, omitted lists the PLC root's and every unit's tables; optional tableName and folderPath narrow to one table or one tag-table folder), and list_software_units (optional plcName; lists each PLC's standard and safety software units with author, namespacePreset, comment and relations). Reads run independently, so a failing item does not stop later operations. Content results are { format, content, contentHash, warnings }; contentHash is null for withDependencies reads. list_tag_tables and list_software_units return { isComplete, messages, plcs[] } as declared JSON. A result larger than the budget is omitted whole with guidance; narrow it or re-run that operationId in its own plc_read call."
+        "Run up to 50 PLC read operations in one call. Valid operations: get_block_content (blockPath, optional format xml|source and withDependencies), get_type_content (typePath, optional format and withDependencies), list_tag_tables (optional plcName, omitted reads every PLC; optional unitName reads one software unit's tables, omitted lists the PLC root's and every unit's tables; optional tableName and folderPath narrow to one table or one tag-table folder), list_opcua_server_interfaces (required exportDirectory, an absolute local directory the worker creates a fresh, GUID-named subfolder under on every call and exports NodeSet XML files into; optional plcName, omitted reads every PLC), and list_software_units (optional plcName; lists each PLC's standard and safety software units with author, namespacePreset, comment and relations). Reads run independently, so a failing item, including one with an invalid field such as format, does not stop later operations; only a malformed call (item count, operationId, unknown or write operation) is rejected whole. Content results are { format, content, contentHash, warnings }; contentHash is null for withDependencies reads. list_tag_tables and list_software_units return { isComplete, messages, plcs[] } as declared JSON. list_opcua_server_interfaces returns { isComplete, messages, exportDirectory, plcs[] }, where exportDirectory is the fresh subfolder this call wrote into, and each plc has hasOpcUaProvider, referenceNamespaces[] and simaticInterfaces[]/serverInterfaces[] of { name, enabled, lastModified, filePath }; hasOpcUaProvider is false (not an error) when the PLC has no OPC UA server configured, and filePath is null when that one interface's export failed or its target file already existed (see messages). The worker never deletes or overwrites a file that already exists. This covers reading/exporting the current node set only — OPC UA server configuration, communication groups, access control and role mapping remain unsupported. A result larger than the budget is omitted whole with guidance; narrow it or re-run that operationId in its own plc_read call."
     )]
     public static Task<CallToolResult> PlcRead(
         OpennessWorkerClient workerClient,
@@ -39,12 +40,19 @@ public class PlcReadTools
             PlcOperationCatalog.ValidateRead,
             PlcOperationCatalog.ValidateAccessMode,
             async operation =>
-                PlcPayloadContract.Project(
-                    operation,
-                    await PlcWorkerInvoker
-                        .InvokeReadAsync(workerClient, operation, cancellationToken)
-                        .ConfigureAwait(false)
-                ),
+                PlcOperationCatalog.ValidateReadItem(operation) is { } itemError
+                    ? StructuredOperationItem.Failed(
+                        operation,
+                        WorkerFailureCategories.ValidationError,
+                        itemError,
+                        Array.Empty<string>()
+                    )
+                    : PlcPayloadContract.Project(
+                        operation,
+                        await PlcWorkerInvoker
+                            .InvokeReadAsync(workerClient, operation, cancellationToken)
+                            .ConfigureAwait(false)
+                    ),
             RetryGuidance,
             cancellationToken
         );
@@ -74,6 +82,8 @@ public class PlcReadTools
             "list_tag_tables" =>
                 "Narrow with plcName, unitName, folderPath or tableName (one table is the narrowest), or split the batch: "
                     + $"re-run this operationId in its own {ToolName} call.",
+            "list_opcua_server_interfaces" => "Narrow with plcName, or split the batch: "
+                + $"re-run this operationId in its own {ToolName} call.",
             "list_software_units" =>
                 $"Narrow with plcName, or split the batch: re-run this operationId in its own {ToolName} call.",
             _ => $"Split the batch: re-run this operationId in its own {ToolName} call.",

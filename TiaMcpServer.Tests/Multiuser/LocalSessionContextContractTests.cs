@@ -45,7 +45,7 @@ public sealed class LocalSessionContextContractTests
             .Describe(kind)
             .Select(c => (c.Operation, c.Applicability))
             .ToList();
-        Assert.Equal(64, expected.Count);
+        Assert.Equal(69, expected.Count);
         Assert.Equal(expected, actual);
     }
 
