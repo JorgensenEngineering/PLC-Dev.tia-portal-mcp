@@ -34,7 +34,11 @@ public sealed class ProjectRebindStatePayloadContractTests
         const string payload =
             """{"sourceProjectPath":"C:/Projects/A.ap21_1","destinationProjectPath":"C:/Projects/B.ap21_1","sourceIsModified":false,"sourceOpenedByWorker":true,"willCloseSource":true}""";
 
-        var state = ProjectRebindStatePayloadContract.Decode(payload, "C:/Projects/A.ap21_1", "C:/Projects/B.ap21_1");
+        var state = ProjectRebindStatePayloadContract.Decode(
+            payload,
+            "C:/Projects/A.ap21_1",
+            "C:/Projects/B.ap21_1"
+        );
 
         Assert.True(state.WillCloseSource);
     }
@@ -51,7 +55,8 @@ public sealed class ProjectRebindStatePayloadContractTests
         payload.Remove(member);
 
         Assert.ThrowsAny<JsonException>(() =>
-            ProjectRebindStatePayloadContract.Decode(payload.ToJsonString(), Source, Destination));
+            ProjectRebindStatePayloadContract.Decode(payload.ToJsonString(), Source, Destination)
+        );
     }
 
     // The reader itself rejects a missing member, so the decoder never reaches its semantic rule.
@@ -68,7 +73,8 @@ public sealed class ProjectRebindStatePayloadContractTests
         payload.Remove(member);
 
         Assert.Throws<JsonException>(() =>
-            CanonicalJson.DeserializeWorkerPayload<ProjectRebindStateInfo>(payload.ToJsonString()));
+            CanonicalJson.DeserializeWorkerPayload<ProjectRebindStateInfo>(payload.ToJsonString())
+        );
     }
 
     // Explicit nulls in the nullable members pass the reader; the decoder's semantic rule (an open
@@ -80,22 +86,38 @@ public sealed class ProjectRebindStatePayloadContractTests
     {
         var payload = JsonNode.Parse(Valid)!.AsObject();
         payload[member] = null;
-        Assert.NotNull(CanonicalJson.DeserializeWorkerPayload<ProjectRebindStateInfo>(payload.ToJsonString()));
+        Assert.NotNull(
+            CanonicalJson.DeserializeWorkerPayload<ProjectRebindStateInfo>(payload.ToJsonString())
+        );
 
         Assert.Throws<JsonException>(() =>
-            ProjectRebindStatePayloadContract.Decode(payload.ToJsonString(), Source, Destination));
+            ProjectRebindStatePayloadContract.Decode(payload.ToJsonString(), Source, Destination)
+        );
     }
 
     [Theory]
-    [InlineData("""{"sourceProjectPath":"C:/Projects/A.ap21","destinationProjectPath":"C:/Projects/B.ap21","sourceIsModified":false,"sourceOpenedByWorker":true,"willCloseSource":true,"extra":1}""")]
-    [InlineData("""{"SourceProjectPath":"C:/Projects/A.ap21","destinationProjectPath":"C:/Projects/B.ap21","sourceIsModified":false,"sourceOpenedByWorker":true,"willCloseSource":true}""")]
-    [InlineData("""{"sourceProjectPath":null,"destinationProjectPath":"C:/Projects/B.ap21","sourceIsModified":false,"sourceOpenedByWorker":true,"willCloseSource":true}""")]
-    [InlineData("""{"sourceProjectPath":"C:/Projects/A.ap21","destinationProjectPath":"C:/Projects/B.ap21","sourceIsModified":null,"sourceOpenedByWorker":true,"willCloseSource":true}""")]
-    [InlineData("""{"sourceProjectPath":"C:/Projects/A.ap21","destinationProjectPath":"C:/Projects/C.ap21","sourceIsModified":false,"sourceOpenedByWorker":true,"willCloseSource":true}""")]
-    [InlineData("""{"sourceProjectPath":"C:/Projects/A.ap21","destinationProjectPath":"C:/Projects/B.ap21","sourceIsModified":false,"sourceOpenedByWorker":true,"willCloseSource":false}""")]
+    [InlineData(
+        """{"sourceProjectPath":"C:/Projects/A.ap21","destinationProjectPath":"C:/Projects/B.ap21","sourceIsModified":false,"sourceOpenedByWorker":true,"willCloseSource":true,"extra":1}"""
+    )]
+    [InlineData(
+        """{"SourceProjectPath":"C:/Projects/A.ap21","destinationProjectPath":"C:/Projects/B.ap21","sourceIsModified":false,"sourceOpenedByWorker":true,"willCloseSource":true}"""
+    )]
+    [InlineData(
+        """{"sourceProjectPath":null,"destinationProjectPath":"C:/Projects/B.ap21","sourceIsModified":false,"sourceOpenedByWorker":true,"willCloseSource":true}"""
+    )]
+    [InlineData(
+        """{"sourceProjectPath":"C:/Projects/A.ap21","destinationProjectPath":"C:/Projects/B.ap21","sourceIsModified":null,"sourceOpenedByWorker":true,"willCloseSource":true}"""
+    )]
+    [InlineData(
+        """{"sourceProjectPath":"C:/Projects/A.ap21","destinationProjectPath":"C:/Projects/C.ap21","sourceIsModified":false,"sourceOpenedByWorker":true,"willCloseSource":true}"""
+    )]
+    [InlineData(
+        """{"sourceProjectPath":"C:/Projects/A.ap21","destinationProjectPath":"C:/Projects/B.ap21","sourceIsModified":false,"sourceOpenedByWorker":true,"willCloseSource":false}"""
+    )]
     public void Decode_RejectsAPayloadThatIsNotThePinnedStrictContract(string payload)
     {
         Assert.ThrowsAny<JsonException>(() =>
-            ProjectRebindStatePayloadContract.Decode(payload, Source, Destination));
+            ProjectRebindStatePayloadContract.Decode(payload, Source, Destination)
+        );
     }
 }

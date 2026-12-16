@@ -1,4 +1,5 @@
 using TiaMcpServer.Contracts.Paths;
+
 namespace TiaMcpServer.Contracts.Project;
 
 /// <summary>
@@ -33,15 +34,25 @@ public static class ProjectFolderContainment
         var normalizedDirectory = Normalize(directory);
         var normalizedProjectDirectory = Normalize(projectDirectory);
 
-        if (string.Equals(normalizedDirectory, normalizedProjectDirectory, StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(
+                normalizedDirectory,
+                normalizedProjectDirectory,
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
             return true;
         }
 
-        var projectDirectoryWithSeparator = normalizedProjectDirectory + WindowsPath.SeparatorFor(normalizedProjectDirectory);
-        return normalizedDirectory.StartsWith(projectDirectoryWithSeparator, StringComparison.OrdinalIgnoreCase);
+        var projectDirectoryWithSeparator =
+            normalizedProjectDirectory + WindowsPath.SeparatorFor(normalizedProjectDirectory);
+        return normalizedDirectory.StartsWith(
+            projectDirectoryWithSeparator,
+            StringComparison.OrdinalIgnoreCase
+        );
     }
 
-    private static string Normalize(string path)
-        => WindowsPath.TrimEndingSeparators(WindowsPath.GetFullPath(path));
+    private static string Normalize(string path) =>
+        WindowsPath.TrimEndingSeparators(WindowsPath.GetFullPath(path));
 }

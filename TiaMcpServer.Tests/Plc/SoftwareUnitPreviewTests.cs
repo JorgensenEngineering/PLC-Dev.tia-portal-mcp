@@ -19,15 +19,29 @@ public sealed class SoftwareUnitPreviewTests
         var resolution = State().Resolve(Item("delete", "delete_software_unit", "motion"));
 
         Assert.Null(resolution.Error);
-        Assert.Equal(new[] { PlcGuardDefinitions.DeletesUnitContents, PlcGuardDefinitions.UnitHasIncomingRelations },
-            resolution.Guards.Select(guard => guard.Id));
-        Assert.Contains("removes 2 blocks, 1 block groups, 1 types, 1 tag tables (2 tags, 0 user constants) and 1 relations",
-            resolution.Guards[0].Message);
+        Assert.Equal(
+            new[]
+            {
+                PlcGuardDefinitions.DeletesUnitContents,
+                PlcGuardDefinitions.UnitHasIncomingRelations,
+            },
+            resolution.Guards.Select(guard => guard.Id)
+        );
+        Assert.Contains(
+            "removes 2 blocks, 1 block groups, 1 types, 1 tag tables (2 tags, 0 user constants) and 1 relations",
+            resolution.Guards[0].Message
+        );
         Assert.Contains("'SafetyUnit'", resolution.Guards[1].Message);
         var effect = resolution.Effect!;
-        Assert.Equal((PlcNameRules.SoftwareUnit, "Motion"), (effect.Target.Kind, effect.Target.Name));
+        Assert.Equal(
+            (PlcNameRules.SoftwareUnit, "Motion"),
+            (effect.Target.Kind, effect.Target.Name)
+        );
         Assert.Equal(2, effect.Removes!.TagCount);
-        Assert.Equal(new[] { $"{Plc}/Units/Motion/Blocks/Axis", $"{Plc}/Units/Motion/Blocks/Sub/Helper" }, effect.Removes.Blocks.Order());
+        Assert.Equal(
+            new[] { $"{Plc}/Units/Motion/Blocks/Axis", $"{Plc}/Units/Motion/Blocks/Sub/Helper" },
+            effect.Removes.Blocks.Order()
+        );
     }
 
     [Fact]
@@ -44,12 +58,22 @@ public sealed class SoftwareUnitPreviewTests
         var item = Item("update", "update_software_unit", "Motion");
         item.NewName = "Axes";
         item.Author = "Drives team";
-        item.Comment = new[] { new PlcUnitText { Culture = "en-US", Text = "Axes" } };
+        item.Comment = new[]
+        {
+            new PlcUnitText { Culture = "en-US", Text = "Axes" },
+        };
 
         var effect = State().Resolve(item).Effect!;
 
-        Assert.Equal(new[] { ("name", "Motion", "Axes"), ("author", "Line team", "Drives team"), ("comment[en-US]", "Axis control", "Axes") },
-            effect.Changes.Select(change => (change.Field, change.Current, change.Requested)));
+        Assert.Equal(
+            new[]
+            {
+                ("name", "Motion", "Axes"),
+                ("author", "Line team", "Drives team"),
+                ("comment[en-US]", "Axis control", "Axes"),
+            },
+            effect.Changes.Select(change => (change.Field, change.Current, change.Requested))
+        );
     }
 
     [Fact]
@@ -62,7 +86,10 @@ public sealed class SoftwareUnitPreviewTests
 
         var resolution = State(units).Resolve(item);
 
-        Assert.Contains(PlcGuardDefinitions.StateUnverifiable, resolution.Guards.Select(guard => guard.Id));
+        Assert.Contains(
+            PlcGuardDefinitions.StateUnverifiable,
+            resolution.Guards.Select(guard => guard.Id)
+        );
     }
 
     [Fact]
@@ -85,9 +112,21 @@ public sealed class SoftwareUnitPreviewTests
         }
 
         Assert.Equal("create", outcomes[1].DependsOn);
-        Assert.Equal(("Conveyor", "Motion"), (outcomes[1].Resolution.Effect!.Target.UnitName, outcomes[1].Resolution.Effect.Target.Name));
-        Assert.DoesNotContain(PlcGuardDefinitions.StateUnverifiable, outcomes[2].Resolution.Guards.Select(guard => guard.Id));
-        Assert.Contains(PlcGuardDefinitions.DeletesUnitContents, outcomes[2].Resolution.Guards.Select(guard => guard.Id));
+        Assert.Equal(
+            ("Conveyor", "Motion"),
+            (
+                outcomes[1].Resolution.Effect!.Target.UnitName,
+                outcomes[1].Resolution.Effect.Target.Name
+            )
+        );
+        Assert.DoesNotContain(
+            PlcGuardDefinitions.StateUnverifiable,
+            outcomes[2].Resolution.Guards.Select(guard => guard.Id)
+        );
+        Assert.Contains(
+            PlcGuardDefinitions.DeletesUnitContents,
+            outcomes[2].Resolution.Guards.Select(guard => guard.Id)
+        );
     }
 
     [Fact]
@@ -102,74 +141,162 @@ public sealed class SoftwareUnitPreviewTests
     [Fact]
     public void IncompleteUnitInventory_MakesAMissingUnitUnverifiableRatherThanAbsent()
     {
-        var state = PlcWorkingState.Create(Inventory(), true, Tree(), Units(), unitsComplete: false);
+        var state = PlcWorkingState.Create(
+            Inventory(),
+            true,
+            Tree(),
+            Units(),
+            unitsComplete: false
+        );
 
         var resolution = state.Resolve(Item("update", "update_software_unit", "Hidden"));
 
         Assert.Null(resolution.Error);
-        Assert.Contains(PlcGuardDefinitions.StateUnverifiable, resolution.Guards.Select(guard => guard.Id));
+        Assert.Contains(
+            PlcGuardDefinitions.StateUnverifiable,
+            resolution.Guards.Select(guard => guard.Id)
+        );
     }
 
-    private static PlcOperationRequest Item(string id, string operation, string unit)
-        => new() { OperationId = id, Operation = operation, UnitName = unit };
-
-    private static PlcWorkingState State(PlcSoftwareUnitsPlcInfo? units = null)
-        => PlcWorkingState.Create(Inventory(), true, Tree(), units ?? Units());
-
-    private static PlcTagInventoryPlcInfo Inventory() => new()
-    {
-        PlcName = Plc, DeviceName = Device,
-        Tables =
+    private static PlcOperationRequest Item(string id, string operation, string unit) =>
+        new()
         {
-            new TagTableInfo { Name = "Default tag table", FolderPath = "/", IsDefault = true },
-            new TagTableInfo
-            {
-                Name = "Axes", FolderPath = "/", UnitName = "Motion",
-                Tags = { new TagInfo { Name = "Axis1", DataType = "Bool" }, new TagInfo { Name = "Axis2", DataType = "Bool" } },
-            },
-        },
-    };
+            OperationId = id,
+            Operation = operation,
+            UnitName = unit,
+        };
 
-    private static PlcSoftwareUnitsPlcInfo Units() => new()
-    {
-        PlcName = Plc, DeviceName = Device,
-        Units =
+    private static PlcWorkingState State(PlcSoftwareUnitsPlcInfo? units = null) =>
+        PlcWorkingState.Create(Inventory(), true, Tree(), units ?? Units());
+
+    private static PlcTagInventoryPlcInfo Inventory() =>
+        new()
         {
-            new SoftwareUnitInfo
+            PlcName = Plc,
+            DeviceName = Device,
+            Tables =
             {
-                Name = "Motion", Kind = SoftwareUnitKinds.Standard, Author = "Line team", NamespacePreset = "",
-                Comment = { new SoftwareUnitTextInfo { Culture = "en-US", Text = "Axis control" } },
-                Relations = { new SoftwareUnitRelationInfo { RelatedObject = "SafetyUnit", RelationType = "SoftwareUnit" } },
+                new TagTableInfo
+                {
+                    Name = "Default tag table",
+                    FolderPath = "/",
+                    IsDefault = true,
+                },
+                new TagTableInfo
+                {
+                    Name = "Axes",
+                    FolderPath = "/",
+                    UnitName = "Motion",
+                    Tags =
+                    {
+                        new TagInfo { Name = "Axis1", DataType = "Bool" },
+                        new TagInfo { Name = "Axis2", DataType = "Bool" },
+                    },
+                },
             },
-            new SoftwareUnitInfo
-            {
-                Name = "SafetyUnit", Kind = SoftwareUnitKinds.Safety, Author = "", NamespacePreset = "",
-                Relations = { new SoftwareUnitRelationInfo { RelatedObject = "Motion", RelationType = "SoftwareUnit" } },
-            },
-        },
-    };
+        };
 
-    private static ProjectTreeNode Node(string type, string name, params ProjectTreeNode[] children)
-        => new() { NodeType = type, Name = name, Children = children.ToList() };
-
-    private static ProjectTreeObservation Tree() => new(
-        @"C:\Projects\Fake.ap21_1",
-        new[] { Seg(ProjectTreeNodeTypes.Device, Device), Seg(ProjectTreeNodeTypes.PlcSoftware, Plc) },
-        null,
-        new[]
+    private static PlcSoftwareUnitsPlcInfo Units() =>
+        new()
         {
-            Node(ProjectTreeNodeTypes.PlcSoftware, Plc,
-                Node(ProjectTreeNodeTypes.BlockFolder, "Program blocks"),
-                Node(ProjectTreeNodeTypes.SoftwareUnit, "Motion",
-                    Node(ProjectTreeNodeTypes.BlockFolder, "Program blocks",
-                        Node(ProjectTreeNodeTypes.Fb, "Axis"),
-                        Node(ProjectTreeNodeTypes.BlockFolder, "Sub", Node(ProjectTreeNodeTypes.Fc, "Helper"))),
-                    Node(ProjectTreeNodeTypes.TypeFolder, "PLC data types", Node(ProjectTreeNodeTypes.Type, "AxisData"))),
-                Node(ProjectTreeNodeTypes.SoftwareUnit, "SafetyUnit",
-                    Node(ProjectTreeNodeTypes.BlockFolder, "Program blocks"))),
-        },
-        Array.Empty<ProjectTreeSkippedNodeInfo>(),
-        Array.Empty<string>());
+            PlcName = Plc,
+            DeviceName = Device,
+            Units =
+            {
+                new SoftwareUnitInfo
+                {
+                    Name = "Motion",
+                    Kind = SoftwareUnitKinds.Standard,
+                    Author = "Line team",
+                    NamespacePreset = "",
+                    Comment =
+                    {
+                        new SoftwareUnitTextInfo { Culture = "en-US", Text = "Axis control" },
+                    },
+                    Relations =
+                    {
+                        new SoftwareUnitRelationInfo
+                        {
+                            RelatedObject = "SafetyUnit",
+                            RelationType = "SoftwareUnit",
+                        },
+                    },
+                },
+                new SoftwareUnitInfo
+                {
+                    Name = "SafetyUnit",
+                    Kind = SoftwareUnitKinds.Safety,
+                    Author = "",
+                    NamespacePreset = "",
+                    Relations =
+                    {
+                        new SoftwareUnitRelationInfo
+                        {
+                            RelatedObject = "Motion",
+                            RelationType = "SoftwareUnit",
+                        },
+                    },
+                },
+            },
+        };
 
-    private static ProjectTreeSelectorSegment Seg(string type, string name) => new() { NodeType = type, Name = name };
+    private static ProjectTreeNode Node(
+        string type,
+        string name,
+        params ProjectTreeNode[] children
+    ) =>
+        new()
+        {
+            NodeType = type,
+            Name = name,
+            Children = children.ToList(),
+        };
+
+    private static ProjectTreeObservation Tree() =>
+        new(
+            @"C:\Projects\Fake.ap21_1",
+            new[]
+            {
+                Seg(ProjectTreeNodeTypes.Device, Device),
+                Seg(ProjectTreeNodeTypes.PlcSoftware, Plc),
+            },
+            null,
+            new[]
+            {
+                Node(
+                    ProjectTreeNodeTypes.PlcSoftware,
+                    Plc,
+                    Node(ProjectTreeNodeTypes.BlockFolder, "Program blocks"),
+                    Node(
+                        ProjectTreeNodeTypes.SoftwareUnit,
+                        "Motion",
+                        Node(
+                            ProjectTreeNodeTypes.BlockFolder,
+                            "Program blocks",
+                            Node(ProjectTreeNodeTypes.Fb, "Axis"),
+                            Node(
+                                ProjectTreeNodeTypes.BlockFolder,
+                                "Sub",
+                                Node(ProjectTreeNodeTypes.Fc, "Helper")
+                            )
+                        ),
+                        Node(
+                            ProjectTreeNodeTypes.TypeFolder,
+                            "PLC data types",
+                            Node(ProjectTreeNodeTypes.Type, "AxisData")
+                        )
+                    ),
+                    Node(
+                        ProjectTreeNodeTypes.SoftwareUnit,
+                        "SafetyUnit",
+                        Node(ProjectTreeNodeTypes.BlockFolder, "Program blocks")
+                    )
+                ),
+            },
+            Array.Empty<ProjectTreeSkippedNodeInfo>(),
+            Array.Empty<string>()
+        );
+
+    private static ProjectTreeSelectorSegment Seg(string type, string name) =>
+        new() { NodeType = type, Name = name };
 }

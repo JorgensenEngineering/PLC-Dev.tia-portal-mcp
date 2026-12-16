@@ -20,16 +20,23 @@ namespace TiaMcpServer.Tests.Plc;
 [Collection(RealWorkerProcessCollection.Name)]
 public sealed class PlcWriteInvokerTests
 {
-    private const string XmlHash = "xml:sha256:3333333333333333333333333333333333333333333333333333333333333333";
-    private const string Hash = "source:sha256:2222222222222222222222222222222222222222222222222222222222222222";
+    private const string XmlHash =
+        "xml:sha256:3333333333333333333333333333333333333333333333333333333333333333";
+    private const string Hash =
+        "source:sha256:2222222222222222222222222222222222222222222222222222222222222222";
 
-    private static readonly Dictionary<string, object> ValidatedFieldValues = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, object> ValidatedFieldValues = new(
+        StringComparer.Ordinal
+    )
     {
         ["blockType"] = "FB",
         ["language"] = "SCL",
         ["obEventClass"] = "CyclicInterrupt",
         ["dataType"] = "Bool",
-        ["comment"] = new[] { new PlcUnitText { Culture = "en-US", Text = "__sentinel_comment__" } },
+        ["comment"] = new[]
+        {
+            new PlcUnitText { Culture = "en-US", Text = "__sentinel_comment__" },
+        },
     };
 
     private static object SentinelFor(PropertyInfo property, string fieldName, string operation)
@@ -37,7 +44,9 @@ public sealed class PlcWriteInvokerTests
         if (fieldName == "format")
         {
             // Defaults are xml for blocks and source for types; use the opposite valid value.
-            return operation == "update_block_logic" ? SourceFormatNames.Source : SourceFormatNames.Xml;
+            return operation == "update_block_logic"
+                ? SourceFormatNames.Source
+                : SourceFormatNames.Xml;
         }
 
         if (fieldName == "expectedContentHash")
@@ -55,13 +64,19 @@ public sealed class PlcWriteInvokerTests
         return type == typeof(bool) ? true : $"__sentinel_{fieldName}__";
     }
 
-    private static PropertyInfo PropertyFor(string fieldName)
-        => typeof(PlcOperationRequest).GetProperty(char.ToUpperInvariant(fieldName[0]) + fieldName.Substring(1))
-            ?? throw new InvalidOperationException($"No PlcOperationRequest property for '{fieldName}'.");
+    private static PropertyInfo PropertyFor(string fieldName) =>
+        typeof(PlcOperationRequest).GetProperty(
+            char.ToUpperInvariant(fieldName[0]) + fieldName.Substring(1)
+        )
+        ?? throw new InvalidOperationException(
+            $"No PlcOperationRequest property for '{fieldName}'."
+        );
 
     private static (PlcOperationRequest Request, List<object> Expected) Build(string operation)
     {
-        Assert.True(PlcOperationCatalog.TryGetWriteFields(operation, out var required, out var optional));
+        Assert.True(
+            PlcOperationCatalog.TryGetWriteFields(operation, out var required, out var optional)
+        );
         var request = new PlcOperationRequest { OperationId = "item-1", Operation = operation };
         var expected = new List<object>();
         foreach (var field in required.Concat(optional))
@@ -75,17 +90,22 @@ public sealed class PlcWriteInvokerTests
         return (request, expected);
     }
 
-    private static string Render(object value) => value switch
-    {
-        bool b => b ? "true" : "false",
-        PlcUnitText[] texts => texts[0].Text,
-        _ => JsonSerializer.Serialize(value).Trim('"'),
-    };
+    private static string Render(object value) =>
+        value switch
+        {
+            bool b => b ? "true" : "false",
+            PlcUnitText[] texts => texts[0].Text,
+            _ => JsonSerializer.Serialize(value).Trim('"'),
+        };
 
     private static int Count(string value, string needle)
     {
         var count = 0;
-        for (var i = value.IndexOf(needle, StringComparison.Ordinal); i >= 0; i = value.IndexOf(needle, i + needle.Length, StringComparison.Ordinal))
+        for (
+            var i = value.IndexOf(needle, StringComparison.Ordinal);
+            i >= 0;
+            i = value.IndexOf(needle, i + needle.Length, StringComparison.Ordinal)
+        )
         {
             count++;
         }
@@ -97,7 +117,11 @@ public sealed class PlcWriteInvokerTests
     {
         var data = new TheoryData<string>();
         // Patches resolve to update_block_logic in the domain; no patch worker method exists.
-        foreach (var name in PlcOperationCatalog.WriteOperationNames.Where(name => name != "patch_block_logic"))
+        foreach (
+            var name in PlcOperationCatalog.WriteOperationNames.Where(name =>
+                name != "patch_block_logic"
+            )
+        )
         {
             data.Add(name);
         }
@@ -126,7 +150,10 @@ public sealed class PlcWriteInvokerTests
             Assert.True(result.BlockImportOutcome.TargetMutationCommitted);
         }
         using var echoed = JsonDocument.Parse(result.Payload);
-        Assert.Equal(Path.GetFullPath("echo"), echoed.RootElement.GetProperty("projectPath").GetString());
+        Assert.Equal(
+            Path.GetFullPath("echo"),
+            echoed.RootElement.GetProperty("projectPath").GetString()
+        );
     }
 
     [Theory]
@@ -141,7 +168,9 @@ public sealed class PlcWriteInvokerTests
         var result = await PlcWorkerInvoker.InvokeWriteAsync(client, request);
         Assert.True(result.Success, result.Error);
         var baseline = await PlcWorkerInvoker.InvokeWriteAsync(
-            client, new PlcOperationRequest { OperationId = "baseline", Operation = operation });
+            client,
+            new PlcOperationRequest { OperationId = "baseline", Operation = operation }
+        );
         Assert.True(baseline.Success, baseline.Error);
 
         foreach (var group in expected.Select(Render).GroupBy(v => v, StringComparer.Ordinal))
@@ -149,7 +178,8 @@ public sealed class PlcWriteInvokerTests
             var actual = Count(result.Payload, group.Key) - Count(baseline.Payload, group.Key);
             Assert.True(
                 actual == group.Count(),
-                $"'{operation}' expected {group.Count()} occurrences of '{group.Key}' but saw {actual}. Echo: {result.Payload}");
+                $"'{operation}' expected {group.Count()} occurrences of '{group.Key}' but saw {actual}. Echo: {result.Payload}"
+            );
         }
     }
 
@@ -168,24 +198,33 @@ public sealed class PlcWriteInvokerTests
 
         Assert.True(result.Success, result.Error);
         using var echoed = JsonDocument.Parse(result.Payload);
-        Assert.Equal(request.ExpectedContentHash, echoed.RootElement.GetProperty("expectedContentHash").GetString());
+        Assert.Equal(
+            request.ExpectedContentHash,
+            echoed.RootElement.GetProperty("expectedContentHash").GetString()
+        );
         Assert.Equal("__sentinel_content__", echoed.RootElement.GetProperty("content").GetString());
     }
 
     [Fact]
     public async Task InvalidFormatIsValidationErrorWithNotSentOutcome()
     {
-        using var client = FakeWorkerClients.Create(McpAccessMode.Full, workerPath: Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".exe"));
+        using var client = FakeWorkerClients.Create(
+            McpAccessMode.Full,
+            workerPath: Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".exe")
+        );
 
-        var result = await PlcWorkerInvoker.InvokeWriteAsync(client, new PlcOperationRequest
-        {
-            OperationId = "invalid-format",
-            Operation = "update_block_logic",
-            BlockPath = "PLC/Blocks/Main",
-            Content = "secret submitted content",
-            ExpectedContentHash = Hash,
-            Format = "not-a-format",
-        });
+        var result = await PlcWorkerInvoker.InvokeWriteAsync(
+            client,
+            new PlcOperationRequest
+            {
+                OperationId = "invalid-format",
+                Operation = "update_block_logic",
+                BlockPath = "PLC/Blocks/Main",
+                Content = "secret submitted content",
+                ExpectedContentHash = Hash,
+                Format = "not-a-format",
+            }
+        );
 
         Assert.False(result.Success);
         Assert.Equal(WorkerFailureCategories.ValidationError, result.FailureCategory);
@@ -200,17 +239,23 @@ public sealed class PlcWriteInvokerTests
     [Fact]
     public async Task InvalidTypeFormatIsValidationErrorWithoutOutcome()
     {
-        using var client = FakeWorkerClients.Create(McpAccessMode.Full, workerPath: Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".exe"));
+        using var client = FakeWorkerClients.Create(
+            McpAccessMode.Full,
+            workerPath: Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".exe")
+        );
 
-        var result = await PlcWorkerInvoker.InvokeWriteAsync(client, new PlcOperationRequest
-        {
-            OperationId = "invalid-format",
-            Operation = "update_type_content",
-            TypePath = "PLC/Types/T",
-            Content = "x",
-            ExpectedContentHash = Hash,
-            Format = "nope",
-        });
+        var result = await PlcWorkerInvoker.InvokeWriteAsync(
+            client,
+            new PlcOperationRequest
+            {
+                OperationId = "invalid-format",
+                Operation = "update_type_content",
+                TypePath = "PLC/Types/T",
+                Content = "x",
+                ExpectedContentHash = Hash,
+                Format = "nope",
+            }
+        );
 
         Assert.Equal(WorkerFailureCategories.ValidationError, result.FailureCategory);
         Assert.Null(result.BlockImportOutcome);
@@ -219,10 +264,20 @@ public sealed class PlcWriteInvokerTests
     [Fact]
     public async Task UnsupportedOperationIsValidationError()
     {
-        using var client = FakeWorkerClients.Create(McpAccessMode.Full, workerPath: Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".exe"));
+        using var client = FakeWorkerClients.Create(
+            McpAccessMode.Full,
+            workerPath: Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".exe")
+        );
 
         var result = await PlcWorkerInvoker.InvokeWriteAsync(
-            client, new PlcOperationRequest { OperationId = "x", Operation = "get_block_content", BlockPath = "a/b" });
+            client,
+            new PlcOperationRequest
+            {
+                OperationId = "x",
+                Operation = "get_block_content",
+                BlockPath = "a/b",
+            }
+        );
 
         Assert.Equal(WorkerFailureCategories.ValidationError, result.FailureCategory);
     }

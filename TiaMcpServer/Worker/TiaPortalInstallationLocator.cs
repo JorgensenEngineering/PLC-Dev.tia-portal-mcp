@@ -1,10 +1,9 @@
+using Microsoft.Win32;
 using TiaMcpServer.Contracts.Diagnostics;
 using TiaMcpServer.Contracts.Paths;
-using Microsoft.Win32;
 using TiaMcpServer.Diagnostics;
 
 namespace TiaMcpServer.Worker;
-
 
 public sealed record TiaPortalCandidate(
     string Path,
@@ -14,7 +13,8 @@ public sealed record TiaPortalCandidate(
     bool DirectoryPresent,
     bool AssembliesPresent,
     IReadOnlyList<string> MissingAssemblies,
-    string? BaseAssemblyVersion = null);
+    string? BaseAssemblyVersion = null
+);
 
 public sealed record TiaPortalInstallationResult(
     bool Found,
@@ -24,7 +24,8 @@ public sealed record TiaPortalInstallationResult(
     bool OpennessFound,
     string? SelectedOpennessPath,
     string? OpennessSource,
-    IReadOnlyList<TiaPortalCandidate> Candidates);
+    IReadOnlyList<TiaPortalCandidate> Candidates
+);
 
 /// <summary>
 /// Locates the targeted Openness API folder (<see cref="OpennessApiTarget"/>) from the host
@@ -45,17 +46,24 @@ public static class TiaPortalInstallationLocator
     public static readonly string[] RequiredAssemblies =
     {
         OpennessApiTarget.BaseAssemblyFileName,
-        "Siemens.Engineering.Step7.dll"
+        "Siemens.Engineering.Step7.dll",
     };
 
     public static TiaPortalInstallationResult Locate(
         IEnvironmentVariableService env,
         IRegistryService registry,
-        IFileSystemService fileSystem)
+        IFileSystemService fileSystem
+    )
     {
         var candidates = new List<TiaPortalCandidate>();
 
-        foreach (var variable in new[] { OpennessApiTarget.OpennessDirEnvironmentVariable, OpennessApiTarget.LegacyV21DirEnvironmentVariable })
+        foreach (
+            var variable in new[]
+            {
+                OpennessApiTarget.OpennessDirEnvironmentVariable,
+                OpennessApiTarget.LegacyV21DirEnvironmentVariable,
+            }
+        )
         {
             var apiDirectory = env.Get(variable);
             if (!string.IsNullOrWhiteSpace(apiDirectory))
@@ -69,8 +77,13 @@ public static class TiaPortalInstallationLocator
         if (!string.IsNullOrWhiteSpace(envLocation))
         {
             var root = envLocation!.Trim().Trim('"');
-            AddCandidate(candidates, fileSystem, root, WindowsPath.Combine(root, OpennessApiTarget.PublicApiSuffix),
-                $"env:{OpennessApiTarget.LocationEnvironmentVariable}");
+            AddCandidate(
+                candidates,
+                fileSystem,
+                root,
+                WindowsPath.Combine(root, OpennessApiTarget.PublicApiSuffix),
+                $"env:{OpennessApiTarget.LocationEnvironmentVariable}"
+            );
         }
 
         if (OperatingSystem.IsWindows())
@@ -78,22 +91,45 @@ public static class TiaPortalInstallationLocator
             foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
             {
                 var basePath = registry.GetStringValue(
-                    RegistryHive.LocalMachine, view, OpennessApiTarget.OpennessRegistrySubKey, OpennessApiTarget.OpennessRegistryValue);
-                if (!string.IsNullOrWhiteSpace(basePath)
-                    && WindowsPath.GetDirectoryName(basePath!.Trim().Trim('"')) is { Length: > 0 } apiDirectory)
+                    RegistryHive.LocalMachine,
+                    view,
+                    OpennessApiTarget.OpennessRegistrySubKey,
+                    OpennessApiTarget.OpennessRegistryValue
+                );
+                if (
+                    !string.IsNullOrWhiteSpace(basePath)
+                    && WindowsPath.GetDirectoryName(basePath!.Trim().Trim('"'))
+                        is { Length: > 0 } apiDirectory
+                )
                 {
-                    AddCandidate(candidates, fileSystem, InstallationRootOf(apiDirectory), apiDirectory, $"registry-openness:{view}");
+                    AddCandidate(
+                        candidates,
+                        fileSystem,
+                        InstallationRootOf(apiDirectory),
+                        apiDirectory,
+                        $"registry-openness:{view}"
+                    );
                 }
             }
 
             foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
             {
                 var installPath = registry.GetStringValue(
-                    RegistryHive.LocalMachine, view, OpennessApiTarget.InstalledSoftwareSubKey, OpennessApiTarget.InstalledSoftwareValue);
+                    RegistryHive.LocalMachine,
+                    view,
+                    OpennessApiTarget.InstalledSoftwareSubKey,
+                    OpennessApiTarget.InstalledSoftwareValue
+                );
                 if (!string.IsNullOrWhiteSpace(installPath))
                 {
                     var root = installPath!.Trim().Trim('"');
-                    AddCandidate(candidates, fileSystem, root, WindowsPath.Combine(root, OpennessApiTarget.PublicApiSuffix), $"registry:{view}");
+                    AddCandidate(
+                        candidates,
+                        fileSystem,
+                        root,
+                        WindowsPath.Combine(root, OpennessApiTarget.PublicApiSuffix),
+                        $"registry:{view}"
+                    );
                 }
             }
         }
@@ -103,7 +139,8 @@ public static class TiaPortalInstallationLocator
             fileSystem,
             OpennessApiTarget.DefaultInstallationPath,
             OpennessApiTarget.DefaultPublicApiPath,
-            "default");
+            "default"
+        );
 
         var selected = candidates.FirstOrDefault(c => c.InstallationPresent);
         var selectedOpenness = candidates.FirstOrDefault(c => c.AssembliesPresent);
@@ -115,7 +152,8 @@ public static class TiaPortalInstallationLocator
             selectedOpenness is not null,
             selectedOpenness?.Path,
             selectedOpenness?.Source,
-            candidates);
+            candidates
+        );
     }
 
     /// <summary>The Portal root above an API folder ending in the target suffix; otherwise the folder itself.</summary>
@@ -133,7 +171,8 @@ public static class TiaPortalInstallationLocator
         IFileSystemService fileSystem,
         string installationPath,
         string apiPath,
-        string source)
+        string source
+    )
     {
         var missing = new List<string>();
         var installationPresent = fileSystem.DirectoryExists(installationPath);
@@ -152,7 +191,9 @@ public static class TiaPortalInstallationLocator
 
             if (missing.Count == 0)
             {
-                var version = fileSystem.GetAssemblyVersion(WindowsPath.Combine(apiPath, OpennessApiTarget.BaseAssemblyFileName));
+                var version = fileSystem.GetAssemblyVersion(
+                    WindowsPath.Combine(apiPath, OpennessApiTarget.BaseAssemblyFileName)
+                );
                 baseVersion = version?.ToString();
                 assembliesPresent = OpennessApiTarget.IsTargetAssemblyVersion(version);
             }
@@ -166,14 +207,17 @@ public static class TiaPortalInstallationLocator
             missing.AddRange(RequiredAssemblies);
         }
 
-        candidates.Add(new TiaPortalCandidate(
-            apiPath,
-            installationPath,
-            source,
-            installationPresent,
-            directoryPresent,
-            assembliesPresent,
-            missing,
-            baseVersion));
+        candidates.Add(
+            new TiaPortalCandidate(
+                apiPath,
+                installationPath,
+                source,
+                installationPresent,
+                directoryPresent,
+                assembliesPresent,
+                missing,
+                baseVersion
+            )
+        );
     }
 }

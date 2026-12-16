@@ -12,8 +12,8 @@ public class EngineeringFileExtensionsTests
     [InlineData(@"\\server\share\Line.ap21_1")]
     [InlineData("C:/Projects/Line/Line.ap21_1")]
     [InlineData("Line.ap21_1")]
-    public void IsProject_AcceptsBothFamilies(string path)
-        => Assert.True(EngineeringFileExtensions.IsProject(path));
+    public void IsProject_AcceptsBothFamilies(string path) =>
+        Assert.True(EngineeringFileExtensions.IsProject(path));
 
     [Theory]
     [InlineData(null)]
@@ -26,8 +26,8 @@ public class EngineeringFileExtensionsTests
     [InlineData(@"C:\Projects\Line.zap21_1")]
     [InlineData(@"C:\Projects\Line.als21_1")]
     [InlineData(@"C:\Projects\Line.ap21_1.bak")]
-    public void IsProject_RejectsOtherFiles(string? path)
-        => Assert.False(EngineeringFileExtensions.IsProject(path));
+    public void IsProject_RejectsOtherFiles(string? path) =>
+        Assert.False(EngineeringFileExtensions.IsProject(path));
 
     [Theory]
     [InlineData(@"C:\Sessions\Local.als21_1", true, false)]
@@ -35,7 +35,11 @@ public class EngineeringFileExtensionsTests
     [InlineData(@"C:\Sessions\Local.amc21_1", false, true)]
     [InlineData(@"C:\Sessions\Local.AMC21", false, true)]
     [InlineData(@"C:\Sessions\Local.ap21_1", false, false)]
-    public void LocalSessionPredicatesSeparateOpenerAndEngineeringFiles(string path, bool session, bool engineering)
+    public void LocalSessionPredicatesSeparateOpenerAndEngineeringFiles(
+        string path,
+        bool session,
+        bool engineering
+    )
     {
         Assert.Equal(session, EngineeringFileExtensions.IsLocalSession(path));
         Assert.Equal(engineering, EngineeringFileExtensions.IsLocalEngineering(path));
@@ -47,7 +51,11 @@ public class EngineeringFileExtensionsTests
     [InlineData(@"C:\Libraries\Lib.zal21_1", false, true)]
     [InlineData(@"C:\Libraries\Lib.zal21", false, true)]
     [InlineData(@"C:\Libraries\Lib.zap21_1", false, false)]
-    public void LibraryPredicatesSeparateLibrariesAndArchives(string path, bool library, bool archive)
+    public void LibraryPredicatesSeparateLibrariesAndArchives(
+        string path,
+        bool library,
+        bool archive
+    )
     {
         Assert.Equal(library, EngineeringFileExtensions.IsGlobalLibrary(path));
         Assert.Equal(archive, EngineeringFileExtensions.IsLibraryArchive(path));
@@ -57,8 +65,8 @@ public class EngineeringFileExtensionsTests
     [InlineData(@"C:\Archives\Line.zap21_1", true)]
     [InlineData(@"C:\Archives\Line.zap21", true)]
     [InlineData(@"C:\Archives\Line.zal21_1", false)]
-    public void IsProjectArchive(string path, bool expected)
-        => Assert.Equal(expected, EngineeringFileExtensions.IsProjectArchive(path));
+    public void IsProjectArchive(string path, bool expected) =>
+        Assert.Equal(expected, EngineeringFileExtensions.IsProjectArchive(path));
 
     [Theory]
     [InlineData("Backup", "Backup" + EngineeringFileExtensions.CurrentProjectArchive)]
@@ -67,24 +75,38 @@ public class EngineeringFileExtensionsTests
     [InlineData("Backup.zap21", "Backup.zap21")]
     [InlineData("Backup.zap21_", "Backup.zap21_" + EngineeringFileExtensions.CurrentProjectArchive)]
     [InlineData("Backup.zap21x", "Backup.zap21x" + EngineeringFileExtensions.CurrentProjectArchive)]
-    public void EnsureProjectArchiveExtension_IsIdempotentForEveryAcceptedSuffix(string name, string expected)
-        => Assert.Equal(expected, EngineeringFileExtensions.EnsureProjectArchiveExtension(name));
+    public void EnsureProjectArchiveExtension_IsIdempotentForEveryAcceptedSuffix(
+        string name,
+        string expected
+    ) => Assert.Equal(expected, EngineeringFileExtensions.EnsureProjectArchiveExtension(name));
 
     [Fact]
-    public void EnsureExtension_NeverAppendsToAnAcceptedV211Name()
-        => Assert.Equal("x.zap21_1", EngineeringFileExtensions.EnsureExtension(
-            "x.zap21_1", EngineeringFileExtensions.ProjectArchiveExtensions, EngineeringFileExtensions.LegacyProjectArchive));
+    public void EnsureExtension_NeverAppendsToAnAcceptedV211Name() =>
+        Assert.Equal(
+            "x.zap21_1",
+            EngineeringFileExtensions.EnsureExtension(
+                "x.zap21_1",
+                EngineeringFileExtensions.ProjectArchiveExtensions,
+                EngineeringFileExtensions.LegacyProjectArchive
+            )
+        );
 
     [Fact]
     public void ProducedExtensionsAreAccepted()
     {
-        Assert.Contains(EngineeringFileExtensions.CurrentProjectArchive, EngineeringFileExtensions.ProjectArchiveExtensions);
-        Assert.Contains(EngineeringFileExtensions.CurrentLibraryArchive, EngineeringFileExtensions.LibraryArchiveExtensions);
+        Assert.Contains(
+            EngineeringFileExtensions.CurrentProjectArchive,
+            EngineeringFileExtensions.ProjectArchiveExtensions
+        );
+        Assert.Contains(
+            EngineeringFileExtensions.CurrentLibraryArchive,
+            EngineeringFileExtensions.LibraryArchiveExtensions
+        );
     }
 
     [Fact]
-    public void ProjectTextNamesBothFamilies()
-        => Assert.Equal(".ap21_1/.ap21", EngineeringFileExtensions.ProjectText);
+    public void ProjectTextNamesBothFamilies() =>
+        Assert.Equal(".ap21_1/.ap21", EngineeringFileExtensions.ProjectText);
 
     [Fact]
     public void ProjectSearchPatternFindsBothFamiliesAndTheFilterKeepsOnlyProjects()
@@ -92,10 +114,24 @@ public class EngineeringFileExtensionsTests
         var directory = Directory.CreateTempSubdirectory("tia-mcp-ext-").FullName;
         try
         {
-            foreach (var name in new[] { "Copy.ap21_1", "Old.ap21", "Copy.ap21_1.bak", "Copy.ap21x", "Copy.zap21_1" })
+            foreach (
+                var name in new[]
+                {
+                    "Copy.ap21_1",
+                    "Old.ap21",
+                    "Copy.ap21_1.bak",
+                    "Copy.ap21x",
+                    "Copy.zap21_1",
+                }
+            )
                 File.WriteAllText(Path.Combine(directory, name), string.Empty);
 
-            var found = Directory.GetFiles(directory, EngineeringFileExtensions.ProjectSearchPattern, SearchOption.AllDirectories)
+            var found = Directory
+                .GetFiles(
+                    directory,
+                    EngineeringFileExtensions.ProjectSearchPattern,
+                    SearchOption.AllDirectories
+                )
                 .Where(EngineeringFileExtensions.IsProject)
                 .Select(Path.GetFileName)
                 .OrderBy(name => name, StringComparer.Ordinal)
@@ -115,16 +151,16 @@ public class EngineeringFileExtensionsTests
     [InlineData(@"C:\Projects\Line\Line.ap21_1", false)]
     [InlineData(@"C:\Projects\Line\Line.als21", false)]
     [InlineData(null, false)]
-    public void IsLegacyProject_IsOnlyTheV21ProjectExtension(string? path, bool expected)
-        => Assert.Equal(expected, EngineeringFileExtensions.IsLegacyProject(path));
+    public void IsLegacyProject_IsOnlyTheV21ProjectExtension(string? path, bool expected) =>
+        Assert.Equal(expected, EngineeringFileExtensions.IsLegacyProject(path));
 
     [Theory]
     [InlineData(@"C:\Projects\Line\Line.ap21", @"C:\Projects\Line\Line.ap21_1")]
     [InlineData(@"C:\Projects\Line\Line.AP21", @"C:\Projects\Line\Line.ap21_1")]
     [InlineData(@"C:\Projects\Line\Line.ap21_1", null)]
     [InlineData(null, null)]
-    public void UpgradedProjectPath_IsTheV211SiblingOfAV21Project(string? path, string? expected)
-        => Assert.Equal(expected, EngineeringFileExtensions.UpgradedProjectPath(path));
+    public void UpgradedProjectPath_IsTheV211SiblingOfAV21Project(string? path, string? expected) =>
+        Assert.Equal(expected, EngineeringFileExtensions.UpgradedProjectPath(path));
 
     [Theory]
     [InlineData("Line", false, "Line.zap21_1")]
@@ -134,8 +170,15 @@ public class EngineeringFileExtensionsTests
     [InlineData("Line.zap21_1", true, "Line.zap21")]
     [InlineData("Line.ZAP21_1", true, "Line.zap21")]
     [InlineData("Line.zap21", true, "Line.zap21")]
-    public void ProjectArchiveExtension_FollowsTheSourceFamily(string name, bool legacySource, string expected)
-        => Assert.Equal(expected, EngineeringFileExtensions.EnsureProjectArchiveExtension(name, legacySource));
+    public void ProjectArchiveExtension_FollowsTheSourceFamily(
+        string name,
+        bool legacySource,
+        string expected
+    ) =>
+        Assert.Equal(
+            expected,
+            EngineeringFileExtensions.EnsureProjectArchiveExtension(name, legacySource)
+        );
 
     [Theory]
     [InlineData(@"C:\Projects\Line\Line.ap20")]
@@ -143,8 +186,8 @@ public class EngineeringFileExtensionsTests
     [InlineData(@"C:\Projects\Line\Line.ap15_1")]
     [InlineData(@"C:\Projects\Line\Line.ap13")]
     [InlineData("Line.ap19")]
-    public void IsPreV21Project_AcceptsOlderProjectFiles(string path)
-        => Assert.True(EngineeringFileExtensions.IsPreV21Project(path));
+    public void IsPreV21Project_AcceptsOlderProjectFiles(string path) =>
+        Assert.True(EngineeringFileExtensions.IsPreV21Project(path));
 
     [Theory]
     [InlineData(null)]
@@ -161,6 +204,6 @@ public class EngineeringFileExtensionsTests
     [InlineData(@"C:\Projects\Line.zap20")]
     [InlineData(@"C:\Projects\Line.als20")]
     [InlineData(@"C:\Projects\Line.al20")]
-    public void IsPreV21Project_RejectsCurrentAndOtherFiles(string? path)
-        => Assert.False(EngineeringFileExtensions.IsPreV21Project(path));
+    public void IsPreV21Project_RejectsCurrentAndOtherFiles(string? path) =>
+        Assert.False(EngineeringFileExtensions.IsPreV21Project(path));
 }

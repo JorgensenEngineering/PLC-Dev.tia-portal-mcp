@@ -11,7 +11,8 @@ internal static class ClaudeCodeSkill
 {
     public const string Name = "tia-portal-mcp";
     internal const string ResourceName = "TiaMcpServer.Skills.tia-portal-mcp.SKILL.md";
-    internal const string Marker = "<!-- Installed by 'tia-mcp install claude-code'; reinstalling replaces this file. -->";
+    internal const string Marker =
+        "<!-- Installed by 'tia-mcp install claude-code'; reinstalling replaces this file. -->";
 
     internal const string StatusInstalled = "installed";
     internal const string StatusUpdated = "updated";
@@ -24,8 +25,11 @@ internal static class ClaudeCodeSkill
     /// <summary>The skill exactly as the repository holds it.</summary>
     public static string BundledContent()
     {
-        using var stream = typeof(ClaudeCodeSkill).Assembly.GetManifestResourceStream(ResourceName)
-            ?? throw new InvalidOperationException($"Embedded skill resource '{ResourceName}' is missing.");
+        using var stream =
+            typeof(ClaudeCodeSkill).Assembly.GetManifestResourceStream(ResourceName)
+            ?? throw new InvalidOperationException(
+                $"Embedded skill resource '{ResourceName}' is missing."
+            );
         using var reader = new StreamReader(stream, Utf8NoBom);
         return reader.ReadToEnd();
     }
@@ -47,7 +51,10 @@ internal static class ClaudeCodeSkill
     {
         var configDirectory = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
         if (string.IsNullOrWhiteSpace(configDirectory))
-            configDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+            configDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                ".claude"
+            );
         return Path.Combine(configDirectory, "skills");
     }
 
@@ -65,8 +72,11 @@ internal static class ClaudeCodeSkill
                 var existing = File.ReadAllText(path, Utf8NoBom);
                 if (!existing.Contains(Marker, StringComparison.Ordinal))
                 {
-                    return new SkillInstallOutcome(path, StatusSkipped,
-                        "A tia-portal-mcp skill that tia-mcp did not install already exists there; it was left unchanged.");
+                    return new SkillInstallOutcome(
+                        path,
+                        StatusSkipped,
+                        "A tia-portal-mcp skill that tia-mcp did not install already exists there; it was left unchanged."
+                    );
                 }
 
                 if (string.Equals(existing, content, StringComparison.Ordinal))
@@ -78,7 +88,8 @@ internal static class ClaudeCodeSkill
             File.WriteAllText(path, content, Utf8NoBom);
             return new SkillInstallOutcome(path, status, null);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception error)
+            when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             return new SkillInstallOutcome(path, StatusFailed, error.Message);
         }

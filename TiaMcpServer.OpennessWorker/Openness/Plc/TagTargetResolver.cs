@@ -11,7 +11,8 @@ internal sealed record ResolvedTagTarget(
     string PlcName,
     string FolderPath,
     PlcTagTable Table,
-    PlcTag Tag)
+    PlcTag Tag
+)
 {
     internal string DeviceName { get; init; } = string.Empty;
 
@@ -27,7 +28,8 @@ internal static class TagTargetResolver
         string tableName,
         string? folderPath,
         string name,
-        string? unitName = null)
+        string? unitName = null
+    )
     {
         RequireName(tableName, "TableName");
         RequireName(name, "Name");
@@ -39,15 +41,25 @@ internal static class TagTargetResolver
         var normalizedFolderPath = resolved.FolderPath;
         var group = resolved.Group;
 
-        var table = group.TagTables.Find(tableName)
-            ?? throw NotFound($"Tag table '{tableName}' was not found in '{normalizedFolderPath}'.");
-        var tag = table.Tags.Find(name)
+        var table =
+            group.TagTables.Find(tableName)
+            ?? throw NotFound(
+                $"Tag table '{tableName}' was not found in '{normalizedFolderPath}'."
+            );
+        var tag =
+            table.Tags.Find(name)
             ?? throw NotFound($"Tag '{name}' was not found in tag table '{tableName}'.");
 
-        return new ResolvedTagTarget(plcSoftware, plcSoftware.Name, normalizedFolderPath, table, tag)
+        return new ResolvedTagTarget(
+            plcSoftware,
+            plcSoftware.Name,
+            normalizedFolderPath,
+            table,
+            tag
+        )
         {
             DeviceName = found.DeviceName,
-            UnitName = owner.UnitName
+            UnitName = owner.UnitName,
         };
     }
 
@@ -55,7 +67,10 @@ internal static class TagTargetResolver
     /// The tag-table root of the PLC (<paramref name="unitName"/> null or blank) or of the named
     /// software unit, standard or safety, with the unit's actual name.
     /// </summary>
-    internal static (PlcTagTableGroup Root, string? UnitName) ResolveOwner(PlcSoftware plcSoftware, string? unitName)
+    internal static (PlcTagTableGroup Root, string? UnitName) ResolveOwner(
+        PlcSoftware plcSoftware,
+        string? unitName
+    )
     {
         if (string.IsNullOrWhiteSpace(unitName))
         {
@@ -67,21 +82,26 @@ internal static class TagTargetResolver
     }
 
     internal static (PlcTagTableGroup Group, string FolderPath) ResolveFolder(
-        PlcTagTableGroup root, string? folderPath)
+        PlcTagTableGroup root,
+        string? folderPath
+    )
     {
         var group = root;
         var names = new List<string>();
         foreach (var segment in SplitFolderPath(folderPath))
         {
-            group = group.Groups.Find(segment)
-                ?? throw NotFound($"Tag table folder '{NormalizeFolderPath(folderPath)}' was not found.");
+            group =
+                group.Groups.Find(segment)
+                ?? throw NotFound(
+                    $"Tag table folder '{NormalizeFolderPath(folderPath)}' was not found."
+                );
             names.Add(PlcWriteExecutionScope.IsEnabled ? group.Name : segment);
         }
         return (group, names.Count == 0 ? "/" : "/" + string.Join("/", names));
     }
 
-    private static WorkerOperationException NotFound(string message)
-        => new(WorkerFailureCategories.TargetNotFound, message);
+    private static WorkerOperationException NotFound(string message) =>
+        new(WorkerFailureCategories.TargetNotFound, message);
 
     internal static string NormalizeFolderPath(string? folderPath)
     {

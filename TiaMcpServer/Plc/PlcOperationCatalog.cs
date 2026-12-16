@@ -1,9 +1,9 @@
-using TiaMcpServer.OperationBatches;
 using TiaMcpServer.Contracts.Block;
 using TiaMcpServer.Contracts.Plc;
 using TiaMcpServer.Contracts.Safety;
 using TiaMcpServer.Contracts.Shared;
 using TiaMcpServer.Contracts.Worker;
+using TiaMcpServer.OperationBatches;
 
 namespace TiaMcpServer.Plc;
 
@@ -13,48 +13,117 @@ namespace TiaMcpServer.Plc;
 /// </summary>
 public static class PlcOperationCatalog
 {
-    private sealed record Spec(IReadOnlyList<string> Required, IReadOnlyList<string> Optional, bool IsWrite);
+    private sealed record Spec(
+        IReadOnlyList<string> Required,
+        IReadOnlyList<string> Optional,
+        bool IsWrite
+    );
 
     private static readonly IReadOnlyList<string> None = Array.Empty<string>();
 
-    private static Spec Read(string[] required, string[] optional) => new(required, optional, false);
+    private static Spec Read(string[] required, string[] optional) =>
+        new(required, optional, false);
 
-    private static Spec Write(string[] required, string[] optional) => new(required, optional, true);
+    private static Spec Write(string[] required, string[] optional) =>
+        new(required, optional, true);
 
-    private static readonly IReadOnlyDictionary<string, Spec> Specs = new Dictionary<string, Spec>(StringComparer.Ordinal)
+    private static readonly IReadOnlyDictionary<string, Spec> Specs = new Dictionary<string, Spec>(
+        StringComparer.Ordinal
+    )
     {
         ["get_block_content"] = Read(new[] { "blockPath" }, new[] { "format", "withDependencies" }),
         ["get_type_content"] = Read(new[] { "typePath" }, new[] { "format", "withDependencies" }),
-        ["list_tag_tables"] = Read(Array.Empty<string>(), new[] { "plcName", "unitName", "tableName", "folderPath" }),
+        ["list_tag_tables"] = Read(
+            Array.Empty<string>(),
+            new[] { "plcName", "unitName", "tableName", "folderPath" }
+        ),
         ["list_software_units"] = Read(Array.Empty<string>(), new[] { "plcName" }),
 
         // Public patch requests carry edits; normalized execution uses the full-replacement operation.
-        ["update_block_logic"] = Write(new[] { "blockPath", "content", "expectedContentHash" }, new[] { "format" }),
-        ["patch_block_logic"] = Write(new[] { "blockPath", "expectedContentHash", "edits" }, new[] { "format" }),
-        ["update_type_content"] = Write(new[] { "typePath", "content", "expectedContentHash" }, new[] { "format" }),
-        ["create_tag_table"] = Write(new[] { "tableName" }, new[] { "plcName", "unitName", "folderPath" }),
-        ["delete_tag_table"] = Write(new[] { "tableName" }, new[] { "plcName", "unitName", "folderPath" }),
-        ["create_tag"] = Write(new[] { "tableName", "name", "dataType" }, new[] { "plcName", "unitName", "folderPath", "logicalAddress" }),
+        ["update_block_logic"] = Write(
+            new[] { "blockPath", "content", "expectedContentHash" },
+            new[] { "format" }
+        ),
+        ["patch_block_logic"] = Write(
+            new[] { "blockPath", "expectedContentHash", "edits" },
+            new[] { "format" }
+        ),
+        ["update_type_content"] = Write(
+            new[] { "typePath", "content", "expectedContentHash" },
+            new[] { "format" }
+        ),
+        ["create_tag_table"] = Write(
+            new[] { "tableName" },
+            new[] { "plcName", "unitName", "folderPath" }
+        ),
+        ["delete_tag_table"] = Write(
+            new[] { "tableName" },
+            new[] { "plcName", "unitName", "folderPath" }
+        ),
+        ["create_tag"] = Write(
+            new[] { "tableName", "name", "dataType" },
+            new[] { "plcName", "unitName", "folderPath", "logicalAddress" }
+        ),
         ["update_tag"] = Write(
             new[] { "tableName", "name" },
-            new[] { "plcName", "unitName", "folderPath", "newName", "dataType", "logicalAddress", "externalAccessible", "externalVisible", "externalWritable" }),
-        ["delete_tag"] = Write(new[] { "tableName", "name" }, new[] { "plcName", "unitName", "folderPath" }),
-        ["create_user_constant"] = Write(new[] { "tableName", "name", "dataType", "value" }, new[] { "plcName", "unitName", "folderPath" }),
-        ["update_user_constant"] = Write(new[] { "tableName", "name" }, new[] { "plcName", "unitName", "folderPath", "dataType", "value" }),
-        ["delete_user_constant"] = Write(new[] { "tableName", "name" }, new[] { "plcName", "unitName", "folderPath" }),
-        ["create_block"] = Write(new[] { "blockPath", "blockType" }, new[] { "language", "obEventClass" }),
+            new[]
+            {
+                "plcName",
+                "unitName",
+                "folderPath",
+                "newName",
+                "dataType",
+                "logicalAddress",
+                "externalAccessible",
+                "externalVisible",
+                "externalWritable",
+            }
+        ),
+        ["delete_tag"] = Write(
+            new[] { "tableName", "name" },
+            new[] { "plcName", "unitName", "folderPath" }
+        ),
+        ["create_user_constant"] = Write(
+            new[] { "tableName", "name", "dataType", "value" },
+            new[] { "plcName", "unitName", "folderPath" }
+        ),
+        ["update_user_constant"] = Write(
+            new[] { "tableName", "name" },
+            new[] { "plcName", "unitName", "folderPath", "dataType", "value" }
+        ),
+        ["delete_user_constant"] = Write(
+            new[] { "tableName", "name" },
+            new[] { "plcName", "unitName", "folderPath" }
+        ),
+        ["create_block"] = Write(
+            new[] { "blockPath", "blockType" },
+            new[] { "language", "obEventClass" }
+        ),
         ["delete_block"] = Write(new[] { "blockPath" }, Array.Empty<string>()),
         ["create_block_group"] = Write(new[] { "blockPath" }, Array.Empty<string>()),
         ["delete_block_group"] = Write(new[] { "blockPath" }, Array.Empty<string>()),
-        ["create_software_unit"] = Write(new[] { "unitName" }, new[] { "plcName", "author", "namespacePreset", "comment" }),
-        ["update_software_unit"] = Write(new[] { "unitName" }, new[] { "plcName", "newName", "author", "namespacePreset", "comment" }),
+        ["create_software_unit"] = Write(
+            new[] { "unitName" },
+            new[] { "plcName", "author", "namespacePreset", "comment" }
+        ),
+        ["update_software_unit"] = Write(
+            new[] { "unitName" },
+            new[] { "plcName", "newName", "author", "namespacePreset", "comment" }
+        ),
         ["delete_software_unit"] = Write(new[] { "unitName" }, new[] { "plcName" }),
-        ["create_unit_relation"] = Write(new[] { "unitName", "relatedObject", "relationType" }, new[] { "plcName" }),
-        ["delete_unit_relation"] = Write(new[] { "unitName", "relatedObject" }, new[] { "plcName" }),
+        ["create_unit_relation"] = Write(
+            new[] { "unitName", "relatedObject", "relationType" },
+            new[] { "plcName" }
+        ),
+        ["delete_unit_relation"] = Write(
+            new[] { "unitName", "relatedObject" },
+            new[] { "plcName" }
+        ),
     };
 
     /// <summary>The native unit relation types, by their exact Openness names.</summary>
-    public static IReadOnlyList<string> UnitRelationTypes { get; } = new[] { "SoftwareUnit", "NonUnitDB", "TODB" };
+    public static IReadOnlyList<string> UnitRelationTypes { get; } =
+        new[] { "SoftwareUnit", "NonUnitDB", "TODB" };
 
     /// <summary>Wire name, getter and "is a nonblank value required when listed as required" for every string field.</summary>
     private static readonly (string Name, Func<PlcOperationRequest, string?> Get)[] StringFields =
@@ -84,19 +153,28 @@ public static class PlcOperationCatalog
 
     private static readonly (string Name, Func<PlcOperationRequest, bool> IsSet)[] OperationFields =
         StringFields
-            .Select(field => (field.Name, IsSet: new Func<PlcOperationRequest, bool>(op => field.Get(op) is not null)))
-            .Concat(new (string, Func<PlcOperationRequest, bool>)[]
-            {
-                ("withDependencies", op => op.WithDependencies is not null),
-                ("edits", op => op.Edits is not null),
-                ("comment", op => op.Comment is not null),
-                ("externalAccessible", op => op.ExternalAccessible is not null),
-                ("externalVisible", op => op.ExternalVisible is not null),
-                ("externalWritable", op => op.ExternalWritable is not null),
-            })
+            .Select(field =>
+                (
+                    field.Name,
+                    IsSet: new Func<PlcOperationRequest, bool>(op => field.Get(op) is not null)
+                )
+            )
+            .Concat(
+                new (string, Func<PlcOperationRequest, bool>)[]
+                {
+                    ("withDependencies", op => op.WithDependencies is not null),
+                    ("edits", op => op.Edits is not null),
+                    ("comment", op => op.Comment is not null),
+                    ("externalAccessible", op => op.ExternalAccessible is not null),
+                    ("externalVisible", op => op.ExternalVisible is not null),
+                    ("externalWritable", op => op.ExternalWritable is not null),
+                }
+            )
             .ToArray();
 
-    private static readonly IReadOnlySet<string> GroupPathOperations = new HashSet<string>(StringComparer.Ordinal)
+    private static readonly IReadOnlySet<string> GroupPathOperations = new HashSet<string>(
+        StringComparer.Ordinal
+    )
     {
         "create_block",
         "create_block_group",
@@ -113,7 +191,8 @@ public static class PlcOperationCatalog
     public static bool TryGetWriteFields(
         string operation,
         out IReadOnlyList<string> required,
-        out IReadOnlyList<string> optional)
+        out IReadOnlyList<string> optional
+    )
     {
         if (Specs.TryGetValue(operation, out var spec) && spec.IsWrite)
         {
@@ -126,15 +205,18 @@ public static class PlcOperationCatalog
         return false;
     }
 
-    public static OperationValidation ValidateRead(IReadOnlyList<PlcOperationRequest>? operations)
-        => Validate(operations, write: false);
+    public static OperationValidation ValidateRead(
+        IReadOnlyList<PlcOperationRequest>? operations
+    ) => Validate(operations, write: false);
 
-    public static OperationValidation ValidateWrite(IReadOnlyList<PlcOperationRequest>? operations)
-        => Validate(operations, write: true);
+    public static OperationValidation ValidateWrite(
+        IReadOnlyList<PlcOperationRequest>? operations
+    ) => Validate(operations, write: true);
 
     public static IReadOnlyList<string> ValidateAccessMode(
         IReadOnlyList<PlcOperationRequest> operations,
-        McpAccessMode mode)
+        McpAccessMode mode
+    )
     {
         var errors = new List<string>();
         foreach (var operation in operations)
@@ -147,14 +229,18 @@ public static class PlcOperationCatalog
             if (!OperationPolicyCatalog.IsAllowed(mode, operation.Operation))
             {
                 errors.Add(
-                    $"Operation '{operation.Operation}' (operationId '{operation.OperationId}') is not permitted in {McpAccessModeNames.ToName(mode)} mode.");
+                    $"Operation '{operation.Operation}' (operationId '{operation.OperationId}') is not permitted in {McpAccessModeNames.ToName(mode)} mode."
+                );
             }
         }
 
         return errors;
     }
 
-    private static OperationValidation Validate(IReadOnlyList<PlcOperationRequest>? operations, bool write)
+    private static OperationValidation Validate(
+        IReadOnlyList<PlcOperationRequest>? operations,
+        bool write
+    )
     {
         if (OperationBatchRules.CheckCount(operations?.Count ?? 0) is { } countError)
         {
@@ -183,7 +269,10 @@ public static class PlcOperationCatalog
 
         return errors.Count == 0
             ? OperationValidation.Valid
-            : OperationValidation.Invalid(WorkerFailureCategories.ValidationError, string.Join("\n", errors));
+            : OperationValidation.Invalid(
+                WorkerFailureCategories.ValidationError,
+                string.Join("\n", errors)
+            );
     }
 
     private static void ValidateItem(PlcOperationRequest operation, List<string> errors, bool write)
@@ -198,16 +287,19 @@ public static class PlcOperationCatalog
         {
             errors.Add(
                 $"Unknown operation '{operation.Operation}' for operationId '{operation.OperationId}'. "
-                + $"Valid {(write ? "write" : "read")} operations: "
-                + $"{string.Join(", ", write ? WriteOperationNames : ReadOperationNames)}.");
+                    + $"Valid {(write ? "write" : "read")} operations: "
+                    + $"{string.Join(", ", write ? WriteOperationNames : ReadOperationNames)}."
+            );
             return;
         }
 
         if (spec.IsWrite != write)
         {
-            errors.Add(write
-                ? $"'{operation.Operation}' is a read operation; use plc_read."
-                : $"'{operation.Operation}' is a write operation; use plc_write.");
+            errors.Add(
+                write
+                    ? $"'{operation.Operation}' is a read operation; use plc_read."
+                    : $"'{operation.Operation}' is a write operation; use plc_write."
+            );
             return;
         }
 
@@ -217,7 +309,9 @@ public static class PlcOperationCatalog
             if (isSet(operation) && !spec.Required.Contains(name) && !spec.Optional.Contains(name))
             {
                 var valid = spec.Optional.Count > 0 ? string.Join(", ", spec.Optional) : "(none)";
-                errors.Add($"{prefix}: '{name}' is not valid for {operation.Operation}. Valid optional fields: {valid}.");
+                errors.Add(
+                    $"{prefix}: '{name}' is not valid for {operation.Operation}. Valid optional fields: {valid}."
+                );
             }
         }
 
@@ -227,11 +321,15 @@ public static class PlcOperationCatalog
             errors.Add($"{prefix} is missing required field(s): {string.Join(", ", missing)}.");
         }
 
-        foreach (var (name, value) in new[]
-                 {
-                     ("plcName", operation.PlcName), ("unitName", operation.UnitName), ("tableName", operation.TableName),
-                     ("folderPath", operation.FolderPath),
-                 })
+        foreach (
+            var (name, value) in new[]
+            {
+                ("plcName", operation.PlcName),
+                ("unitName", operation.UnitName),
+                ("tableName", operation.TableName),
+                ("folderPath", operation.FolderPath),
+            }
+        )
         {
             if (value is not null && string.IsNullOrWhiteSpace(value))
             {
@@ -259,22 +357,42 @@ public static class PlcOperationCatalog
         }
     }
 
-    private static void ValidateWriteItem(PlcOperationRequest operation, string prefix, bool formatIsValid, List<string> errors)
+    private static void ValidateWriteItem(
+        PlcOperationRequest operation,
+        string prefix,
+        bool formatIsValid,
+        List<string> errors
+    )
     {
-        if (GroupPathOperations.Contains(operation.Operation) && !string.IsNullOrWhiteSpace(operation.BlockPath))
+        if (
+            GroupPathOperations.Contains(operation.Operation)
+            && !string.IsNullOrWhiteSpace(operation.BlockPath)
+        )
         {
             ValidateGroupPath(operation.BlockPath, prefix, errors);
         }
         else if (!string.IsNullOrWhiteSpace(operation.BlockPath))
         {
-            try { _ = BlockAddress.Parse(operation.BlockPath); }
-            catch (ArgumentException exception) { errors.Add($"{prefix}: {exception.Message}"); }
+            try
+            {
+                _ = BlockAddress.Parse(operation.BlockPath);
+            }
+            catch (ArgumentException exception)
+            {
+                errors.Add($"{prefix}: {exception.Message}");
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(operation.TypePath))
         {
-            try { _ = PlcTypeAddress.Parse(operation.TypePath); }
-            catch (ArgumentException exception) { errors.Add($"{prefix}: {exception.Message}"); }
+            try
+            {
+                _ = PlcTypeAddress.Parse(operation.TypePath);
+            }
+            catch (ArgumentException exception)
+            {
+                errors.Add($"{prefix}: {exception.Message}");
+            }
         }
 
         if (operation.Operation == "create_block")
@@ -306,19 +424,35 @@ public static class PlcOperationCatalog
         ValidateSoftwareUnitFields(operation, prefix, errors);
     }
 
-    private static void ValidateSoftwareUnitFields(PlcOperationRequest operation, string prefix, List<string> errors)
+    private static void ValidateSoftwareUnitFields(
+        PlcOperationRequest operation,
+        string prefix,
+        List<string> errors
+    )
     {
-        if (operation.RelationType is { } relationType && !UnitRelationTypes.Contains(relationType, StringComparer.Ordinal))
+        if (
+            operation.RelationType is { } relationType
+            && !UnitRelationTypes.Contains(relationType, StringComparer.Ordinal)
+        )
         {
-            errors.Add($"{prefix}: relationType '{relationType}' is not valid. Valid values: {string.Join(", ", UnitRelationTypes)}.");
+            errors.Add(
+                $"{prefix}: relationType '{relationType}' is not valid. Valid values: {string.Join(", ", UnitRelationTypes)}."
+            );
         }
 
-        if (operation.RelatedObject is not null && string.IsNullOrWhiteSpace(operation.RelatedObject))
+        if (
+            operation.RelatedObject is not null
+            && string.IsNullOrWhiteSpace(operation.RelatedObject)
+        )
         {
             errors.Add($"{prefix}: 'relatedObject' must be nonblank when supplied.");
         }
 
-        if (operation.Operation == "update_software_unit" && operation.NewName is not null && string.IsNullOrWhiteSpace(operation.NewName))
+        if (
+            operation.Operation == "update_software_unit"
+            && operation.NewName is not null
+            && string.IsNullOrWhiteSpace(operation.NewName)
+        )
         {
             errors.Add($"{prefix}: 'newName' must be nonblank when supplied.");
         }
@@ -342,12 +476,18 @@ public static class PlcOperationCatalog
             }
             else if (!cultures.Add(comment[index].Culture))
             {
-                errors.Add($"{prefix}: comment culture '{comment[index].Culture}' appears more than once.");
+                errors.Add(
+                    $"{prefix}: comment culture '{comment[index].Culture}' appears more than once."
+                );
             }
         }
     }
 
-    private static void ValidateObCreation(PlcOperationRequest operation, string prefix, List<string> errors)
+    private static void ValidateObCreation(
+        PlcOperationRequest operation,
+        string prefix,
+        List<string> errors
+    )
     {
         var isOb = string.Equals(operation.BlockType, "OB", StringComparison.OrdinalIgnoreCase);
         if (operation.ObEventClass is not null)
@@ -358,7 +498,9 @@ public static class PlcOperationCatalog
             }
             else if (!ObEventClasses.TryGet(operation.ObEventClass, out _))
             {
-                errors.Add($"{prefix}: obEventClass '{operation.ObEventClass}' is not valid. Valid values: {ObEventClasses.NamesForMessage()}.");
+                errors.Add(
+                    $"{prefix}: obEventClass '{operation.ObEventClass}' is not valid. Valid values: {ObEventClasses.NamesForMessage()}."
+                );
             }
         }
 
@@ -376,7 +518,8 @@ public static class PlcOperationCatalog
             {
                 errors.Add(
                     $"{prefix}: blockPath '{blockPath}' is a single name. Use 'PLC/Name' (the PLC root group) "
-                    + "or the deterministic 'PLC/Blocks/.../Name'.");
+                        + "or the deterministic 'PLC/Blocks/.../Name'."
+                );
             }
         }
         catch (ArgumentException exception)
@@ -385,14 +528,19 @@ public static class PlcOperationCatalog
         }
     }
 
-    private static void ValidateHash(PlcOperationRequest operation, string prefix, List<string> errors)
+    private static void ValidateHash(
+        PlcOperationRequest operation,
+        string prefix,
+        List<string> errors
+    )
     {
         var hash = operation.ExpectedContentHash!;
         if (!ContentHashRules.TryParse(hash, out var hashFormat, out _))
         {
             errors.Add(
                 $"{prefix}: expectedContentHash '{hash}' is malformed. Expected '<format>:sha256:<64 lower-case hex>' "
-                + $"with format one of: {string.Join(", ", SourceFormatNames.Allowed)}.");
+                    + $"with format one of: {string.Join(", ", SourceFormatNames.Allowed)}."
+            );
             return;
         }
 
@@ -401,11 +549,15 @@ public static class PlcOperationCatalog
         {
             errors.Add(
                 $"{prefix}: expectedContentHash was taken from the '{hashFormat}' format but the write uses the "
-                + $"'{writeFormat}' format. Read the object in the write format and use that hash.");
+                    + $"'{writeFormat}' format. Read the object in the write format and use that hash."
+            );
         }
     }
 
-    private static void ValidateWriteCall(IReadOnlyList<PlcOperationRequest> operations, List<string> errors)
+    private static void ValidateWriteCall(
+        IReadOnlyList<PlcOperationRequest> operations,
+        List<string> errors
+    )
     {
         var createdBlocks = new HashSet<string>(StringComparer.Ordinal);
         foreach (var operation in operations)
@@ -419,12 +571,15 @@ public static class PlcOperationCatalog
             {
                 createdBlocks.Add(BlockKey(operation.BlockPath));
             }
-            else if (operation.Operation is "update_block_logic" or "patch_block_logic"
-                && createdBlocks.Contains(BlockKey(operation.BlockPath)))
+            else if (
+                operation.Operation is "update_block_logic" or "patch_block_logic"
+                && createdBlocks.Contains(BlockKey(operation.BlockPath))
+            )
             {
                 errors.Add(
                     $"Operation '{operation.Operation}' (operationId '{operation.OperationId}'): block '{operation.BlockPath}' "
-                    + "is created earlier in this call, so no content hash can exist for it. Read it after the call.");
+                        + "is created earlier in this call, so no content hash can exist for it. Read it after the call."
+                );
             }
         }
     }
@@ -436,10 +591,12 @@ public static class PlcOperationCatalog
         {
             var address = BlockAddress.Parse(blockPath);
             return string.Join(
-                "/",
-                new[] { address.PlcName ?? string.Empty, address.UnitName ?? string.Empty }
-                    .Concat(address.FolderPath)
-                    .Append(address.BlockName)).ToLowerInvariant();
+                    "/",
+                    new[] { address.PlcName ?? string.Empty, address.UnitName ?? string.Empty }
+                        .Concat(address.FolderPath)
+                        .Append(address.BlockName)
+                )
+                .ToLowerInvariant();
         }
         catch (ArgumentException)
         {
@@ -447,7 +604,10 @@ public static class PlcOperationCatalog
         }
     }
 
-    private static bool IsPresent(PlcOperationRequest operation, string field)
-        => field == "edits" ? operation.Edits is not null
-            : StringFields.Any(entry => entry.Name == field && !string.IsNullOrWhiteSpace(entry.Get(operation)));
+    private static bool IsPresent(PlcOperationRequest operation, string field) =>
+        field == "edits"
+            ? operation.Edits is not null
+            : StringFields.Any(entry =>
+                entry.Name == field && !string.IsNullOrWhiteSpace(entry.Get(operation))
+            );
 }

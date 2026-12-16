@@ -1,5 +1,5 @@
-using TiaMcpServer.Contracts.Paths;
 using Siemens.Engineering;
+using TiaMcpServer.Contracts.Paths;
 using TiaMcpServer.Contracts.Project;
 using TiaMcpServer.Contracts.Safety;
 using TiaMcpServer.Contracts.Worker;
@@ -18,16 +18,19 @@ public static partial class ProjectLifecycleService
     /// never silently attach a different project" is enforced identically everywhere instead of
     /// this method re-deriving its own rule.
     /// </summary>
-    public static ProjectStatusInfo GetStatusReadOnly(TiaPortalSession session, string? requestedProjectPath, McpAccessMode mode)
+    public static ProjectStatusInfo GetStatusReadOnly(
+        TiaPortalSession session,
+        string? requestedProjectPath,
+        McpAccessMode mode
+    )
     {
         // A status read reports IsOpen=false when the requested project is not open. Other
         // non-lifecycle operations reject that request through EnsureRequestedProjectOpen.
         var context = ResolveProjectForRead(session, requestedProjectPath, mode);
-        return context is null
-            ? new ProjectStatusInfo { IsOpen = false }
+        return context is null ? new ProjectStatusInfo { IsOpen = false }
             : context.Owner is StandaloneProjectOwner standalone
                 ? ReadStatusWithMetadata(standalone.Project)
-                : context.ToLocalBasicStatusInfo();
+            : context.ToLocalBasicStatusInfo();
     }
 
     /// <summary>
@@ -37,15 +40,16 @@ public static partial class ProjectLifecycleService
     /// must never enumerate history or query the V21 settings providers, so lifecycle writes stay
     /// on the same payloads they produced before the metadata surface existed.
     /// </summary>
-    public static ProjectStatusInfo GetBasicStatusReadOnly(TiaPortalSession session, string? requestedProjectPath,
-        McpAccessMode mode = McpAccessMode.Full)
+    public static ProjectStatusInfo GetBasicStatusReadOnly(
+        TiaPortalSession session,
+        string? requestedProjectPath,
+        McpAccessMode mode = McpAccessMode.Full
+    )
     {
         var context = ResolveProjectForRead(session, requestedProjectPath, mode);
-        return context is null
-            ? new ProjectStatusInfo { IsOpen = false }
-            : context.Owner is StandaloneProjectOwner standalone
-                ? ReadStatus(standalone.Project)
-                : context.ToLocalBasicStatusInfo();
+        return context is null ? new ProjectStatusInfo { IsOpen = false }
+            : context.Owner is StandaloneProjectOwner standalone ? ReadStatus(standalone.Project)
+            : context.ToLocalBasicStatusInfo();
     }
 
     /// <summary>
@@ -53,12 +57,21 @@ public static partial class ProjectLifecycleService
     /// other read-only worker operation, but never opens a project. Returns the currently open
     /// project, or <c>null</c> when none is open.
     /// </summary>
-    private static ActiveProjectContext? ResolveProjectForRead(TiaPortalSession session, string? requestedProjectPath, McpAccessMode mode)
+    private static ActiveProjectContext? ResolveProjectForRead(
+        TiaPortalSession session,
+        string? requestedProjectPath,
+        McpAccessMode mode
+    )
     {
         session.EnsureConnected(requestedProjectPath);
 
-        ProjectOpenGate.Require(session.CurrentProjectPath, requestedProjectPath, mode,
-            allowRequestedNotOpen: true, allowNoProject: true);
+        ProjectOpenGate.Require(
+            session.CurrentProjectPath,
+            requestedProjectPath,
+            mode,
+            allowRequestedNotOpen: true,
+            allowNoProject: true
+        );
 
         return session.ActiveContext;
     }
@@ -79,18 +92,26 @@ public static partial class ProjectLifecycleService
     /// Internal non-mutating state probe for guarded lifecycle planning. A dry run must
     /// never open a project while inspecting it; the source must already be active.
     /// </summary>
-    public static ProjectStatusInfo ProbeStatusForLifecycle(TiaPortalSession session, string? projectPath)
+    public static ProjectStatusInfo ProbeStatusForLifecycle(
+        TiaPortalSession session,
+        string? projectPath
+    )
     {
         return GetBasicStatusReadOnly(session, projectPath);
     }
 
     /// <param name="upgrade">Opens a project of TIA Portal V20 or older as an upgraded V21.1 copy (ADR-0035).</param>
-    public static ProjectLifecycleResultInfo OpenProject(TiaPortalSession session, string projectPath,
-        (int ProcessId, long Revision)? openerAttachment = null, bool upgrade = false)
+    public static ProjectLifecycleResultInfo OpenProject(
+        TiaPortalSession session,
+        string projectPath,
+        (int ProcessId, long Revision)? openerAttachment = null,
+        bool upgrade = false
+    )
     {
         RequireAbsoluteFile(projectPath, "ProjectPath");
 
-        if (openerAttachment is null) session.EnsureConnected(projectPath);
+        if (openerAttachment is null)
+            session.EnsureConnected(projectPath);
         session.OpenProject(projectPath, openerAttachment, upgrade);
 
         if (session.ActiveContext is { Owner: LocalSessionOwner } context)
@@ -98,14 +119,17 @@ public static partial class ProjectLifecycleService
         return Result("open_project", session.RequireStandaloneOwner().Project);
     }
 
-    private static ProjectLifecycleResultInfo LocalResult(string operation, ActiveProjectContext context)
+    private static ProjectLifecycleResultInfo LocalResult(
+        string operation,
+        ActiveProjectContext context
+    )
     {
         var status = context.ToLocalBasicStatusInfo();
         return new ProjectLifecycleResultInfo
         {
             Operation = operation,
             ProjectPath = status.Path,
-            Project = status
+            Project = status,
         };
     }
 
@@ -115,31 +139,42 @@ public static partial class ProjectLifecycleService
         string projectName,
         string? author,
         string? comment,
-        (int ProcessId, long Revision)? openerAttachment = null)
+        (int ProcessId, long Revision)? openerAttachment = null
+    )
     {
         RequireAbsoluteDirectory(projectDirectory, "ProjectDirectory", mustExist: true);
         RequireName(projectName, "ProjectName");
 
         if (session.ActiveContext is not null)
             session.RequireStandaloneOwner();
-        if (openerAttachment is { } attachment) session.RequireSamePortalAttachment(attachment);
-        else session.EnsureConnected(requestedProjectPath: null);
+        if (openerAttachment is { } attachment)
+            session.RequireSamePortalAttachment(attachment);
+        else
+            session.EnsureConnected(requestedProjectPath: null);
         if (session.TiaPortal is null)
         {
-            throw new InvalidOperationException("No TIA Portal session is connected. Please start TIA Portal and try again.");
+            throw new InvalidOperationException(
+                "No TIA Portal session is connected. Please start TIA Portal and try again."
+            );
         }
 
         Project project;
         if (string.IsNullOrWhiteSpace(author) && string.IsNullOrWhiteSpace(comment))
         {
-            project = session.TiaPortal.Projects.Create(new DirectoryInfo(projectDirectory), projectName);
+            project = session.TiaPortal.Projects.Create(
+                new DirectoryInfo(projectDirectory),
+                projectName
+            );
         }
         else
         {
             var createParams = new List<KeyValuePair<string, object>>
             {
-                new KeyValuePair<string, object>("TargetDirectory", new DirectoryInfo(projectDirectory)),
-                new KeyValuePair<string, object>("Name", projectName)
+                new KeyValuePair<string, object>(
+                    "TargetDirectory",
+                    new DirectoryInfo(projectDirectory)
+                ),
+                new KeyValuePair<string, object>("Name", projectName),
             };
 
             if (!string.IsNullOrWhiteSpace(author))
@@ -152,9 +187,14 @@ public static partial class ProjectLifecycleService
                 createParams.Add(new KeyValuePair<string, object>("Comment", comment!));
             }
 
-            project = ((IEngineeringComposition)session.TiaPortal.Projects)
-                .Create(typeof(Project), createParams) as Project ??
-                throw new InvalidOperationException($"TIA Portal did not return a project after creating '{projectName}'.");
+            project =
+                ((IEngineeringComposition)session.TiaPortal.Projects).Create(
+                    typeof(Project),
+                    createParams
+                ) as Project
+                ?? throw new InvalidOperationException(
+                    $"TIA Portal did not return a project after creating '{projectName}'."
+                );
         }
 
         session.TrackWorkerOpenedProject(project);
@@ -171,15 +211,18 @@ public static partial class ProjectLifecycleService
         TiaPortalSession session,
         string? projectPath,
         WorkerSessionIdentity? expectedSessionIdentity,
-        bool saveAsNewVersion = false)
+        bool saveAsNewVersion = false
+    )
     {
         EnsureRequestedContext(session, projectPath);
         if (session.ActiveContext is { Owner: LocalSessionOwner local } context)
         {
             if (saveAsNewVersion)
             {
-                throw new WorkerOperationException(WorkerFailureCategories.ValidationError,
-                    "saveAsNewVersion applies only to a standalone project; a local session is saved without a version option.");
+                throw new WorkerOperationException(
+                    WorkerFailureCategories.ValidationError,
+                    "saveAsNewVersion applies only to a standalone project; a local session is saved without a version option."
+                );
             }
 
             // Persists the local session only; it never updates from or checks in to the Project Server.
@@ -198,22 +241,33 @@ public static partial class ProjectLifecycleService
         }
 
         var pathAfter = session.CurrentProjectPath;
-        if (!string.IsNullOrWhiteSpace(pathAfter) && !string.IsNullOrWhiteSpace(pathBefore)
-            && ProjectPathsEqual(pathAfter!, pathBefore!))
+        if (
+            !string.IsNullOrWhiteSpace(pathAfter)
+            && !string.IsNullOrWhiteSpace(pathBefore)
+            && ProjectPathsEqual(pathAfter!, pathBefore!)
+        )
         {
             // Nothing needed an upgrade (an unmodified or already current project): the identity is unchanged.
             return Result("save_project", project);
         }
 
         var expectedPath = EngineeringFileExtensions.UpgradedProjectPath(pathBefore);
-        if (string.IsNullOrWhiteSpace(pathAfter) || expectedPath is null
-            || !ProjectPathsEqual(pathAfter!, expectedPath) || !File.Exists(pathAfter))
+        if (
+            string.IsNullOrWhiteSpace(pathAfter)
+            || expectedPath is null
+            || !ProjectPathsEqual(pathAfter!, expectedPath)
+            || !File.Exists(pathAfter)
+        )
         {
             throw new WorkerOperationException(
                 WorkerFailureCategories.PostconditionFailed,
                 $"save_project with saveAsNewVersion moved the project from '{pathBefore ?? "(none)"}' to "
-                + $"'{pathAfter ?? "(none)"}', which is not the expected upgraded file '{expectedPath ?? "(none)"}'.",
-                warnings: new[] { "Project state may have changed; inspect the open project before retrying." });
+                    + $"'{pathAfter ?? "(none)"}', which is not the expected upgraded file '{expectedPath ?? "(none)"}'.",
+                warnings: new[]
+                {
+                    "Project state may have changed; inspect the open project before retrying.",
+                }
+            );
         }
 
         session.AcceptCurrentProjectIdentity();
@@ -232,7 +286,8 @@ public static partial class ProjectLifecycleService
         string targetDirectory,
         string targetName,
         bool rebind,
-        WorkerSessionIdentity? expectedSessionIdentity)
+        WorkerSessionIdentity? expectedSessionIdentity
+    )
     {
         // Defense in depth (host layers reject first): rebind=false is unsupported. Reject before
         // any Siemens-touching call so a rejected mode can never mutate project state.
@@ -240,7 +295,8 @@ public static partial class ProjectLifecycleService
         {
             throw new WorkerOperationException(
                 WorkerFailureCategories.ValidationError,
-                RebindFalseUnsupportedMessage);
+                RebindFalseUnsupportedMessage
+            );
         }
 
         var project = EnsureProject(session, projectPath);
@@ -259,30 +315,40 @@ public static partial class ProjectLifecycleService
         var activeProjectPath = session.CurrentProjectPath;
         var discoveredProjectPaths = Directory.Exists(copyDirectory)
             // Wider than the accepted set by design; the catalog filter keeps only project files.
-            ? Directory.GetFiles(copyDirectory, EngineeringFileExtensions.ProjectSearchPattern, SearchOption.AllDirectories)
-                .Where(EngineeringFileExtensions.IsProject).ToArray()
+            ? Directory
+                .GetFiles(
+                    copyDirectory,
+                    EngineeringFileExtensions.ProjectSearchPattern,
+                    SearchOption.AllDirectories
+                )
+                .Where(EngineeringFileExtensions.IsProject)
+                .ToArray()
             : Array.Empty<string>();
         var matchingProjectPaths = string.IsNullOrWhiteSpace(activeProjectPath)
             ? new List<string>()
             : discoveredProjectPaths
                 .Where(path => ProjectPathsEqual(path, activeProjectPath!))
                 .ToList();
-        var copiedProjectPath = matchingProjectPaths.Count == 1
-            ? matchingProjectPaths[0]
-            : null;
+        var copiedProjectPath = matchingProjectPaths.Count == 1 ? matchingProjectPaths[0] : null;
 
-        if (string.IsNullOrWhiteSpace(copiedProjectPath)
+        if (
+            string.IsNullOrWhiteSpace(copiedProjectPath)
             || string.IsNullOrWhiteSpace(activeProjectPath)
-            || !ProjectPathsEqual(copiedProjectPath!, activeProjectPath!))
+            || !ProjectPathsEqual(copiedProjectPath!, activeProjectPath!)
+        )
         {
             throw new WorkerOperationException(
                 WorkerFailureCategories.PostconditionFailed,
                 $"save_project_as saved under '{copyDirectory}' but could not confirm the active project "
-                + $"matches exactly one copied project file (matching copies: {matchingProjectPaths.Count}, "
-                + $"discovered copies: {discoveredProjectPaths.Length}, "
-                + $"discovered copy: '{copiedProjectPath ?? "(none)"}', "
-                + $"active project: '{activeProjectPath ?? "(none)"}').",
-                warnings: new[] { "Project state may have changed; inspect the open project before retrying." });
+                    + $"matches exactly one copied project file (matching copies: {matchingProjectPaths.Count}, "
+                    + $"discovered copies: {discoveredProjectPaths.Length}, "
+                    + $"discovered copy: '{copiedProjectPath ?? "(none)"}', "
+                    + $"active project: '{activeProjectPath ?? "(none)"}').",
+                warnings: new[]
+                {
+                    "Project state may have changed; inspect the open project before retrying.",
+                }
+            );
         }
 
         session.AcceptCurrentProjectIdentity();
@@ -292,8 +358,12 @@ public static partial class ProjectLifecycleService
         return Result("save_project_as", session.Project);
     }
 
-    private static bool ProjectPathsEqual(string left, string right)
-        => string.Equals(WindowsPath.GetFullPath(left), WindowsPath.GetFullPath(right), StringComparison.OrdinalIgnoreCase);
+    private static bool ProjectPathsEqual(string left, string right) =>
+        string.Equals(
+            WindowsPath.GetFullPath(left),
+            WindowsPath.GetFullPath(right),
+            StringComparison.OrdinalIgnoreCase
+        );
 
     public static ProjectLifecycleResultInfo ArchiveProject(
         TiaPortalSession session,
@@ -302,7 +372,8 @@ public static partial class ProjectLifecycleService
         string archiveName,
         string archiveMode,
         bool saveBeforeArchive,
-        WorkerSessionIdentity? expectedSessionIdentity)
+        WorkerSessionIdentity? expectedSessionIdentity
+    )
     {
         var project = EnsureProject(session, projectPath);
         // A directory inside the project folder reaches Portal, which refuses it for the folder, any
@@ -315,7 +386,11 @@ public static partial class ProjectLifecycleService
         var mode = ParseArchiveMode(archiveMode);
 
         // A V21 source archives as .zap21 whatever is requested (M2.0 probe); name the file Portal writes.
-        var resolvedArchiveName = ArchiveModeNames.EnsureArchiveExtension(archiveName, archiveMode, WindowsPath.FullNameOf(project.Path));
+        var resolvedArchiveName = ArchiveModeNames.EnsureArchiveExtension(
+            archiveName,
+            archiveMode,
+            WindowsPath.FullNameOf(project.Path)
+        );
 
         if (saveBeforeArchive)
         {
@@ -336,7 +411,8 @@ public static partial class ProjectLifecycleService
         TiaPortalSession session,
         string? projectPath,
         bool saveBeforeClose,
-        WorkerSessionIdentity? expectedSessionIdentity)
+        WorkerSessionIdentity? expectedSessionIdentity
+    )
     {
         var project = EnsureProject(session, projectPath);
         var status = ReadStatus(project);
@@ -367,8 +443,8 @@ public static partial class ProjectLifecycleService
                 CreationTime = status.CreationTime,
                 LastModified = status.LastModified,
                 LastModifiedBy = status.LastModifiedBy,
-                Size = status.Size
-            }
+                Size = status.Size,
+            },
         };
     }
 
@@ -383,20 +459,27 @@ public static partial class ProjectLifecycleService
     {
         session.EnsureConnected(projectPath);
 
-        ProjectOpenGate.Require(session.CurrentProjectPath, projectPath, session.AccessMode,
-            allowRequestedNotOpen: false, allowNoProject: true);
+        ProjectOpenGate.Require(
+            session.CurrentProjectPath,
+            projectPath,
+            session.AccessMode,
+            allowRequestedNotOpen: false,
+            allowNoProject: true
+        );
     }
 
     private static void ValidateExpectedImmediatelyBeforeMutation(
         TiaPortalSession session,
-        WorkerSessionIdentity? expectedSessionIdentity)
+        WorkerSessionIdentity? expectedSessionIdentity
+    )
     {
         // EnsureProject may re-scan a handle after Program's first identity check. Re-check here,
         // immediately before Save/SaveAs/Archive/Close, so a UI-side same-path close/reopen cannot
         // make an earlier verified binding act on a new project generation.
         session.ValidateExpectedSessionIdentity(
             expectedSessionIdentity,
-            allowMissingExpectedIdentity: false);
+            allowMissingExpectedIdentity: false
+        );
     }
 
     private static ProjectLifecycleResultInfo Result(string operation, Project? project)
@@ -409,7 +492,7 @@ public static partial class ProjectLifecycleService
         {
             Operation = operation,
             ProjectPath = status.Path,
-            Project = status
+            Project = status,
         };
     }
 
@@ -426,7 +509,7 @@ public static partial class ProjectLifecycleService
             CreationTime = ReadNullable(() => project.CreationTime),
             LastModified = ReadNullable(() => project.LastModified),
             LastModifiedBy = Read(() => project.LastModifiedBy),
-            Size = ReadNullable(() => project.Size)
+            Size = ReadNullable(() => project.Size),
         };
     }
 

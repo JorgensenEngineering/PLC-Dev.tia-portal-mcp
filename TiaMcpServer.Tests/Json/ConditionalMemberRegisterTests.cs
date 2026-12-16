@@ -137,7 +137,8 @@ public sealed class ConditionalMemberRegisterTests
     public void ConditionalMembers_AreExactlyTheRegisteredSet()
     {
         // The contracts assembly, plus the host response members that share the convention.
-        var actual = typeof(WorkerJson).Assembly.GetTypes()
+        var actual = typeof(WorkerJson)
+            .Assembly.GetTypes()
             .Append(typeof(TiaMcpServer.OperationBatches.StructuredOperationFailure))
             .Append(typeof(TiaMcpServer.Tools.ProjectBindingResult))
             .Append(typeof(TiaMcpServer.Tools.ProjectBindingInfo))
@@ -147,10 +148,13 @@ public sealed class ConditionalMemberRegisterTests
             .Append(typeof(TiaMcpServer.Plc.PlcOperationVerification))
             .Append(typeof(TiaMcpServer.Plc.PlcTargetIdentity))
             .Append(typeof(TiaMcpServer.Safety.Pipeline.WriteAuditItem))
-            .SelectMany(type => type
-                .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                .Where(IsWhenWritingNullConditional)
-                .Select(property => $"{type.Name}.{property.Name}"))
+            .SelectMany(type =>
+                type.GetProperties(
+                        BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly
+                    )
+                    .Where(IsWhenWritingNullConditional)
+                    .Select(property => $"{type.Name}.{property.Name}")
+            )
             .OrderBy(entry => entry, StringComparer.Ordinal)
             .ToList();
 
@@ -166,10 +170,12 @@ public sealed class ConditionalMemberRegisterTests
                 + "\"TypeName.PropertyName\"), with its description stating when the member "
                 + "appears; remove an entry only when its member is no longer conditional. "
                 + $"Registered but no longer conditional: [{string.Join(", ", missing)}]. "
-                + $"Conditional but not registered: [{string.Join(", ", unregistered)}].");
+                + $"Conditional but not registered: [{string.Join(", ", unregistered)}]."
+        );
     }
 
-    private static bool IsWhenWritingNullConditional(PropertyInfo property)
-        => property.GetCustomAttributes<JsonIgnoreAttribute>(inherit: false)
+    private static bool IsWhenWritingNullConditional(PropertyInfo property) =>
+        property
+            .GetCustomAttributes<JsonIgnoreAttribute>(inherit: false)
             .Any(attribute => attribute.Condition == JsonIgnoreCondition.WhenWritingNull);
 }

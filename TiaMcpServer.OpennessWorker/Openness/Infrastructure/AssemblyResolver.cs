@@ -1,8 +1,8 @@
-using TiaMcpServer.Contracts.Diagnostics;
-using TiaMcpServer.Contracts.Paths;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using TiaMcpServer.Contracts.Diagnostics;
+using TiaMcpServer.Contracts.Paths;
 
 namespace TiaMcpServer.OpennessWorker.Openness.Infrastructure;
 
@@ -17,7 +17,7 @@ public static class AssemblyResolver
     private static readonly string[] RequiredAssemblies =
     {
         OpennessApiTarget.BaseAssemblyFileName,
-        "Siemens.Engineering.Step7.dll"
+        "Siemens.Engineering.Step7.dll",
     };
 
     // Chosen once per worker process: the environment and the installation do not change while it runs.
@@ -31,7 +31,10 @@ public static class AssemblyResolver
 
     internal static string ExpandTiaPortalLocation(string tiaPortalRoot)
     {
-        return WindowsPath.Combine(tiaPortalRoot.Trim().Trim('"'), OpennessApiTarget.PublicApiSuffix);
+        return WindowsPath.Combine(
+            tiaPortalRoot.Trim().Trim('"'),
+            OpennessApiTarget.PublicApiSuffix
+        );
     }
 
     /// <summary>
@@ -45,7 +48,8 @@ public static class AssemblyResolver
         string? tiaPortalLocation,
         IEnumerable<string?> registryApiDirectories,
         IEnumerable<string?> registryInstallPaths,
-        string defaultPath)
+        string defaultPath
+    )
     {
         foreach (var apiDirectory in new[] { opennessDir, legacyV21Dir })
         {
@@ -82,7 +86,8 @@ public static class AssemblyResolver
     internal static string? SelectFirstCompleteCandidate(
         IEnumerable<string> candidates,
         Func<string, bool> isComplete,
-        Action<string>? inspected = null)
+        Action<string>? inspected = null
+    )
     {
         foreach (var candidate in candidates)
         {
@@ -104,7 +109,8 @@ public static class AssemblyResolver
         string directoryPath,
         Func<string, bool> directoryExists,
         Func<string, bool> fileExists,
-        Func<string, Version?> readAssemblyVersion)
+        Func<string, Version?> readAssemblyVersion
+    )
     {
         if (!directoryExists(directoryPath))
         {
@@ -119,7 +125,9 @@ public static class AssemblyResolver
             return "missing " + string.Join(", ", missing);
         }
 
-        var version = readAssemblyVersion(WindowsPath.Combine(directoryPath, OpennessApiTarget.BaseAssemblyFileName));
+        var version = readAssemblyVersion(
+            WindowsPath.Combine(directoryPath, OpennessApiTarget.BaseAssemblyFileName)
+        );
         if (OpennessApiTarget.IsTargetAssemblyVersion(version))
         {
             return null;
@@ -134,13 +142,18 @@ public static class AssemblyResolver
     {
         var requestedName = new AssemblyName(args.Name);
 
-        if (requestedName.Name is null ||
-            !requestedName.Name.StartsWith("Siemens.Engineering.", StringComparison.Ordinal))
+        if (
+            requestedName.Name is null
+            || !requestedName.Name.StartsWith("Siemens.Engineering.", StringComparison.Ordinal)
+        )
         {
             return null;
         }
 
-        var assemblyPath = WindowsPath.Combine(OpennessInstallPath.Value, $"{requestedName.Name}.dll");
+        var assemblyPath = WindowsPath.Combine(
+            OpennessInstallPath.Value,
+            $"{requestedName.Name}.dll"
+        );
 
         if (!File.Exists(assemblyPath))
         {
@@ -149,9 +162,18 @@ public static class AssemblyResolver
 
         var loadedAssembly = Assembly.LoadFrom(assemblyPath);
 
-        if (!string.Equals(requestedName.FullName, loadedAssembly.GetName().FullName, StringComparison.Ordinal))
+        if (
+            !string.Equals(
+                requestedName.FullName,
+                loadedAssembly.GetName().FullName,
+                StringComparison.Ordinal
+            )
+        )
         {
-            throw new FileNotFoundException("TIA Portal Openness version does not match the requested assembly.", assemblyPath);
+            throw new FileNotFoundException(
+                "TIA Portal Openness version does not match the requested assembly.",
+                assemblyPath
+            );
         }
 
         return loadedAssembly;
@@ -167,13 +189,22 @@ public static class AssemblyResolver
             Environment.GetEnvironmentVariable(OpennessApiTarget.LocationEnvironmentVariable),
             onWindows ? GetRegistryApiDirectories(checkedLocations) : Enumerable.Empty<string?>(),
             onWindows ? GetRegistryInstallPaths(checkedLocations) : Enumerable.Empty<string?>(),
-            OpennessApiTarget.DefaultPublicApiPath);
-        var selected = SelectFirstCompleteCandidate(candidates, path =>
-        {
-            var problem = DescribeCandidateProblem(path, Directory.Exists, File.Exists, ReadAssemblyVersion);
-            checkedLocations.Add(problem is null ? path : $"{path} ({problem})");
-            return problem is null;
-        });
+            OpennessApiTarget.DefaultPublicApiPath
+        );
+        var selected = SelectFirstCompleteCandidate(
+            candidates,
+            path =>
+            {
+                var problem = DescribeCandidateProblem(
+                    path,
+                    Directory.Exists,
+                    File.Exists,
+                    ReadAssemblyVersion
+                );
+                checkedLocations.Add(problem is null ? path : $"{path} ({problem})");
+                return problem is null;
+            }
+        );
 
         if (selected is not null)
         {
@@ -182,8 +213,9 @@ public static class AssemblyResolver
 
         throw new FileNotFoundException(
             $"TIA Portal {OpennessApiTarget.PortalVersion} Openness assemblies ({OpennessApiTarget.AssemblyVersionText}) were not found. Checked locations: "
-            + string.Join("; ", checkedLocations)
-            + $". Set {OpennessApiTarget.OpennessDirEnvironmentVariable} to the folder containing Siemens.Engineering.*.dll files.");
+                + string.Join("; ", checkedLocations)
+                + $". Set {OpennessApiTarget.OpennessDirEnvironmentVariable} to the folder containing Siemens.Engineering.*.dll files."
+        );
     }
 
     private static Version? ReadAssemblyVersion(string assemblyPath)
@@ -192,7 +224,13 @@ public static class AssemblyResolver
         {
             return AssemblyName.GetAssemblyName(assemblyPath).Version;
         }
-        catch (Exception ex) when (ex is IOException or BadImageFormatException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex)
+            when (ex
+                    is IOException
+                        or BadImageFormatException
+                        or UnauthorizedAccessException
+                        or ArgumentException
+            )
         {
             return null;
         }
@@ -200,18 +238,31 @@ public static class AssemblyResolver
 
     private static IEnumerable<string?> GetRegistryApiDirectories(List<string> checkedLocations)
     {
-        foreach (var value in ReadRegistryValues(
-                     OpennessApiTarget.OpennessRegistrySubKey, OpennessApiTarget.OpennessRegistryValue, checkedLocations))
+        foreach (
+            var value in ReadRegistryValues(
+                OpennessApiTarget.OpennessRegistrySubKey,
+                OpennessApiTarget.OpennessRegistryValue,
+                checkedLocations
+            )
+        )
         {
             // The value is the full path of Siemens.Engineering.Base.dll.
             yield return WindowsPath.GetDirectoryName(value.Trim().Trim('"'));
         }
     }
 
-    private static IEnumerable<string?> GetRegistryInstallPaths(List<string> checkedLocations)
-        => ReadRegistryValues(OpennessApiTarget.InstalledSoftwareSubKey, OpennessApiTarget.InstalledSoftwareValue, checkedLocations);
+    private static IEnumerable<string?> GetRegistryInstallPaths(List<string> checkedLocations) =>
+        ReadRegistryValues(
+            OpennessApiTarget.InstalledSoftwareSubKey,
+            OpennessApiTarget.InstalledSoftwareValue,
+            checkedLocations
+        );
 
-    private static IEnumerable<string> ReadRegistryValues(string subKey, string valueName, List<string> checkedLocations)
+    private static IEnumerable<string> ReadRegistryValues(
+        string subKey,
+        string valueName,
+        List<string> checkedLocations
+    )
     {
         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {

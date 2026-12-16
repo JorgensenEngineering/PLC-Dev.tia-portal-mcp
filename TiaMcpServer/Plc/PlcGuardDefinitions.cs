@@ -14,15 +14,51 @@ public static class PlcGuardDefinitions
     public const string DeletesUnitContents = "plc_deletes_unit_contents";
     public const string UnitHasIncomingRelations = "plc_unit_has_incoming_relations";
 
-    public static IReadOnlyList<WriteGuardDefinition> Definitions { get; } = WriteGuardCatalog.NonInteractive(new[]
-    {
-        new WriteGuardDefinition(StateUnverifiable, WriteGuardSeverities.Block, "The preview inventory, old values, deletion consequences or current content cannot be described completely; unreadable evidence is never treated as empty."),
-        new WriteGuardDefinition(ObSingletonNumberHeld, WriteGuardSeverities.Info, "create_block targets a singleton OB event class whose number an existing or in-call OB already holds. Portal accepts the creation; only a whole-PLC compile_check reports the multiplicity error."),
-        new WriteGuardDefinition(DeletesBlock, WriteGuardSeverities.Info, "Deleting the block removes it and its content."),
-        new WriteGuardDefinition(DeletesGroupContents, WriteGuardSeverities.Info, "Deleting the block group removes every block and group inside it."),
-        new WriteGuardDefinition(DeletesTableContents, WriteGuardSeverities.Info, "Deleting the tag table removes its tags and user constants."),
-        new WriteGuardDefinition(AddressOverlap, WriteGuardSeverities.Info, "The requested logical address is already used by another tag; TIA Portal allows the overlap."),
-        new WriteGuardDefinition(DeletesUnitContents, WriteGuardSeverities.Info, "Deleting the software unit removes its blocks, types, tag tables and relations."),
-        new WriteGuardDefinition(UnitHasIncomingRelations, WriteGuardSeverities.Info, "Other software units have relations to the unit being deleted; TIA Portal deletes the unit and leaves those relations in place."),
-    }, "PLC");
+    public static IReadOnlyList<WriteGuardDefinition> Definitions { get; } =
+        WriteGuardCatalog.NonInteractive(
+            new[]
+            {
+                new WriteGuardDefinition(
+                    StateUnverifiable,
+                    WriteGuardSeverities.Block,
+                    "The preview inventory, old values, deletion consequences or current content cannot be described completely; unreadable evidence is never treated as empty."
+                ),
+                new WriteGuardDefinition(
+                    ObSingletonNumberHeld,
+                    WriteGuardSeverities.Info,
+                    "create_block targets a singleton OB event class whose number an existing or in-call OB already holds. Portal accepts the creation; only a whole-PLC compile_check reports the multiplicity error."
+                ),
+                new WriteGuardDefinition(
+                    DeletesBlock,
+                    WriteGuardSeverities.Info,
+                    "Deleting the block removes it and its content."
+                ),
+                new WriteGuardDefinition(
+                    DeletesGroupContents,
+                    WriteGuardSeverities.Info,
+                    "Deleting the block group removes every block and group inside it."
+                ),
+                new WriteGuardDefinition(
+                    DeletesTableContents,
+                    WriteGuardSeverities.Info,
+                    "Deleting the tag table removes its tags and user constants."
+                ),
+                new WriteGuardDefinition(
+                    AddressOverlap,
+                    WriteGuardSeverities.Info,
+                    "The requested logical address is already used by another tag; TIA Portal allows the overlap."
+                ),
+                new WriteGuardDefinition(
+                    DeletesUnitContents,
+                    WriteGuardSeverities.Info,
+                    "Deleting the software unit removes its blocks, types, tag tables and relations."
+                ),
+                new WriteGuardDefinition(
+                    UnitHasIncomingRelations,
+                    WriteGuardSeverities.Info,
+                    "Other software units have relations to the unit being deleted; TIA Portal deletes the unit and leaves those relations in place."
+                ),
+            },
+            "PLC"
+        );
 }

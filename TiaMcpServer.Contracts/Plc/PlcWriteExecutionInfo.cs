@@ -21,12 +21,25 @@ public static class PlcWriteExecutionMethods
 {
     private static readonly HashSet<string> Methods = new(StringComparer.Ordinal)
     {
-        "update_block_logic", "update_type_content",
-        "create_tag_table", "delete_tag_table", "create_tag", "update_tag", "delete_tag",
-        "create_user_constant", "update_user_constant", "delete_user_constant",
-        "create_block", "delete_block", "create_block_group", "delete_block_group",
-        "create_software_unit", "update_software_unit", "delete_software_unit",
-        "create_unit_relation", "delete_unit_relation",
+        "update_block_logic",
+        "update_type_content",
+        "create_tag_table",
+        "delete_tag_table",
+        "create_tag",
+        "update_tag",
+        "delete_tag",
+        "create_user_constant",
+        "update_user_constant",
+        "delete_user_constant",
+        "create_block",
+        "delete_block",
+        "create_block_group",
+        "delete_block_group",
+        "create_software_unit",
+        "update_software_unit",
+        "delete_software_unit",
+        "create_unit_relation",
+        "delete_unit_relation",
     };
 
     public static IReadOnlyCollection<string> All => Methods;

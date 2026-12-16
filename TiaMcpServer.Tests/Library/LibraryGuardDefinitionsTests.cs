@@ -9,17 +9,50 @@ public sealed class LibraryGuardDefinitionsTests
     [Fact]
     public void AllGuardsAreRegisteredWithNonInteractiveSeverity()
     {
-        var definitions = LibraryGuardDefinitions.Definitions.ToDictionary(d => d.Id, d => d.Severity);
+        var definitions = LibraryGuardDefinitions.Definitions.ToDictionary(
+            d => d.Id,
+            d => d.Severity
+        );
         Assert.Equal(9, definitions.Count);
-        Assert.Equal(WriteGuardSeverities.Block, definitions[LibraryGuardDefinitions.MasterCopyExists]);
-        Assert.Equal(WriteGuardSeverities.Block, definitions[LibraryGuardDefinitions.StateUnverifiable]);
-        Assert.Equal(WriteGuardSeverities.Block, definitions[LibraryGuardDefinitions.TypeNameExists]);
-        Assert.Equal(WriteGuardSeverities.Block, definitions[LibraryGuardDefinitions.SourceIsTypeInstance]);
-        Assert.Equal(WriteGuardSeverities.Block, definitions[LibraryGuardDefinitions.VersionNotHigher]);
-        Assert.Equal(WriteGuardSeverities.Info, definitions[LibraryGuardDefinitions.DiscardsChanges]);
-        Assert.Equal(WriteGuardSeverities.Info, definitions[LibraryGuardDefinitions.DeletesFolderContents]);
-        Assert.Equal(WriteGuardSeverities.Info, definitions[LibraryGuardDefinitions.VersionUpgrade]);
-        Assert.Equal(WriteGuardSeverities.Info, definitions[LibraryGuardDefinitions.SaveRequiresUpgrade]);
-        Assert.All(definitions.Values, severity => Assert.NotEqual(WriteGuardSeverities.Acknowledge, severity));
+        Assert.Equal(
+            WriteGuardSeverities.Block,
+            definitions[LibraryGuardDefinitions.MasterCopyExists]
+        );
+        Assert.Equal(
+            WriteGuardSeverities.Block,
+            definitions[LibraryGuardDefinitions.StateUnverifiable]
+        );
+        Assert.Equal(
+            WriteGuardSeverities.Block,
+            definitions[LibraryGuardDefinitions.TypeNameExists]
+        );
+        Assert.Equal(
+            WriteGuardSeverities.Block,
+            definitions[LibraryGuardDefinitions.SourceIsTypeInstance]
+        );
+        Assert.Equal(
+            WriteGuardSeverities.Block,
+            definitions[LibraryGuardDefinitions.VersionNotHigher]
+        );
+        Assert.Equal(
+            WriteGuardSeverities.Info,
+            definitions[LibraryGuardDefinitions.DiscardsChanges]
+        );
+        Assert.Equal(
+            WriteGuardSeverities.Info,
+            definitions[LibraryGuardDefinitions.DeletesFolderContents]
+        );
+        Assert.Equal(
+            WriteGuardSeverities.Info,
+            definitions[LibraryGuardDefinitions.VersionUpgrade]
+        );
+        Assert.Equal(
+            WriteGuardSeverities.Info,
+            definitions[LibraryGuardDefinitions.SaveRequiresUpgrade]
+        );
+        Assert.All(
+            definitions.Values,
+            severity => Assert.NotEqual(WriteGuardSeverities.Acknowledge, severity)
+        );
     }
 }

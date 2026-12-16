@@ -1,5 +1,5 @@
-using TiaMcpServer.Contracts.Paths;
 using TiaMcpServer.Contracts.Diagnostics;
+using TiaMcpServer.Contracts.Paths;
 using TiaMcpServer.Contracts.Project;
 using TiaMcpServer.Contracts.Worker;
 using TiaMcpServer.OpennessWorker.Worker;
@@ -33,48 +33,64 @@ internal sealed class TiaPortalProcessCandidate
 /// </summary>
 internal static class TiaPortalTargetSelector
 {
-    public static int SelectExactProcessId(IReadOnlyList<TiaPortalProcessCandidate> candidates, string projectPath)
+    public static int SelectExactProcessId(
+        IReadOnlyList<TiaPortalProcessCandidate> candidates,
+        string projectPath
+    )
     {
-        var matches = candidates.Where(candidate => PathsEqual(candidate.ProjectPath, projectPath)).ToList();
+        var matches = candidates
+            .Where(candidate => PathsEqual(candidate.ProjectPath, projectPath))
+            .ToList();
         if (matches.Count > 1)
         {
-            throw AmbiguousProcessSelection($"Multiple TIA Portal processes expose requested project '{projectPath}'.", candidates);
+            throw AmbiguousProcessSelection(
+                $"Multiple TIA Portal processes expose requested project '{projectPath}'.",
+                candidates
+            );
         }
 
         if (matches.Count == 0)
         {
             // Process metadata advertises only one open project. A sole Portal is safe to
             // inspect for an exact typed local-owner path after attachment.
-            if (candidates.Count == 1
-                && EngineeringFileExtensions.IsLocalEngineering(projectPath))
+            if (candidates.Count == 1 && EngineeringFileExtensions.IsLocalEngineering(projectPath))
                 return candidates[0].Id;
             throw new WorkerOperationException(
                 WorkerFailureCategories.TargetNotFound,
-                $"No running TIA Portal exposes requested project '{projectPath}'. No process was attached.");
+                $"No running TIA Portal exposes requested project '{projectPath}'. No process was attached."
+            );
         }
 
         return matches[0].Id;
     }
 
-    public static List<TiaPortalProcessInfo> ToProcessInfos(IReadOnlyList<TiaPortalProcessCandidate> candidates, int? attachedPid)
-        => candidates.OrderBy(candidate => candidate.Id).Select(candidate => new TiaPortalProcessInfo
-        {
-            ProcessId = candidate.Id,
-            ProjectPath = candidate.ProjectPath,
-            HasUserInterface = candidate.HasUserInterface,
-            AttachedByThisWorker = candidate.Id == attachedPid
-        }).ToList();
+    public static List<TiaPortalProcessInfo> ToProcessInfos(
+        IReadOnlyList<TiaPortalProcessCandidate> candidates,
+        int? attachedPid
+    ) =>
+        candidates
+            .OrderBy(candidate => candidate.Id)
+            .Select(candidate => new TiaPortalProcessInfo
+            {
+                ProcessId = candidate.Id,
+                ProjectPath = candidate.ProjectPath,
+                HasUserInterface = candidate.HasUserInterface,
+                AttachedByThisWorker = candidate.Id == attachedPid,
+            })
+            .ToList();
 
     public static int SelectProcessId(
         IReadOnlyList<TiaPortalProcessCandidate> candidates,
-        string? requestedProjectPath)
+        string? requestedProjectPath
+    )
     {
         if (candidates.Count == 0)
         {
             throw new WorkerOperationException(
                 WorkerFailureCategories.WorkerOperationFailed,
                 $"No running TIA Portal {OpennessApiTarget.PortalVersion} instance found. Please start TIA Portal "
-                + $"{OpennessApiTarget.PortalVersion} before using the MCP server; other Portal versions are not visible to it.");
+                    + $"{OpennessApiTarget.PortalVersion} before using the MCP server; other Portal versions are not visible to it."
+            );
         }
 
         var requested = ProjectPathNormalization.Canonicalize(requestedProjectPath);
@@ -94,7 +110,8 @@ internal static class TiaPortalTargetSelector
             {
                 throw AmbiguousProcessSelection(
                     $"Multiple TIA Portal processes expose the requested project '{requested}'.",
-                    candidates);
+                    candidates
+                );
             }
         }
 
@@ -117,7 +134,8 @@ internal static class TiaPortalTargetSelector
     /// </summary>
     public static int? SelectProjectIndex(
         IReadOnlyList<string?> openProjectPaths,
-        string? expectedProjectPath)
+        string? expectedProjectPath
+    )
     {
         var expected = ProjectPathNormalization.Canonicalize(expectedProjectPath);
         if (expected is not null)
@@ -140,7 +158,8 @@ internal static class TiaPortalTargetSelector
             {
                 throw new WorkerOperationException(
                     WorkerFailureCategories.TargetAmbiguous,
-                    $"Multiple projects in the attached TIA Portal resolve to '{expected}'. No project was selected.");
+                    $"Multiple projects in the attached TIA Portal resolve to '{expected}'. No project was selected."
+                );
             }
 
             return null;
@@ -159,30 +178,41 @@ internal static class TiaPortalTargetSelector
         throw new WorkerOperationException(
             WorkerFailureCategories.TargetAmbiguous,
             "Multiple projects are open in the attached TIA Portal and no project path uniquely identifies one. "
-            + $"No project was selected. Candidates: {FormatProjectCandidates(openProjectPaths)}.");
+                + $"No project was selected. Candidates: {FormatProjectCandidates(openProjectPaths)}."
+        );
     }
 
     private static WorkerOperationException AmbiguousProcessSelection(
         string reason,
-        IReadOnlyList<TiaPortalProcessCandidate> candidates)
-        => new(
+        IReadOnlyList<TiaPortalProcessCandidate> candidates
+    ) =>
+        new(
             WorkerFailureCategories.TargetAmbiguous,
-            reason + " No process was attached. Candidates: " + FormatProcessCandidates(candidates)
-            + ". Call bind_project with the exact projectPath, or configure --project, "
-            + "or close the unrelated TIA Portal instance.");
+            reason
+                + " No process was attached. Candidates: "
+                + FormatProcessCandidates(candidates)
+                + ". Call bind_project with the exact projectPath, or configure --project, "
+                + "or close the unrelated TIA Portal instance."
+        );
 
-    private static string FormatProcessCandidates(IReadOnlyList<TiaPortalProcessCandidate> candidates)
-        => string.Join(
+    private static string FormatProcessCandidates(
+        IReadOnlyList<TiaPortalProcessCandidate> candidates
+    ) =>
+        string.Join(
             "; ",
             candidates
                 .OrderBy(candidate => candidate.Id)
                 .ThenBy(candidate => candidate.ProjectPath, StringComparer.OrdinalIgnoreCase)
-                .Select(candidate => $"PID {candidate.Id} project='{candidate.ProjectPath ?? "(none)"}'"));
+                .Select(candidate =>
+                    $"PID {candidate.Id} project='{candidate.ProjectPath ?? "(none)"}'"
+                )
+        );
 
-    private static string FormatProjectCandidates(IReadOnlyList<string?> paths)
-        => string.Join(
+    private static string FormatProjectCandidates(IReadOnlyList<string?> paths) =>
+        string.Join(
             "; ",
-            paths.Select((path, index) => $"index {index} path='{path ?? "(unknown)"}'"));
+            paths.Select((path, index) => $"index {index} path='{path ?? "(unknown)"}'")
+        );
 
     private static bool PathsEqual(string? left, string? right)
     {

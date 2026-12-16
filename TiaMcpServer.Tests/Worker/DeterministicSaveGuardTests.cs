@@ -14,35 +14,51 @@ namespace TiaMcpServer.Tests.Worker;
 /// </summary>
 public class DeterministicSaveGuardTests
 {
-    private static readonly Regex ParameterlessSave = new(@"(?<!LocalSession)\.Save\(\s*\)", RegexOptions.Compiled);
+    private static readonly Regex ParameterlessSave = new(
+        @"(?<!LocalSession)\.Save\(\s*\)",
+        RegexOptions.Compiled
+    );
 
     [Theory]
     [InlineData("project.Save();", true)]
     [InlineData("((UserGlobalLibrary)library).Save( );", true)]
     [InlineData("project.Save(ProjectSaveMode.None);", false)]
     [InlineData("local.LocalSession.Save();", false)]
-    public void GuardRecognizesParameterlessSaves(string line, bool flagged)
-        => Assert.Equal(flagged, ParameterlessSave.IsMatch(line));
+    public void GuardRecognizesParameterlessSaves(string line, bool flagged) =>
+        Assert.Equal(flagged, ParameterlessSave.IsMatch(line));
 
     [Fact]
     public void WorkerSavesProjectsAndLibrariesWithAnExplicitMode()
     {
         var offenders = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(RepositoryFiles.Path("TiaMcpServer.OpennessWorker"), "*.cs", SearchOption.AllDirectories))
+        foreach (
+            var file in Directory.EnumerateFiles(
+                RepositoryFiles.Path("TiaMcpServer.OpennessWorker"),
+                "*.cs",
+                SearchOption.AllDirectories
+            )
+        )
         {
             var relative = Path.GetRelativePath(RepositoryFiles.Root, file);
-            if (relative.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj")) continue;
+            if (relative.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
+                continue;
 
             var lines = File.ReadAllLines(file);
             for (var index = 0; index < lines.Length; index++)
             {
-                if (!lines[index].TrimStart().StartsWith("//", StringComparison.Ordinal) && ParameterlessSave.IsMatch(lines[index]))
+                if (
+                    !lines[index].TrimStart().StartsWith("//", StringComparison.Ordinal)
+                    && ParameterlessSave.IsMatch(lines[index])
+                )
                     offenders.Add($"{relative}:{index + 1}: {lines[index].Trim()}");
             }
         }
 
-        Assert.True(offenders.Count == 0,
-            "Save projects and global libraries with Save(ProjectSaveMode.None):\n" + string.Join("\n", offenders));
+        Assert.True(
+            offenders.Count == 0,
+            "Save projects and global libraries with Save(ProjectSaveMode.None):\n"
+                + string.Join("\n", offenders)
+        );
     }
 
     /// <summary>
@@ -53,25 +69,38 @@ public class DeterministicSaveGuardTests
     public void SaveAsNewVersionAppearsOnlyBehindTheExplicitOptIn()
     {
         var uses = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(RepositoryFiles.Path("TiaMcpServer.OpennessWorker"), "*.cs", SearchOption.AllDirectories))
+        foreach (
+            var file in Directory.EnumerateFiles(
+                RepositoryFiles.Path("TiaMcpServer.OpennessWorker"),
+                "*.cs",
+                SearchOption.AllDirectories
+            )
+        )
         {
             var relative = Path.GetRelativePath(RepositoryFiles.Root, file);
-            if (relative.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj")) continue;
+            if (relative.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
+                continue;
             var lines = File.ReadAllLines(file);
             for (var index = 0; index < lines.Length; index++)
             {
-                if (!lines[index].TrimStart().StartsWith("//", StringComparison.Ordinal)
+                if (
+                    !lines[index].TrimStart().StartsWith("//", StringComparison.Ordinal)
                     && !lines[index].TrimStart().StartsWith("///", StringComparison.Ordinal)
-                    && lines[index].Contains("ProjectSaveMode.SaveAsNewVersion", StringComparison.Ordinal))
+                    && lines[index]
+                        .Contains("ProjectSaveMode.SaveAsNewVersion", StringComparison.Ordinal)
+                )
                     uses.Add($"{Path.GetFileName(file)}: {lines[index].Trim()}");
             }
         }
 
         uses.Sort(StringComparer.Ordinal);
-        Assert.Equal(new[]
-        {
-            "LibraryWriter.cs: user.Save(item.SaveAsNewVersion == true ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None);",
-            "ProjectLifecycleService.cs: project.Save(saveAsNewVersion ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None);",
-        }, uses);
+        Assert.Equal(
+            new[]
+            {
+                "LibraryWriter.cs: user.Save(item.SaveAsNewVersion == true ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None);",
+                "ProjectLifecycleService.cs: project.Save(saveAsNewVersion ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None);",
+            },
+            uses
+        );
     }
 }

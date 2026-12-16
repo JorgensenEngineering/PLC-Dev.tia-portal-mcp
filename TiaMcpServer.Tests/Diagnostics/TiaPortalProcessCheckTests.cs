@@ -16,7 +16,8 @@ public class TiaPortalProcessCheckTests
             processes,
             appInfo,
             McpAccessMode.ReadOnly,
-            hasConfiguredProjectBinding: false);
+            hasConfiguredProjectBinding: false
+        );
 
         var result = check.Run();
 
@@ -32,15 +33,16 @@ public class TiaPortalProcessCheckTests
             Processes = new()
             {
                 new("Siemens.Automation.Portal.exe", 1234),
-                new("notepad.exe", 5678)
-            }
+                new("notepad.exe", 5678),
+            },
         };
         var appInfo = new FakeApplicationInfoService { IsWindows = true };
         var check = new TiaPortalProcessCheck(
             processes,
             appInfo,
             McpAccessMode.ReadOnly,
-            hasConfiguredProjectBinding: false);
+            hasConfiguredProjectBinding: false
+        );
 
         var result = check.Run();
 
@@ -57,15 +59,16 @@ public class TiaPortalProcessCheckTests
             {
                 new("Siemens.Automation.Portal.exe", 100),
                 new("TIA.Portal.Startcenter.exe", 200),
-                new("Siemens.Simulation.Portal.exe", 300)
-            }
+                new("Siemens.Simulation.Portal.exe", 300),
+            },
         };
         var appInfo = new FakeApplicationInfoService { IsWindows = true };
         var check = new TiaPortalProcessCheck(
             processes,
             appInfo,
             McpAccessMode.ReadOnly,
-            hasConfiguredProjectBinding: false);
+            hasConfiguredProjectBinding: false
+        );
 
         var result = check.Run();
 
@@ -84,26 +87,37 @@ public class TiaPortalProcessCheckTests
             Processes = new()
             {
                 new("Siemens.Automation.Portal.exe", 100),
-                new("TIA.Portal.Startcenter.exe", 200)
-            }
+                new("TIA.Portal.Startcenter.exe", 200),
+            },
         };
         var appInfo = new FakeApplicationInfoService { IsWindows = true };
         var check = new TiaPortalProcessCheck(
             processes,
             appInfo,
             mode,
-            hasConfiguredProjectBinding: false);
+            hasConfiguredProjectBinding: false
+        );
 
         var result = check.Run();
 
         Assert.Equal(DiagnosticStatus.Warning, result.Status);
-        Assert.Contains(McpAccessModeNames.ToName(mode), result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            McpAccessModeNames.ToName(mode),
+            result.Message,
+            StringComparison.OrdinalIgnoreCase
+        );
         Assert.Equal(McpAccessModeNames.ToName(mode), result.Evidence!["accessMode"]);
-        Assert.Contains("no explicit project binding", result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "no explicit project binding",
+            result.Message,
+            StringComparison.OrdinalIgnoreCase
+        );
         Assert.Contains("bind_project", result.Remediation);
         Assert.Contains("--project", result.Remediation);
-        Assert.True(result.Remediation!.IndexOf("bind_project", StringComparison.Ordinal)
-            < result.Remediation.IndexOf("--project", StringComparison.Ordinal));
+        Assert.True(
+            result.Remediation!.IndexOf("bind_project", StringComparison.Ordinal)
+                < result.Remediation.IndexOf("--project", StringComparison.Ordinal)
+        );
     }
 
     [Fact]
@@ -114,15 +128,16 @@ public class TiaPortalProcessCheckTests
             Processes = new()
             {
                 new("Siemens.Automation.Portal.exe", 100),
-                new("TIA.Portal.Startcenter.exe", 200)
-            }
+                new("TIA.Portal.Startcenter.exe", 200),
+            },
         };
         var appInfo = new FakeApplicationInfoService { IsWindows = true };
         var check = new TiaPortalProcessCheck(
             processes,
             appInfo,
             McpAccessMode.ReadWrite,
-            hasConfiguredProjectBinding: true);
+            hasConfiguredProjectBinding: true
+        );
 
         var result = check.Run();
 
@@ -135,14 +150,15 @@ public class TiaPortalProcessCheckTests
     {
         var processes = new FakeProcessEnumerationService
         {
-            Processes = new() { new("notepad.exe", 1234) }
+            Processes = new() { new("notepad.exe", 1234) },
         };
         var appInfo = new FakeApplicationInfoService { IsWindows = true };
         var check = new TiaPortalProcessCheck(
             processes,
             appInfo,
             McpAccessMode.ReadOnly,
-            hasConfiguredProjectBinding: false);
+            hasConfiguredProjectBinding: false
+        );
 
         var result = check.Run();
 
@@ -155,14 +171,15 @@ public class TiaPortalProcessCheckTests
     {
         var processes = new FakeProcessEnumerationService
         {
-            Processes = new() { new("siemens.automation.portal.exe", 1234) }
+            Processes = new() { new("siemens.automation.portal.exe", 1234) },
         };
         var appInfo = new FakeApplicationInfoService { IsWindows = true };
         var check = new TiaPortalProcessCheck(
             processes,
             appInfo,
             McpAccessMode.ReadOnly,
-            hasConfiguredProjectBinding: false);
+            hasConfiguredProjectBinding: false
+        );
 
         var result = check.Run();
 
@@ -181,14 +198,23 @@ public class TiaPortalProcessVersionTests
             processes.ExecutablePaths[id] = path;
         }
 
-        return new TiaPortalProcessCheck(processes, new FakeApplicationInfoService { IsWindows = true },
-            McpAccessMode.ReadOnly, hasConfiguredProjectBinding: false).Run();
+        return new TiaPortalProcessCheck(
+            processes,
+            new FakeApplicationInfoService { IsWindows = true },
+            McpAccessMode.ReadOnly,
+            hasConfiguredProjectBinding: false
+        ).Run();
     }
 
     [Fact]
     public void OnlyAnotherPortalVersion_ReturnsWarningNamingTheTarget()
     {
-        var result = Run((10, @"C:\Program Files\Siemens\Automation\Portal V21\bin\Siemens.Automation.Portal.exe"));
+        var result = Run(
+            (
+                10,
+                @"C:\Program Files\Siemens\Automation\Portal V21\bin\Siemens.Automation.Portal.exe"
+            )
+        );
 
         Assert.Equal(DiagnosticStatus.Warning, result.Status);
         Assert.Contains("another version", result.Message);
@@ -199,7 +225,12 @@ public class TiaPortalProcessVersionTests
     [Fact]
     public void TargetPortalVersion_ReturnsPassed()
     {
-        var result = Run((11, @"C:\Program Files\Siemens\Automation\Portal V21.1\bin\Siemens.Automation.Portal.exe"));
+        var result = Run(
+            (
+                11,
+                @"C:\Program Files\Siemens\Automation\Portal V21.1\bin\Siemens.Automation.Portal.exe"
+            )
+        );
 
         Assert.Equal(DiagnosticStatus.Passed, result.Status);
         Assert.Equal("V21.1", result.Evidence!["process[0].portalVersion"]);
@@ -209,8 +240,15 @@ public class TiaPortalProcessVersionTests
     public void MixedVersions_AreNotTreatedAsOnlyAnotherVersion()
     {
         var result = Run(
-            (12, @"C:\Program Files\Siemens\Automation\Portal V21\bin\Siemens.Automation.Portal.exe"),
-            (13, @"C:\Program Files\Siemens\Automation\Portal V21.1\bin\Siemens.Automation.Portal.exe"));
+            (
+                12,
+                @"C:\Program Files\Siemens\Automation\Portal V21\bin\Siemens.Automation.Portal.exe"
+            ),
+            (
+                13,
+                @"C:\Program Files\Siemens\Automation\Portal V21.1\bin\Siemens.Automation.Portal.exe"
+            )
+        );
 
         Assert.DoesNotContain("another version", result.Message);
     }

@@ -39,12 +39,31 @@ public static class InstallCommand
           8  Unsupported option combination.
         """;
 
-    public static Task<int> RunAsync(string[] args)
-        => RunAsync(args, new NativeProcessRunner(), Console.Out, Console.Error,
-            ExecutableResolver.ResolveServerExecutable, ExecutableResolver.ResolveClientExecutable, ClaudeCodeSkill.DefaultSkillsRoot());
+    public static Task<int> RunAsync(string[] args) =>
+        RunAsync(
+            args,
+            new NativeProcessRunner(),
+            Console.Out,
+            Console.Error,
+            ExecutableResolver.ResolveServerExecutable,
+            ExecutableResolver.ResolveClientExecutable,
+            ClaudeCodeSkill.DefaultSkillsRoot()
+        );
 
-    internal static Task<int> RunAsync(string[] args, INativeProcessRunner runner, TextWriter output, TextWriter error)
-        => RunAsync(args, runner, output, error, ExecutableResolver.ResolveServerExecutable, ExecutableResolver.ResolveClientExecutable);
+    internal static Task<int> RunAsync(
+        string[] args,
+        INativeProcessRunner runner,
+        TextWriter output,
+        TextWriter error
+    ) =>
+        RunAsync(
+            args,
+            runner,
+            output,
+            error,
+            ExecutableResolver.ResolveServerExecutable,
+            ExecutableResolver.ResolveClientExecutable
+        );
 
     /// <param name="claudeSkillsRoot">
     /// Claude Code's skills folder for the tia-portal-mcp skill; null skips the skill, so tests never write
@@ -57,16 +76,17 @@ public static class InstallCommand
         TextWriter error,
         Func<string?, string?> resolveServerExe,
         Func<string, ExecutableResolutionResult> resolveClientExe,
-        string? claudeSkillsRoot = null)
+        string? claudeSkillsRoot = null
+    )
     {
         var options = InstallCliParser.Parse(args);
 
         // Handle --help
         if (options.Help)
         {
-            output.WriteLine(options.Json
-                ? JsonSerializer.Serialize(new { usage = UsageText })
-                : UsageText);
+            output.WriteLine(
+                options.Json ? JsonSerializer.Serialize(new { usage = UsageText }) : UsageText
+            );
             return 0;
         }
 
@@ -75,11 +95,9 @@ public static class InstallCommand
         {
             if (options.Json)
             {
-                output.WriteLine(JsonSerializer.Serialize(new
-                {
-                    success = false,
-                    error = options.ParseError
-                }));
+                output.WriteLine(
+                    JsonSerializer.Serialize(new { success = false, error = options.ParseError })
+                );
             }
             else
             {
@@ -97,17 +115,22 @@ public static class InstallCommand
         var serverExePath = resolveServerExe(options.ServerPath);
         if (serverExePath is null)
         {
-            var msg = "tia-mcp executable not found. Install this fork's tool from a source checkout with "
+            var msg =
+                "tia-mcp executable not found. Install this fork's tool from a source checkout with "
                 + "scripts/install-local-tool.ps1 (package JorgensenEngineering.TiaMcpServer); nuget.org's TiaMcpServer is the upstream V21 build.";
             if (options.Json)
             {
-                output.WriteLine(JsonSerializer.Serialize(new
-                {
-                    success = false,
-                    client = client.ToString(),
-                    errorCode = "tia_mcp_executable_not_found",
-                    message = msg
-                }));
+                output.WriteLine(
+                    JsonSerializer.Serialize(
+                        new
+                        {
+                            success = false,
+                            client = client.ToString(),
+                            errorCode = "tia_mcp_executable_not_found",
+                            message = msg,
+                        }
+                    )
+                );
             }
             else
             {
@@ -126,7 +149,8 @@ public static class InstallCommand
         }
 
         var spec = new McpLaunchSpec(options.ServerName, serverExePath, launchArgs);
-        var skillsRoot = client == ClientKind.ClaudeCode && !options.SkipSkill ? claudeSkillsRoot : null;
+        var skillsRoot =
+            client == ClientKind.ClaudeCode && !options.SkipSkill ? claudeSkillsRoot : null;
 
         // Detect and resolve client executable
         var detection = await installer.DetectAsync(resolveClientExe, CancellationToken.None);
@@ -134,14 +158,18 @@ public static class InstallCommand
         {
             if (options.Json)
             {
-                output.WriteLine(JsonSerializer.Serialize(new
-                {
-                    success = false,
-                    client = client.ToString(),
-                    clientCommand = GetClientCommand(client),
-                    errorCode = "client_not_found",
-                    message = detection.Error
-                }));
+                output.WriteLine(
+                    JsonSerializer.Serialize(
+                        new
+                        {
+                            success = false,
+                            client = client.ToString(),
+                            clientCommand = GetClientCommand(client),
+                            errorCode = "client_not_found",
+                            message = detection.Error,
+                        }
+                    )
+                );
             }
             else
             {
@@ -154,11 +182,14 @@ public static class InstallCommand
         // Build install command and resolve its executable
         var installCommand = installer.BuildInstallCommand(options, spec, resolveClientExe);
         var installExeResolution = ResolveInstallExecutable(
-            installCommand.Executable, detection, resolveClientExe);
+            installCommand.Executable,
+            detection,
+            resolveClientExe
+        );
         installCommand = installCommand with
         {
             ResolvedPath = installExeResolution.ResolvedPath,
-            Kind = installExeResolution.Kind
+            Kind = installExeResolution.Kind,
         };
 
         // Build verification command and patch with detected executable
@@ -168,7 +199,7 @@ public static class InstallCommand
             verifyCommand = verifyCommand with
             {
                 ResolvedPath = detection.ExecutablePath,
-                Kind = detection.Kind
+                Kind = detection.Kind,
             };
         }
 
@@ -177,18 +208,24 @@ public static class InstallCommand
         {
             if (options.Json)
             {
-                output.WriteLine(JsonSerializer.Serialize(new
-                {
-                    dryRun = true,
-                    client = client.ToString(),
-                    clientCommand = GetClientCommand(client),
-                    resolvedClientPath = detection.ExecutablePath,
-                    clientExecutableKind = FormatKind(detection.Kind),
-                    serverPath = spec.ExecutablePath,
-                    nativeCommand = FormatCommand(installCommand),
-                    interactive = installCommand.Interactive,
-                    skillPath = skillsRoot is null ? null : ClaudeCodeSkill.SkillPath(skillsRoot)
-                }));
+                output.WriteLine(
+                    JsonSerializer.Serialize(
+                        new
+                        {
+                            dryRun = true,
+                            client = client.ToString(),
+                            clientCommand = GetClientCommand(client),
+                            resolvedClientPath = detection.ExecutablePath,
+                            clientExecutableKind = FormatKind(detection.Kind),
+                            serverPath = spec.ExecutablePath,
+                            nativeCommand = FormatCommand(installCommand),
+                            interactive = installCommand.Interactive,
+                            skillPath = skillsRoot is null
+                                ? null
+                                : ClaudeCodeSkill.SkillPath(skillsRoot),
+                        }
+                    )
+                );
             }
             else
             {
@@ -200,10 +237,12 @@ public static class InstallCommand
 
                 if (installCommand.Kind != ExecutableKind.Native)
                 {
-                    var cmdExe = Environment.GetEnvironmentVariable("COMSPEC")
+                    var cmdExe =
+                        Environment.GetEnvironmentVariable("COMSPEC")
                         ?? Path.Combine(
                             Environment.GetFolderPath(Environment.SpecialFolder.System),
-                            "cmd.exe");
+                            "cmd.exe"
+                        );
                     output.WriteLine();
                     output.WriteLine("Execution method:");
                     output.WriteLine($"  {Path.GetFileName(cmdExe)} /d /s /c");
@@ -245,26 +284,34 @@ public static class InstallCommand
         {
             if (options.Json)
             {
-                output.WriteLine(JsonSerializer.Serialize(new
-                {
-                    success = false,
-                    client = client.ToString(),
-                    clientCommand = GetClientCommand(client),
-                    resolvedClientPath = detection.ExecutablePath,
-                    clientExecutableKind = FormatKind(detection.Kind),
-                    errorCode = "client_command_failed",
-                    serverName = spec.ServerName,
-                    accessMode = options.AccessMode,
-                    serverPath = spec.ExecutablePath,
-                    interactive = installCommand.Interactive,
-                    installCommand = FormatCommand(installCommand),
-                    installExitCode = installResult.ExitCode,
-                    error = string.IsNullOrWhiteSpace(installResult.Stderr) ? installResult.Stdout : installResult.Stderr
-                }));
+                output.WriteLine(
+                    JsonSerializer.Serialize(
+                        new
+                        {
+                            success = false,
+                            client = client.ToString(),
+                            clientCommand = GetClientCommand(client),
+                            resolvedClientPath = detection.ExecutablePath,
+                            clientExecutableKind = FormatKind(detection.Kind),
+                            errorCode = "client_command_failed",
+                            serverName = spec.ServerName,
+                            accessMode = options.AccessMode,
+                            serverPath = spec.ExecutablePath,
+                            interactive = installCommand.Interactive,
+                            installCommand = FormatCommand(installCommand),
+                            installExitCode = installResult.ExitCode,
+                            error = string.IsNullOrWhiteSpace(installResult.Stderr)
+                                ? installResult.Stdout
+                                : installResult.Stderr,
+                        }
+                    )
+                );
             }
             else
             {
-                error.WriteLine($"error: Install command failed (exit code {installResult.ExitCode})");
+                error.WriteLine(
+                    $"error: Install command failed (exit code {installResult.ExitCode})"
+                );
 
                 if (!string.IsNullOrWhiteSpace(installResult.Stderr))
                 {
@@ -299,26 +346,39 @@ public static class InstallCommand
         // Output success
         if (options.Json)
         {
-            output.WriteLine(JsonSerializer.Serialize(new
-            {
-                success = true,
-                client = client.ToString(),
-                clientCommand = GetClientCommand(client),
-                resolvedClientPath = detection.ExecutablePath,
-                clientExecutableKind = FormatKind(detection.Kind),
-                serverName = spec.ServerName,
-                accessMode = options.AccessMode,
-                serverPath = spec.ExecutablePath,
-                interactive = installCommand.Interactive,
-                installCommand = FormatCommand(installCommand),
-                installExitCode = installResult.ExitCode,
-                verificationExitCode = verificationExitCode,
-                skill = skill is null ? null : new { path = skill.Path, status = skill.Status, message = skill.Message }
-            }));
+            output.WriteLine(
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        success = true,
+                        client = client.ToString(),
+                        clientCommand = GetClientCommand(client),
+                        resolvedClientPath = detection.ExecutablePath,
+                        clientExecutableKind = FormatKind(detection.Kind),
+                        serverName = spec.ServerName,
+                        accessMode = options.AccessMode,
+                        serverPath = spec.ExecutablePath,
+                        interactive = installCommand.Interactive,
+                        installCommand = FormatCommand(installCommand),
+                        installExitCode = installResult.ExitCode,
+                        verificationExitCode = verificationExitCode,
+                        skill = skill is null
+                            ? null
+                            : new
+                            {
+                                path = skill.Path,
+                                status = skill.Status,
+                                message = skill.Message,
+                            },
+                    }
+                )
+            );
         }
         else
         {
-            output.WriteLine($"Successfully registered '{spec.ServerName}' with {FormatClientName(client)}.");
+            output.WriteLine(
+                $"Successfully registered '{spec.ServerName}' with {FormatClientName(client)}."
+            );
             output.WriteLine($"  Server path: {spec.ExecutablePath}");
             output.WriteLine($"  Access mode: {options.AccessMode}");
             if (!string.IsNullOrWhiteSpace(options.TiaProject))
@@ -328,9 +388,11 @@ public static class InstallCommand
 
             if (verificationExitCode is not null)
             {
-                output.WriteLine(verificationExitCode == 0
-                    ? "  Verification: passed"
-                    : $"  Verification: failed (exit code {verificationExitCode})");
+                output.WriteLine(
+                    verificationExitCode == 0
+                        ? "  Verification: passed"
+                        : $"  Verification: failed (exit code {verificationExitCode})"
+                );
             }
 
             if (skill is not null)
@@ -351,12 +413,17 @@ public static class InstallCommand
         var result = new List<string>();
 
         // Show what will actually be executed
-        if (command.Kind == ExecutableKind.CommandScript || command.Kind == ExecutableKind.BatchScript)
+        if (
+            command.Kind == ExecutableKind.CommandScript
+            || command.Kind == ExecutableKind.BatchScript
+        )
         {
-            var cmdExe = Environment.GetEnvironmentVariable("COMSPEC")
+            var cmdExe =
+                Environment.GetEnvironmentVariable("COMSPEC")
                 ?? Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.System),
-                    "cmd.exe");
+                    "cmd.exe"
+                );
             result.Add(Path.GetFileName(cmdExe));
             result.Add("/d");
             result.Add("/s");
@@ -371,18 +438,30 @@ public static class InstallCommand
     private static ExecutableResolutionResult ResolveInstallExecutable(
         string installExeName,
         ClientDetectionResult detection,
-        Func<string, ExecutableResolutionResult> resolveClientExe)
+        Func<string, ExecutableResolutionResult> resolveClientExe
+    )
     {
         // If the install command uses the same executable as detected, reuse the detection result
-        if (string.Equals(installExeName, detection.ExecutablePath, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(installExeName, Path.GetFileNameWithoutExtension(detection.ExecutablePath), StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(
+                installExeName,
+                detection.ExecutablePath,
+                StringComparison.OrdinalIgnoreCase
+            )
+            || string.Equals(
+                installExeName,
+                Path.GetFileNameWithoutExtension(detection.ExecutablePath),
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
             return new ExecutableResolutionResult(
                 detection.Found,
                 installExeName,
                 detection.ExecutablePath,
                 detection.Kind,
-                detection.Error);
+                detection.Error
+            );
         }
 
         return resolveClientExe(installExeName);
@@ -392,7 +471,8 @@ public static class InstallCommand
         TextWriter output,
         ClientKind client,
         McpLaunchSpec spec,
-        InstallOptions options)
+        InstallOptions options
+    )
     {
         output.WriteLine("Interactive mode: follow the prompts below.");
         output.WriteLine();
@@ -404,7 +484,9 @@ public static class InstallCommand
             case ClientKind.MiMoCode:
                 output.WriteLine($"  Server name:     {spec.ServerName}");
                 output.WriteLine($"  Server command:  {spec.ExecutablePath}");
-                output.WriteLine($"  Server args:     {string.Join(" ", spec.Arguments.Select(QuoteIfSpaced))}");
+                output.WriteLine(
+                    $"  Server args:     {string.Join(" ", spec.Arguments.Select(QuoteIfSpaced))}"
+                );
                 output.WriteLine($"  Transport type:  stdio");
                 break;
             default:
@@ -416,29 +498,32 @@ public static class InstallCommand
     private static string QuoteIfSpaced(string argument) =>
         argument.Any(char.IsWhiteSpace) ? $"\"{argument}\"" : argument;
 
-    private static string FormatClientName(ClientKind client) => client switch
-    {
-        ClientKind.ClaudeCode => "Claude Code",
-        ClientKind.Codex => "Codex",
-        ClientKind.OpenCode => "OpenCode",
-        ClientKind.MiMoCode => "MiMoCode",
-        _ => client.ToString()
-    };
+    private static string FormatClientName(ClientKind client) =>
+        client switch
+        {
+            ClientKind.ClaudeCode => "Claude Code",
+            ClientKind.Codex => "Codex",
+            ClientKind.OpenCode => "OpenCode",
+            ClientKind.MiMoCode => "MiMoCode",
+            _ => client.ToString(),
+        };
 
-    private static string GetClientCommand(ClientKind client) => client switch
-    {
-        ClientKind.ClaudeCode => "claude",
-        ClientKind.Codex => "codex",
-        ClientKind.OpenCode => "opencode",
-        ClientKind.MiMoCode => "mimo",
-        _ => client.ToString().ToLowerInvariant()
-    };
+    private static string GetClientCommand(ClientKind client) =>
+        client switch
+        {
+            ClientKind.ClaudeCode => "claude",
+            ClientKind.Codex => "codex",
+            ClientKind.OpenCode => "opencode",
+            ClientKind.MiMoCode => "mimo",
+            _ => client.ToString().ToLowerInvariant(),
+        };
 
-    private static string FormatKind(ExecutableKind kind) => kind switch
-    {
-        ExecutableKind.Native => "native",
-        ExecutableKind.CommandScript => "command_script",
-        ExecutableKind.BatchScript => "batch_script",
-        _ => kind.ToString().ToLowerInvariant()
-    };
+    private static string FormatKind(ExecutableKind kind) =>
+        kind switch
+        {
+            ExecutableKind.Native => "native",
+            ExecutableKind.CommandScript => "command_script",
+            ExecutableKind.BatchScript => "batch_script",
+            _ => kind.ToString().ToLowerInvariant(),
+        };
 }
