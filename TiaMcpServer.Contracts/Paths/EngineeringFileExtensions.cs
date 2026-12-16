@@ -102,7 +102,10 @@ public static class EngineeringFileExtensions
 
     /// <summary>The extension of <paramref name="stem"/>'s family member for <paramref name="minor"/>: <c>.ap21</c>, <c>.ap21_1</c>, …</summary>
     public static string Extension(string stem, int minor) =>
-        "." + stem + Major + (minor == 0 ? string.Empty : "_" + minor.ToString(CultureInfo.InvariantCulture));
+        "."
+        + stem
+        + Major
+        + (minor == 0 ? string.Empty : "_" + minor.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>
     /// True when <paramref name="path"/> ends with a member of <paramref name="stem"/>'s family; <paramref name="minor"/>
@@ -128,7 +131,8 @@ public static class EngineeringFileExtensions
     public static string CurrentProjectExtension => Extension(ProjectStem, CurrentMinor);
 
     /// <summary>The global-library extension of <see cref="CurrentMinor"/> (<c>.al21_1</c> on V21.1).</summary>
-    public static string CurrentGlobalLibraryExtension => Extension(GlobalLibraryStem, CurrentMinor);
+    public static string CurrentGlobalLibraryExtension =>
+        Extension(GlobalLibraryStem, CurrentMinor);
 
     /// <summary>A standalone project file (<c>.ap21_1</c> or <c>.ap21</c>).</summary>
     public static bool IsProject(string? path) => TryGetMinor(path, ProjectStem, out _);
@@ -254,7 +258,11 @@ public static class EngineeringFileExtensions
     /// combinations are unverified), so that form is appended or substituted. A current source keeps any family
     /// member the name already ends with.
     /// </summary>
-    public static string EnsureProjectArchiveExtension(string name, int sourceMinor, int currentMinor)
+    public static string EnsureProjectArchiveExtension(
+        string name,
+        int sourceMinor,
+        int currentMinor
+    )
     {
         var hasArchiveExtension = TryGetMinor(name, ProjectArchiveStem, out _);
         if (sourceMinor >= currentMinor)

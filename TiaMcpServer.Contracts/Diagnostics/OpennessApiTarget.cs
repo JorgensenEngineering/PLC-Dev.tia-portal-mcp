@@ -70,7 +70,10 @@ public static class OpennessApiTarget
     public static int? InstallationMinor(string? installationKey)
     {
         var prefix = EngineeringFileExtensions.Major.ToString(CultureInfo.InvariantCulture) + ".";
-        if (installationKey is null || !installationKey.StartsWith(prefix, StringComparison.Ordinal))
+        if (
+            installationKey is null
+            || !installationKey.StartsWith(prefix, StringComparison.Ordinal)
+        )
             return null;
         var text = installationKey.Substring(prefix.Length);
         if (text.Length is 0 or > 3 || text.Any(c => c < '0' || c > '9'))
@@ -80,7 +83,9 @@ public static class OpennessApiTarget
     }
 
     /// <summary>The installation keys that can serve this API, newest first.</summary>
-    public static IReadOnlyList<string> OrderInstallationKeys(IEnumerable<string?> installationKeys) =>
+    public static IReadOnlyList<string> OrderInstallationKeys(
+        IEnumerable<string?> installationKeys
+    ) =>
         installationKeys
             .Where(key => InstallationMinor(key) is not null)
             .Select(key => key!)
@@ -103,9 +108,18 @@ public static class OpennessApiTarget
         var framework = apiDirectory!.Trim().Trim('"').TrimEnd('\\', '/');
         var version = WindowsPath.GetDirectoryName(framework);
         var publicApi = WindowsPath.GetDirectoryName(version);
-        return publicApi is not null
-            && string.Equals(WindowsPath.GetFileName(framework), "net48", StringComparison.OrdinalIgnoreCase)
-            && string.Equals(WindowsPath.GetFileName(publicApi), "PublicAPI", StringComparison.OrdinalIgnoreCase)
+        return
+            publicApi is not null
+            && string.Equals(
+                WindowsPath.GetFileName(framework),
+                "net48",
+                StringComparison.OrdinalIgnoreCase
+            )
+            && string.Equals(
+                WindowsPath.GetFileName(publicApi),
+                "PublicAPI",
+                StringComparison.OrdinalIgnoreCase
+            )
             ? WindowsPath.GetDirectoryName(publicApi)
             : null;
     }
@@ -134,7 +148,9 @@ public static class OpennessApiTarget
         if (executablePath is null)
             return false;
         var root = installationRoot!.Replace('/', '\\').TrimEnd('\\') + "\\";
-        return executablePath.Replace('/', '\\').StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        return executablePath
+            .Replace('/', '\\')
+            .StartsWith(root, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>True when <paramref name="executablePath"/> lies inside a <see cref="InstallationFolderName"/> folder.</summary>

@@ -170,7 +170,8 @@ public static class TiaPortalInstallationLocator
         IFileSystemService fileSystem
     )
     {
-        var minor = Locate(env, registry, fileSystem).SelectedPortalMinor ?? OpennessApiTarget.TargetMinor;
+        var minor = Locate(env, registry, fileSystem).SelectedPortalMinor
+            ?? OpennessApiTarget.TargetMinor;
         EngineeringFileExtensions.UseCurrentMinor(minor);
         return minor;
     }
@@ -179,9 +180,11 @@ public static class TiaPortalInstallationLocator
     /// Every installed V21.x that lists the target API, newest first across both registry views, with the
     /// API folder its <see cref="OpennessApiTarget.OpennessRegistryValue"/> names.
     /// </summary>
-    private static List<(string InstallationKey, RegistryView View, string ApiDirectory)> RegistryInstallations(
-        IRegistryService registry
-    )
+    private static List<(
+        string InstallationKey,
+        RegistryView View,
+        string ApiDirectory
+    )> RegistryInstallations(IRegistryService registry)
     {
         var entries = new List<(string InstallationKey, RegistryView View, string ApiDirectory)>();
         foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
@@ -210,7 +213,9 @@ public static class TiaPortalInstallationLocator
 
         return entries
             .Select((entry, index) => (entry, index))
-            .OrderByDescending(item => OpennessApiTarget.InstallationMinor(item.entry.InstallationKey))
+            .OrderByDescending(item =>
+                OpennessApiTarget.InstallationMinor(item.entry.InstallationKey)
+            )
             .ThenBy(item => item.index)
             .Select(item => item.entry)
             .ToList();
@@ -219,7 +224,11 @@ public static class TiaPortalInstallationLocator
     /// <summary>The minor of the newest installation listing <paramref name="apiDirectory"/>; null when none does.</summary>
     private static int? MinorOf(
         string apiDirectory,
-        IEnumerable<(string InstallationKey, RegistryView View, string ApiDirectory)> registryEntries
+        IEnumerable<(
+            string InstallationKey,
+            RegistryView View,
+            string ApiDirectory
+        )> registryEntries
     )
     {
         foreach (var entry in registryEntries)
