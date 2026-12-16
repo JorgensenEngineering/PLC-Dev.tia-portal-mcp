@@ -341,18 +341,6 @@ neither cold-adoption identity nor engineering/exclusive mode.
 Distinguishing multiple sessions bound to the same server project remains future work;
 PR4's observed AMC paths and successful opens do not close this follow-up or Issue #65.
 
-## Open: totally-integrated-claude tia-portal-mcp skill migration
-
-Update the plugin's source `tia-portal-mcp` skill in a separately authorized plugin change to teach
-the current 9/20/20 tool counts (`plc_read` and `read_cross_references` replace the retired `execute_read_batch`;
-`plc_write` replaces `preview_write_batch`/`apply_write_batch`, with `content` plus
-`expectedContentHash` instead of `yamlContent`/`sourceContent` and no safety token; full adds no
-tools and PLC run/stop is gone), `bind_project` for already-open projects, no implicit opens, per-call
-read-write lifecycle confirmation, full policy confirmation, removed startup switch/agent
-confirmation arguments, audit v2, and binding-scoped tree cursors. Preserve the distinction between
-functional live evidence and human dialog observations. This repository task changes no installed
-plugin cache or user configuration.
-
 ## Open: PLC read and cross-reference follow-ups (PR A)
 
 Found while finishing [PR A](adr/0004-guarded-single-call-write-pipeline.md); none blocks it.
@@ -909,3 +897,13 @@ Obsolete subnet fence/forwarding assertions, the fake-worker confirmation fence 
 Multiuser selector case were removed. Qualification is offline because this removes a constant
 internal gate without changing native engineering calls.
 The frozen simplification review remains a historical record.
+
+## Completed: fork-owned tia-portal-mcp skill (2026-12-16)
+
+The `totally-integrated-claude` plugin's `tia-portal-mcp` skill (installed 4.5.0) still taught
+`execute_read_batch`, `preview_write_batch`/`apply_write_batch` and safety tokens, retired upstream on
+2026-10-05; the plugin's own repository removed that skill and its `tia-portal` server entry in 4.6.0
+instead of updating them. This fork now owns the agent guide: `skills/tia-portal-mcp/SKILL.md`, embedded in
+the host and installed by `tia-mcp install claude-code` into the user's Claude Code skills (only over a
+copy it wrote itself; `--no-skill` skips it). `TiaPortalMcpSkillTests` compares its mode table with the
+tools registered per access mode and keeps the retired names in its mapping table only.
