@@ -15,7 +15,8 @@ public class LifecycleOpenProjectExtensionTests
     [InlineData("Local.als21", true)]
     [InlineData("Local.amc21_1", false)]
     [InlineData("Line.zap21_1", false)]
-    [InlineData("Line.ap21_2", false)]
+    [InlineData("Line.ap21_2", true)]
+    [InlineData("Line.ap22", false)]
     public void OpenProject_AcceptsProjectAndLocalSessionFilesOfBothFamilies(
         string fileName,
         bool valid
