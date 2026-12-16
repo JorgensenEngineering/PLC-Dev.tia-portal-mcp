@@ -68,7 +68,10 @@ public class DeterministicSaveGuardTests
     [Fact]
     public void SaveAsNewVersionAppearsOnlyBehindTheExplicitOptIn()
     {
-        var uses = new List<string>();
+        // Whitespace-insensitive (SourcePins), so formatter line wrapping does not move the pins.
+        const string upgrade = "ProjectSaveMode.SaveAsNewVersion";
+        var uses = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        var sources = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (
             var file in Directory.EnumerateFiles(
                 RepositoryFiles.Path("TiaMcpServer.OpennessWorker"),
@@ -80,27 +83,33 @@ public class DeterministicSaveGuardTests
             var relative = Path.GetRelativePath(RepositoryFiles.Root, file);
             if (relative.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
                 continue;
-            var lines = File.ReadAllLines(file);
-            for (var index = 0; index < lines.Length; index++)
-            {
-                if (
-                    !lines[index].TrimStart().StartsWith("//", StringComparison.Ordinal)
-                    && !lines[index].TrimStart().StartsWith("///", StringComparison.Ordinal)
-                    && lines[index]
-                        .Contains("ProjectSaveMode.SaveAsNewVersion", StringComparison.Ordinal)
-                )
-                    uses.Add($"{Path.GetFileName(file)}: {lines[index].Trim()}");
-            }
+            var code = string.Join(
+                "\n",
+                File.ReadAllLines(file)
+                    .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal))
+            );
+            var count = SourcePins.Count(code, upgrade);
+            if (count == 0)
+                continue;
+            uses[Path.GetFileName(file)] = count;
+            sources[Path.GetFileName(file)] = code;
         }
 
-        uses.Sort(StringComparer.Ordinal);
         Assert.Equal(
-            new[]
+            new SortedDictionary<string, int>(StringComparer.Ordinal)
             {
-                "LibraryWriter.cs: user.Save(item.SaveAsNewVersion == true ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None);",
-                "ProjectLifecycleService.cs: project.Save(saveAsNewVersion ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None);",
+                ["LibraryWriter.cs"] = 1,
+                ["ProjectLifecycleService.cs"] = 1,
             },
             uses
+        );
+        SourcePins.Contains(
+            "user.Save(item.SaveAsNewVersion == true ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None);",
+            sources["LibraryWriter.cs"]
+        );
+        SourcePins.Contains(
+            "project.Save(saveAsNewVersion ? ProjectSaveMode.SaveAsNewVersion : ProjectSaveMode.None);",
+            sources["ProjectLifecycleService.cs"]
         );
     }
 }

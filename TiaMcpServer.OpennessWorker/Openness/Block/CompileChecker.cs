@@ -18,25 +18,39 @@ public static class CompileChecker
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    /// <param name="unitName">Compiles only this software unit (standard or safety) of the selected PLC; excludes <paramref name="blockPath"/>.</param>
+    public static CompileCheckReport Compile(
+        ProjectBase project,
+        string? plcName,
+        string? blockPath
+    )
+    {
+        var report = CompileCore(
+            project,
+            plcName,
+            blockPath,
+            owner: null,
+            observation: false,
+            out _,
+            out _
+        );
+        CompileReportProjection.BoundSerializedReport(report);
+        return report;
+    }
+
+    /// <summary>
+    /// Fork: <paramref name="unitName"/> compiles only that software unit (standard or safety) of the
+    /// selected PLC and excludes <paramref name="blockPath"/>; without it this is <see cref="Compile(ProjectBase, string?, string?)"/>.
+    /// </summary>
     public static CompileCheckReport Compile(
         ProjectBase project,
         string? plcName,
         string? blockPath,
-        string? unitName = null
+        string? unitName
     )
     {
-        var report = string.IsNullOrWhiteSpace(unitName)
-            ? CompileCore(
-                project,
-                plcName,
-                blockPath,
-                owner: null,
-                observation: false,
-                out _,
-                out _
-            )
-            : CompileUnit(project, plcName, blockPath, unitName!);
+        if (string.IsNullOrWhiteSpace(unitName))
+            return Compile(project, plcName, blockPath);
+        var report = CompileUnit(project, plcName, blockPath, unitName!);
         CompileReportProjection.BoundSerializedReport(report);
         return report;
     }

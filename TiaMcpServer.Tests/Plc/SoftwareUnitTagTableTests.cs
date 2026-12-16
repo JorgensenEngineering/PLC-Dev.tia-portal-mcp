@@ -363,12 +363,9 @@ public sealed class SoftwareUnitTagTableTests
         Assert.True(PlcOperationCatalog.ValidateRead(new[] { tag }).IsValid);
         Assert.Contains(
             "'unitName' is not valid for get_block_content",
-            PlcOperationCatalog.ValidateRead(new[] { block }).Error
+            PlcOperationCatalog.ValidateReadItem(block)
         );
-        Assert.Contains(
-            "'unitName' must be nonblank",
-            PlcOperationCatalog.ValidateRead(new[] { blank }).Error
-        );
+        Assert.Contains("'unitName' must be nonblank", PlcOperationCatalog.ValidateReadItem(blank));
     }
 
     private static PlcTagInventoryPlcInfo PreviewInventory() =>
