@@ -153,15 +153,13 @@ and `TiaMcpServer/OperationBatches/StructuredOperationBatch*.cs`
 
 ## Jorgensen Engineering fork
 
-This fork of `Czarnak/tia-portal-mcp` targets TIA Portal V21.1. Keep its changes minimal: prefer
-upstream's code and wording, and change upstream text only where V21.1 behavior needs it. Fork
-decisions are `docs/adr/fork/F-NNNN`, numbered apart from upstream's ADRs.
+This fork targets TIA Portal V21.1. Keep changes minimal: prefer upstream's code and wording; change
+upstream text only where V21.1 needs it. Fork decisions are `docs/adr/fork/F-NNNN`.
 
-- Branch from `develop` and open the PR against `develop`; only `develop` merges into `main`, and
-  release tags (`v21.1.x`) go on `main`. Pushes, PRs and releases go to `origin`
-  (`JorgensenEngineering/PLC-Dev.tia-portal-mcp`); `upstream` is fetch-only, so pass
-  `--repo JorgensenEngineering/PLC-Dev.tia-portal-mcp` to `gh`. Sync upstream by merging
-  `upstream/main` into a branch from `develop`.
+- Branch from `develop` and open PRs against it; only `develop` merges into `main`, where release
+  tags (`v21.1.x`) go. Everything goes to `origin`; `upstream` is fetch-only, so pass
+  `--repo JorgensenEngineering/PLC-Dev.tia-portal-mcp` to `gh`. Sync by merging `upstream/main` into a
+  branch from `develop`.
 - The worker builds and runs against the V21.1 Openness API (21.1.0.0) only, named once in
   `TiaMcpServer.Contracts.Diagnostics.OpennessApiTarget`; build with `TiaPortalOpennessDir`
   (`TiaPortalV21Dir` is ignored). (F-0001)
