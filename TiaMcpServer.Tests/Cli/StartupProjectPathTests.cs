@@ -14,6 +14,7 @@ public class StartupProjectPathTests
     [InlineData(@"C:\Projects\Line.AP21_1")]
     [InlineData(@"C:\Projects\Local.amc21_1")]
     [InlineData(@"\\server\share\Line.ap21_1")]
+    [InlineData(@"C:\Projects\Line.ap21_2")]
     public void Validate_AcceptsAbsoluteAp21OrAmc21(string path)
     {
         Assert.Null(ConfiguredProjectPath.Validate(path));
@@ -30,7 +31,7 @@ public class StartupProjectPathTests
     [InlineData(@"C:\Projects\Line")]
     [InlineData("Line.ap21_1")]
     [InlineData(@"C:\Projects\Line.als21_1")]
-    [InlineData(@"C:\Projects\Line.ap21_2")]
+    [InlineData(@"C:\Projects\Line.ap22")]
     [InlineData(@"C:\Projects\Line.zap21_1")]
     public void Validate_RejectsRelativeOrUnsupportedPath(string? path)
     {
