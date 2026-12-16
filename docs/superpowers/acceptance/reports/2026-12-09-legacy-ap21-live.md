@@ -4,7 +4,7 @@
 
 On 2026-12-09 the candidate was the M2 working tree on `feat/legacy-ap21` (on top of the probe
 commit `d766a13a`): `save_project` `saveAsNewVersion`, the V21-project guards, upgrade remediation,
-legacy archive naming and lifecycle contract `2.1` ([ADR-0031](../../../adr/0031-explicit-v21-project-upgrade.md)).
+legacy archive naming and lifecycle contract `2.1` ([F-0003](../../../adr/fork/F-0003-explicit-v21-project-upgrade.md)).
 The Debug build compiled against the installed V21.1 Openness API (`21.1.0.0`); the default suite
 (10,168) and the packaging suite (39) passed on it.
 

@@ -17,7 +17,8 @@ public sealed class ProjectBindingCheck : IDiagnosticCheck
         IEnvironmentVariableService env,
         IFileSystemService fileSystem,
         string? cliProjectPath,
-        McpAccessMode accessMode)
+        McpAccessMode accessMode
+    )
     {
         _env = env;
         _fileSystem = fileSystem;
@@ -39,7 +40,10 @@ public sealed class ProjectBindingCheck : IDiagnosticCheck
         var cliPath = string.IsNullOrWhiteSpace(_cliProjectPath) ? null : _cliProjectPath!.Trim();
         var envPathNormalized = string.IsNullOrWhiteSpace(envPath) ? null : envPath!.Trim();
         var configuredPath = cliPath ?? envPathNormalized;
-        var bindingSource = cliPath is not null ? ProjectArg : envPathNormalized is not null ? ProjectEnvVar : null;
+        var bindingSource =
+            cliPath is not null ? ProjectArg
+            : envPathNormalized is not null ? ProjectEnvVar
+            : null;
         evidence["bindingSource"] = bindingSource;
 
         if (configuredPath is null)
@@ -55,7 +59,8 @@ public sealed class ProjectBindingCheck : IDiagnosticCheck
                 DiagnosticStatus.Warning,
                 message,
                 $"Call bind_project with the intended already-open project's absolute projectPath, or set {ProjectArg} to its path, or set {ProjectEnvVar}.",
-                evidence);
+                evidence
+            );
         }
 
         if (!WindowsPath.IsPathFullyQualified(configuredPath))
@@ -66,7 +71,8 @@ public sealed class ProjectBindingCheck : IDiagnosticCheck
                 DiagnosticStatus.Failed,
                 $"Project binding configured via {bindingSource} is not an absolute path: {configuredPath}",
                 $"Use the absolute path of the intended TIA Portal project ({EngineeringFileExtensions.ProjectText}).",
-                evidence);
+                evidence
+            );
         }
 
         if (!EngineeringFileExtensions.IsProject(configuredPath))
@@ -77,7 +83,8 @@ public sealed class ProjectBindingCheck : IDiagnosticCheck
                 DiagnosticStatus.Failed,
                 $"Project binding configured via {bindingSource} is not a TIA Portal project file ({EngineeringFileExtensions.ProjectText}): {configuredPath}",
                 "Point the binding at the exact project file, not its containing directory or an archive.",
-                evidence);
+                evidence
+            );
         }
 
         string fullPath;
@@ -94,7 +101,8 @@ public sealed class ProjectBindingCheck : IDiagnosticCheck
                 DiagnosticStatus.Failed,
                 $"Project binding configured via {bindingSource} is not a valid local path: {configuredPath}",
                 "Correct the project path and rerun doctor.",
-                evidence);
+                evidence
+            );
         }
 
         evidence["normalizedProjectPath"] = fullPath;
@@ -110,7 +118,8 @@ public sealed class ProjectBindingCheck : IDiagnosticCheck
                 DiagnosticStatus.Failed,
                 $"Project binding configured via {bindingSource} does not exist: {fullPath}",
                 "Correct the path or restore the project file before starting the MCP server.",
-                evidence);
+                evidence
+            );
         }
 
         return new DiagnosticCheckResult(
@@ -120,13 +129,16 @@ public sealed class ProjectBindingCheck : IDiagnosticCheck
             $"Project binding configured via {bindingSource} points to an existing project file: {fullPath}. "
                 + "Doctor did not attach to TIA Portal or verify which process has it open.",
             "Before using project tools, call bind_project with this exact project's path after opening it in one TIA Portal process. A configured --project path can also be verified by the host.",
-            evidence);
+            evidence
+        );
     }
 
-    internal static bool HasConfiguredBinding(IEnvironmentVariableService env, string? cliProjectPath)
-        => !string.IsNullOrWhiteSpace(cliProjectPath) ||
-           !string.IsNullOrWhiteSpace(env.Get(ProjectEnvVar));
+    internal static bool HasConfiguredBinding(
+        IEnvironmentVariableService env,
+        string? cliProjectPath
+    ) =>
+        !string.IsNullOrWhiteSpace(cliProjectPath)
+        || !string.IsNullOrWhiteSpace(env.Get(ProjectEnvVar));
 
-    private static string ModeLabel(McpAccessMode mode)
-        => McpAccessModeNames.ToName(mode);
+    private static string ModeLabel(McpAccessMode mode) => McpAccessModeNames.ToName(mode);
 }

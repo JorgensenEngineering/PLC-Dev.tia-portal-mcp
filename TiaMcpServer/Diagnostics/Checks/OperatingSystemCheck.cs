@@ -1,4 +1,5 @@
 using TiaMcpServer.Contracts.Diagnostics;
+
 namespace TiaMcpServer.Diagnostics.Checks;
 
 public sealed class OperatingSystemCheck : IDiagnosticCheck
@@ -26,7 +27,8 @@ public sealed class OperatingSystemCheck : IDiagnosticCheck
                 DiagnosticStatus.Failed,
                 $"{_appInfo.OsName} is not supported. TIA Portal MCP requires Windows.",
                 $"Run on a Windows host with TIA Portal {OpennessApiTarget.PortalVersion} installed.",
-                evidence);
+                evidence
+            );
         }
 
         return new DiagnosticCheckResult(
@@ -35,6 +37,7 @@ public sealed class OperatingSystemCheck : IDiagnosticCheck
             DiagnosticStatus.Passed,
             $"{_appInfo.OsName} {_appInfo.OsVersion} {_appInfo.ProcessArchitecture}",
             null,
-            evidence);
+            evidence
+        );
     }
 }

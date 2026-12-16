@@ -20,14 +20,14 @@ public sealed class FileSystemService : IFileSystemService
         try
         {
             var info = FileVersionInfo.GetVersionInfo(path);
-            var version = !string.IsNullOrWhiteSpace(info.ProductVersion)
-                ? info.ProductVersion
-                : !string.IsNullOrWhiteSpace(info.FileVersion)
-                    ? info.FileVersion
-                    : null;
+            var version =
+                !string.IsNullOrWhiteSpace(info.ProductVersion) ? info.ProductVersion
+                : !string.IsNullOrWhiteSpace(info.FileVersion) ? info.FileVersion
+                : null;
             return version;
         }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or IOException)
+        catch (Exception ex)
+            when (ex is FileNotFoundException or DirectoryNotFoundException or IOException)
         {
             return null;
         }
@@ -37,9 +37,17 @@ public sealed class FileSystemService : IFileSystemService
     {
         try
         {
-            return File.Exists(path) ? System.Reflection.AssemblyName.GetAssemblyName(path).Version : null;
+            return File.Exists(path)
+                ? System.Reflection.AssemblyName.GetAssemblyName(path).Version
+                : null;
         }
-        catch (Exception ex) when (ex is IOException or BadImageFormatException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex)
+            when (ex
+                    is IOException
+                        or BadImageFormatException
+                        or UnauthorizedAccessException
+                        or ArgumentException
+            )
         {
             return null;
         }

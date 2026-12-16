@@ -5,7 +5,7 @@ archive output inside the project folder, the PLC tag rename collision, the subn
 `SimaticSD` export of a safety runtime group's cyclic-interrupt OB. It references neither the MCP host nor the
 worker. Its journals are kept in
 [inputs/2026-12-11-guard-requalification-probe](../../../docs/superpowers/acceptance/reports/inputs/2026-12-11-guard-requalification-probe/README.md);
-the decision they informed is [ADR-0033](../../../docs/adr/0033-v21-1-guard-requalification.md).
+the decision they informed is [F-0005](../../../docs/adr/fork/F-0005-v21-1-guard-requalification.md).
 
 The same `Program.cs` builds twice:
 

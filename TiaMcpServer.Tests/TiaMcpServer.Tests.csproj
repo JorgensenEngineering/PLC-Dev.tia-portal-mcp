@@ -24,6 +24,7 @@
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Block\BlockImporter.cs" Link="Block\BlockImporter.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Plc\PlcTypeExporter.cs" Link="Plc\PlcTypeExporter.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Plc\PlcTypeImporter.cs" Link="Plc\PlcTypeImporter.cs" />
+    <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Plc\PlcTypeMutationService.cs" Link="Plc\PlcTypeMutationService.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Plc\PlcTypePostconditionVerifier.cs" Link="Plc\PlcTypePostconditionVerifier.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Plc\ExternalSourceScope.cs" Link="Plc\ExternalSourceScope.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Plc\PlcWriteExecutionScope.cs" Link="Plc\PlcWriteExecutionScope.cs" />
@@ -41,13 +42,13 @@
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Network\NetworkNodeReadSelectorBuilder.cs" Link="Network\NetworkNodeReadSelectorBuilder.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Network\HardwareDiscoveryEvidenceCapture.cs"
       Link="Network\HardwareDiscoveryEvidenceCapture.cs" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
-    <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="ModelContextProtocol" Version="2.4.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
@@ -238,6 +239,7 @@
     <Compile Include="..\TiaMcpServer\Plc\PlcFormatNames.cs" Link="Host\Plc\PlcFormatNames.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcOperationCatalog.cs" Link="Host\Plc\PlcOperationCatalog.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcOperationRequest.cs" Link="Host\Plc\PlcOperationRequest.cs" />
+    <Compile Include="..\TiaMcpServer\Plc\PlcTypeKey.cs" Link="Host\Plc\PlcTypeKey.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcTextEdit.cs" Link="Host\Plc\PlcTextEdit.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcUnitText.cs" Link="Host\Plc\PlcUnitText.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcPayloadContract.cs" Link="Host\Plc\PlcPayloadContract.cs" />
@@ -249,6 +251,8 @@
     <Compile Include="..\TiaMcpServer\Plc\PlcExecutionLedger.cs" Link="Host\Plc\PlcExecutionLedger.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcPatchExecutionPreparation.cs" Link="Host\Plc\PlcPatchExecutionPreparation.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcWriteModels.cs" Link="Host\Plc\PlcWriteModels.cs" />
+    <Compile Include="..\TiaMcpServer\Plc\PlcTagStateComparison.cs" Link="Host\Plc\PlcTagStateComparison.cs" />
+    <Compile Include="..\TiaMcpServer\Plc\PlcAddresses.cs" Link="Host\Plc\PlcAddresses.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcWorkingState.cs" Link="Host\Plc\PlcWorkingState.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcWritePlanner.cs" Link="Host\Plc\PlcWritePlanner.cs" />
     <Compile Include="..\TiaMcpServer\Plc\PlcWriteDomain.cs" Link="Host\Plc\PlcWriteDomain.cs" />
@@ -260,6 +264,7 @@
     <Compile Include="..\TiaMcpServer\CrossReferences\CrossReferencePayloadContract.cs" Link="Host\CrossReferences\CrossReferencePayloadContract.cs" />
     <Compile Include="..\TiaMcpServer\CrossReferences\CrossReferenceReadTools.cs" Link="Host\CrossReferences\CrossReferenceReadTools.cs" />
     <Compile Include="..\TiaMcpServer\CrossReferences\CrossReferenceTarget.cs" Link="Host\CrossReferences\CrossReferenceTarget.cs" />
+    <Compile Include="..\TiaMcpServer\CrossReferences\CrossReferenceUsers.cs" Link="Host\CrossReferences\CrossReferenceUsers.cs" />
     <Compile Include="..\TiaMcpServer\Network\NetworkOperationRequest.cs"
       Link="Host\Network\NetworkOperationRequest.cs" />
     <Compile Include="..\TiaMcpServer\Network\NetworkGuardedWriteModels.cs" Link="Host\Network\NetworkGuardedWriteModels.cs" />
@@ -346,6 +351,10 @@
       Link="Block\BlockCompileObservation.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Block\BlockImportOutcomeProjection.cs"
       Link="Block\BlockImportOutcomeProjection.cs" />
+    <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Block\CompileDiagnosticSanitizer.cs"
+      Link="Block\CompileDiagnosticSanitizer.cs" />
+    <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Block\CompileOwner.cs"
+      Link="Block\CompileOwner.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Block\BlockImportDiagnosticSanitizer.cs"
       Link="Block\BlockImportDiagnosticSanitizer.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Block\BlockImportCoordinator.cs"
@@ -360,6 +369,8 @@
       Link="Host\Skills\tia-portal-mcp\SKILL.md" />
     <EmbeddedResource Include="..\TiaMcpServer.OpennessWorker\Openness\ObFixtures\*.xml"
       LogicalName="TiaMcpServer.ObFixtures.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\TiaMcpServer.OpennessWorker\Openness\BlockFixtures\*.xml"
+      LogicalName="TiaMcpServer.BlockFixtures.%(Filename)%(Extension)" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Block\BlockSourceValidator.cs"
       Link="Block\BlockSourceValidator.cs" />
     <Compile Include="..\TiaMcpServer.OpennessWorker\Openness\Block\BlockWritePreflight.cs"

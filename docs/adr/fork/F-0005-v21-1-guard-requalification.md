@@ -1,14 +1,14 @@
-# ADR-0033: V21.1 re-qualification retires the archive containment guard and keeps three native-behavior guards
+# F-0005: V21.1 re-qualification retires the archive containment guard and keeps three native-behavior guards
 
 **Status:** Accepted
 **Decided:** 2026-12-11   **Recorded:** 2026-12-11
 **Area:** write-safety
-**Supersedes:** [ADR-0027](0027-direct-project-lifecycle-apply.md)'s archive containment check before dispatch. Its other decisions still apply.
-**Current home:** [Project lifecycle safety](../SupportedOperations/PROJECT_OPERATIONS_SUMMARY.md#safety-and-session-binding), the [VCI reference](../SupportedOperations/VCI_OPERATIONS_SUMMARY.md), and the PLC and Network rename read-backs.
+**Supersedes:** [ADR-0027](../0027-direct-project-lifecycle-apply.md)'s archive containment check before dispatch. Its other decisions still apply.
+**Current home:** [Project lifecycle safety](../../SupportedOperations/PROJECT_OPERATIONS_SUMMARY.md#safety-and-session-binding), the [VCI reference](../../SupportedOperations/VCI_OPERATIONS_SUMMARY.md), and the PLC and Network rename read-backs.
 
 ## Context
 
-ADR-0029 retargeted the fork to TIA Portal V21.1 and logged four guards whose evidence came from V21:
+F-0001 retargeted the fork to TIA Portal V21.1 and logged four guards whose evidence came from V21:
 the lifecycle block guard `archive_inside_project_folder` (added on a report that Portal silently deletes
 an archive subfolder), the VCI `SimaticSD` refusal for an SCL safety cyclic-interrupt OB (a V21 exporter
 crash), and the `update_tag` and `update_subnet` rename read-backs (silently ignored colliding renames).
@@ -41,6 +41,6 @@ VCI guard on synthetic evidence alone (asymmetric cost: an unchanged message ver
 
 ## Evidence
 
-- [Guard re-qualification report](../superpowers/acceptance/reports/2026-12-11-guard-requalification.md).
-- [Raw probe evidence](../superpowers/acceptance/reports/inputs/2026-12-11-guard-requalification-probe/README.md);
+- [Guard re-qualification report](../../superpowers/acceptance/reports/2026-12-11-guard-requalification.md).
+- [Raw probe evidence](../../superpowers/acceptance/reports/inputs/2026-12-11-guard-requalification-probe/README.md);
   probe source `scripts/probes/guard-requalification/`.

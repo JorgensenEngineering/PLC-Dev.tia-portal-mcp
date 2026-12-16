@@ -1,14 +1,14 @@
-# ADR-0031: V21 projects are upgraded to the V21.1 format only on an explicit save_project opt-in
+# F-0003: V21 projects are upgraded to the V21.1 format only on an explicit save_project opt-in
 
 **Status:** Accepted
 **Decided:** 2026-12-09   **Recorded:** 2026-12-09
 **Area:** platform
-**Current home:** [V21 projects in TIA Portal V21.1](../SupportedOperations/PROJECT_OPERATIONS_SUMMARY.md#v21-projects-in-tia-portal-v211)
-and the [guarded lifecycle contract](../ARCHITECTURE.md#guarded-lifecycle-contract).
+**Current home:** [V21 projects in TIA Portal V21.1](../../SupportedOperations/PROJECT_OPERATIONS_SUMMARY.md#v21-projects-in-tia-portal-v211)
+and the [guarded lifecycle contract](../../ARCHITECTURE.md#guarded-lifecycle-contract).
 
 ## Context
 
-ADR-0029 retargeted the fork to the V21.1 API and made every save use `ProjectSaveMode.None`, leaving
+F-0001 retargeted the fork to the V21.1 API and made every save use `ProjectSaveMode.None`, leaving
 the behavior of V21 (`.ap21`) projects unqualified. A native probe (commit `d766a13a`) built a genuine
 V21 fixture with the V21 API and ran it through V21.1: projects open and archives retrieve directly;
 after any change, `Save(None)` and parameterless `Save()` throw `EngineeringProjectVersionException`

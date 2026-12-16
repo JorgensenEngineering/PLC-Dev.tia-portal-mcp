@@ -725,6 +725,18 @@
                             "warningCount": {
                               "type": "integer"
                             },
+                            "targetErrorCount": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "otherErrorCount": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
                             "messages": {
                               "type": "array",
                               "items": {
@@ -738,6 +750,18 @@
                                   },
                                   "severity": {
                                     "type": "string"
+                                  },
+                                  "owner": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "object": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   }
                                 }
                               }
@@ -1138,6 +1162,18 @@
                         "warningCount": {
                           "type": "integer"
                         },
+                        "targetErrorCount": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "otherErrorCount": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
                         "messages": {
                           "type": "array",
                           "items": {
@@ -1151,6 +1187,18 @@
                               },
                               "severity": {
                                 "type": "string"
+                              },
+                              "owner": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "object": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "additionalProperties": false
@@ -3253,6 +3301,18 @@
                             "warningCount": {
                               "type": "integer"
                             },
+                            "targetErrorCount": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "otherErrorCount": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
                             "messages": {
                               "type": "array",
                               "items": {
@@ -3266,6 +3326,18 @@
                                   },
                                   "severity": {
                                     "type": "string"
+                                  },
+                                  "owner": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "object": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   }
                                 }
                               }
@@ -3666,6 +3738,18 @@
                         "warningCount": {
                           "type": "integer"
                         },
+                        "targetErrorCount": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "otherErrorCount": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
                         "messages": {
                           "type": "array",
                           "items": {
@@ -3679,6 +3763,18 @@
                               },
                               "severity": {
                                 "type": "string"
+                              },
+                              "owner": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "object": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             }
                           }
@@ -4644,6 +4740,18 @@
                             "warningCount": {
                               "type": "integer"
                             },
+                            "targetErrorCount": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "otherErrorCount": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
                             "messages": {
                               "type": "array",
                               "items": {
@@ -4657,6 +4765,18 @@
                                   },
                                   "severity": {
                                     "type": "string"
+                                  },
+                                  "owner": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "object": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   }
                                 }
                               }
@@ -5057,6 +5177,18 @@
                         "warningCount": {
                           "type": "integer"
                         },
+                        "targetErrorCount": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "otherErrorCount": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
                         "messages": {
                           "type": "array",
                           "items": {
@@ -5070,6 +5202,18 @@
                               },
                               "severity": {
                                 "type": "string"
+                              },
+                              "owner": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "object": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "additionalProperties": false
@@ -5821,6 +5965,18 @@
                                   "warningCount": {
                                     "type": "integer"
                                   },
+                                  "targetErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "otherErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
                                   "messages": {
                                     "type": "array",
                                     "items": {
@@ -5834,6 +5990,18 @@
                                         },
                                         "severity": {
                                           "type": "string"
+                                        },
+                                        "owner": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "object": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
                                         }
                                       }
                                     }
@@ -6481,6 +6649,18 @@
                                   "warningCount": {
                                     "type": "integer"
                                   },
+                                  "targetErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "otherErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
                                   "messages": {
                                     "type": "array",
                                     "items": {
@@ -6494,6 +6674,18 @@
                                         },
                                         "severity": {
                                           "type": "string"
+                                        },
+                                        "owner": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "object": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
                                         }
                                       },
                                       "additionalProperties": false
@@ -7007,6 +7199,18 @@
                                   "warningCount": {
                                     "type": "integer"
                                   },
+                                  "targetErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "otherErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
                                   "messages": {
                                     "type": "array",
                                     "items": {
@@ -7020,6 +7224,18 @@
                                         },
                                         "severity": {
                                           "type": "string"
+                                        },
+                                        "owner": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "object": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
                                         }
                                       },
                                       "additionalProperties": false
@@ -7925,6 +8141,18 @@
                                   "warningCount": {
                                     "type": "integer"
                                   },
+                                  "targetErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "otherErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
                                   "messages": {
                                     "type": "array",
                                     "items": {
@@ -7938,6 +8166,18 @@
                                         },
                                         "severity": {
                                           "type": "string"
+                                        },
+                                        "owner": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "object": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
                                         }
                                       },
                                       "additionalProperties": false
@@ -8449,6 +8689,18 @@
                                   "warningCount": {
                                     "type": "integer"
                                   },
+                                  "targetErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "otherErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
                                   "messages": {
                                     "type": "array",
                                     "items": {
@@ -8462,6 +8714,18 @@
                                         },
                                         "severity": {
                                           "type": "string"
+                                        },
+                                        "owner": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "object": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
                                         }
                                       }
                                     }
@@ -9143,6 +9407,18 @@
                                   "warningCount": {
                                     "type": "integer"
                                   },
+                                  "targetErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "otherErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
                                   "messages": {
                                     "type": "array",
                                     "items": {
@@ -9156,6 +9432,18 @@
                                         },
                                         "severity": {
                                           "type": "string"
+                                        },
+                                        "owner": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "object": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
                                         }
                                       },
                                       "additionalProperties": false
@@ -10233,6 +10521,18 @@
                             "warningCount": {
                               "type": "integer"
                             },
+                            "targetErrorCount": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "otherErrorCount": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
                             "messages": {
                               "type": "array",
                               "items": {
@@ -10246,6 +10546,18 @@
                                   },
                                   "severity": {
                                     "type": "string"
+                                  },
+                                  "owner": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "object": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   }
                                 }
                               }
@@ -10720,6 +11032,18 @@
                                   "warningCount": {
                                     "type": "integer"
                                   },
+                                  "targetErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "otherErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
                                   "messages": {
                                     "type": "array",
                                     "items": {
@@ -10733,6 +11057,18 @@
                                         },
                                         "severity": {
                                           "type": "string"
+                                        },
+                                        "owner": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "object": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
                                         }
                                       }
                                     }
@@ -11181,6 +11517,70 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "users": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "default": null,
+                      "properties": {
+                        "total": {
+                          "type": "integer"
+                        },
+                        "complete": {
+                          "type": "boolean"
+                        },
+                        "listed": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "typeName": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "referenceTypes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "typeName",
+                              "path",
+                              "referenceTypes"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "complete",
+                        "listed"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "types": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "default": null,
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
@@ -11540,6 +11940,18 @@
                                   "warningCount": {
                                     "type": "integer"
                                   },
+                                  "targetErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "otherErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
                                   "messages": {
                                     "type": "array",
                                     "items": {
@@ -11553,6 +11965,18 @@
                                         },
                                         "severity": {
                                           "type": "string"
+                                        },
+                                        "owner": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "object": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
                                         }
                                       },
                                       "additionalProperties": false
@@ -11797,6 +12221,44 @@
                     "string",
                     "null"
                   ]
+                },
+                "tagStateDifferences": {
+                  "description": "Present only for a tagState check. Lists requested mismatches and unrequested property changes observed after update_tag.",
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "property": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "requested": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "before": {
+                        "type": "string"
+                      },
+                      "observed": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "property",
+                      "kind",
+                      "requested",
+                      "before",
+                      "observed"
+                    ],
+                    "additionalProperties": false
+                  }
                 },
                 "readBack": {
                   "description": "Present only when written PLC content was successfully re-exported and compared with the submitted execution content.",
@@ -12268,6 +12730,18 @@
                         "warningCount": {
                           "type": "integer"
                         },
+                        "targetErrorCount": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "otherErrorCount": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
                         "messages": {
                           "type": "array",
                           "items": {
@@ -12281,6 +12755,18 @@
                               },
                               "severity": {
                                 "type": "string"
+                              },
+                              "owner": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "object": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             }
                           }
@@ -12428,6 +12914,17 @@
                         "type": "string"
                       },
                       "tagName": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "plcType": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "typePath": {
                         "type": "string"
                       }
                     }
@@ -13395,6 +13892,18 @@
                             "warningCount": {
                               "type": "integer"
                             },
+                            "targetErrorCount": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "otherErrorCount": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
                             "messages": {
                               "type": "array",
                               "items": {
@@ -13408,6 +13917,18 @@
                                   },
                                   "severity": {
                                     "type": "string"
+                                  },
+                                  "owner": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "object": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   }
                                 }
                               }
@@ -14448,6 +14969,18 @@
                             "warningCount": {
                               "type": "integer"
                             },
+                            "targetErrorCount": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "otherErrorCount": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
                             "messages": {
                               "type": "array",
                               "items": {
@@ -14461,6 +14994,18 @@
                                   },
                                   "severity": {
                                     "type": "string"
+                                  },
+                                  "owner": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "object": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   }
                                 }
                               }
@@ -14937,6 +15482,18 @@
                                   "warningCount": {
                                     "type": "integer"
                                   },
+                                  "targetErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "otherErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
                                   "messages": {
                                     "type": "array",
                                     "items": {
@@ -14950,6 +15507,18 @@
                                         },
                                         "severity": {
                                           "type": "string"
+                                        },
+                                        "owner": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "object": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
                                         }
                                       },
                                       "additionalProperties": false
@@ -15523,6 +16092,18 @@
                                   "warningCount": {
                                     "type": "integer"
                                   },
+                                  "targetErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "otherErrorCount": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
                                   "messages": {
                                     "type": "array",
                                     "items": {
@@ -15536,6 +16117,18 @@
                                         },
                                         "severity": {
                                           "type": "string"
+                                        },
+                                        "owner": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "object": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
                                         }
                                       },
                                       "additionalProperties": false

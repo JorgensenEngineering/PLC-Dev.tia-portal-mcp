@@ -38,7 +38,8 @@ internal static class BlockWritePreflight
     public static BlockUpdatePreflight PrepareUpdate(
         string blockPath,
         string documentName,
-        string rawContent)
+        string rawContent
+    )
     {
         var address = ParseAddress(blockPath);
         var bundle = BlockImportBundleParser.Parse(documentName, rawContent);
@@ -48,15 +49,15 @@ internal static class BlockWritePreflight
     public static BlockCreatePreflight PrepareCreate(
         string blockPath,
         string blockType,
-        string? language)
+        string? language
+    )
     {
         if (string.IsNullOrWhiteSpace(blockType))
         {
             throw ValidationFailure("Block type is required.");
         }
 
-        var normalizedType = blockType.ToUpperInvariant();
-        var normalizedLanguage = (language ?? DefaultLanguageFor(normalizedType)).ToUpperInvariant();
+        var (normalizedType, normalizedLanguage) = BlockCreateRules.Normalize(blockType, language);
         BlockSourceValidator.ValidateTypeLanguage(normalizedType, normalizedLanguage);
 
         var address = ParseAddress(blockPath);
@@ -78,11 +79,6 @@ internal static class BlockWritePreflight
         {
             throw ValidationFailure("Block path is invalid: " + exception.Message);
         }
-    }
-
-    private static string DefaultLanguageFor(string normalizedBlockType)
-    {
-        return normalizedBlockType is "GLOBALDB" or "DB" ? "DB" : "LAD";
     }
 
     private static WorkerOperationException ValidationFailure(string message)

@@ -1,7 +1,7 @@
 # Native probe evidence: V21.1 retarget (2026-12-09)
 
 Backs the [V21.1 retarget live acceptance](../../2026-12-09-v21-1-ap21-1-live.md) and
-[ADR-0029](../../../../../adr/0029-target-tia-portal-v21-1.md). Each `journal.jsonl` records every
+[F-0001](../../../../../adr/fork/F-0001-target-tia-portal-v21-1.md). Each `journal.jsonl` records every
 direct Openness step (native return or exception, separate from postconditions); `summary.json` holds
 the answers per case. There are no MCP envelopes.
 

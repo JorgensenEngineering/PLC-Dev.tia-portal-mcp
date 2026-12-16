@@ -19,7 +19,8 @@ public static class OpennessApiTarget
     /// <summary>The API folder below a Portal installation root.</summary>
     public const string PublicApiSuffix = @"PublicAPI\V21.1\net48";
 
-    public const string DefaultInstallationPath = @"C:\Program Files\Siemens\Automation\Portal V21.1";
+    public const string DefaultInstallationPath =
+        @"C:\Program Files\Siemens\Automation\Portal V21.1";
 
     public const string DefaultPublicApiPath = DefaultInstallationPath + @"\" + PublicApiSuffix;
 
@@ -36,12 +37,14 @@ public static class OpennessApiTarget
     /// The registry key Siemens writes for this API version; <see cref="OpennessRegistryValue"/> holds
     /// the full path of <c>Siemens.Engineering.Base.dll</c>.
     /// </summary>
-    public const string OpennessRegistrySubKey = @"SOFTWARE\Siemens\Automation\Openness\21.1\PublicAPI\21.1.0.0\net48";
+    public const string OpennessRegistrySubKey =
+        @"SOFTWARE\Siemens\Automation\Openness\21.1\PublicAPI\21.1.0.0\net48";
 
     public const string OpennessRegistryValue = "Siemens.Engineering.Base";
 
     /// <summary>The installed-software key; <see cref="InstalledSoftwareValue"/> holds the Portal root.</summary>
-    public const string InstalledSoftwareSubKey = @"SOFTWARE\Siemens\Automation\_InstalledSW\TIAP21.1\EditionMain";
+    public const string InstalledSoftwareSubKey =
+        @"SOFTWARE\Siemens\Automation\_InstalledSW\TIAP21.1\EditionMain";
 
     public const string InstalledSoftwareValue = "Path";
 
@@ -53,7 +56,9 @@ public static class OpennessApiTarget
     public static bool IsTargetAssemblyVersion(Version? version) => version == AssemblyVersion;
 
     /// <summary>True when <paramref name="executablePath"/> lies inside a <see cref="InstallationFolderName"/> folder.</summary>
-    public static bool IsTargetPortalExecutable(string? executablePath)
-        => executablePath is not null
-            && executablePath.Replace('/', '\\').IndexOf(@"\" + InstallationFolderName + @"\", StringComparison.OrdinalIgnoreCase) >= 0;
+    public static bool IsTargetPortalExecutable(string? executablePath) =>
+        executablePath is not null
+        && executablePath
+            .Replace('/', '\\')
+            .IndexOf(@"\" + InstallationFolderName + @"\", StringComparison.OrdinalIgnoreCase) >= 0;
 }

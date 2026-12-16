@@ -14,18 +14,56 @@ public static class LibraryGuardDefinitions
     public const string VersionUpgrade = "library_version_upgrade";
     public const string SaveRequiresUpgrade = "library_save_requires_upgrade";
 
-    public static IReadOnlyList<WriteGuardDefinition> Definitions { get; } = WriteGuardCatalog.NonInteractive(new[]
-    {
-        new WriteGuardDefinition(MasterCopyExists, WriteGuardSeverities.Block, "A master copy with this name already exists in the destination folder."),
-        new WriteGuardDefinition(StateUnverifiable, WriteGuardSeverities.Block, "Required library state could not be established."),
-        new WriteGuardDefinition(TypeNameExists, WriteGuardSeverities.Block, "A type with this name already exists in the project library."),
-        new WriteGuardDefinition(SourceIsTypeInstance, WriteGuardSeverities.Block, "The PLC source is already a library type instance."),
-        new WriteGuardDefinition(VersionNotHigher, WriteGuardSeverities.Block, "The release number must exceed every released version."),
-        new WriteGuardDefinition(DiscardsChanges, WriteGuardSeverities.Info, "Closing without saving discards any unsaved library changes."),
-        new WriteGuardDefinition(DeletesFolderContents, WriteGuardSeverities.Info, "Deleting this folder also deletes its contents."),
-        new WriteGuardDefinition(VersionUpgrade, WriteGuardSeverities.Info,
-            "Saving upgrades the changed V21 library to the V21.1 format: the file is replaced by its V21.1 sibling, which TIA Portal V21 cannot open."),
-        new WriteGuardDefinition(SaveRequiresUpgrade, WriteGuardSeverities.Info,
-            "TIA Portal V21.1 refuses to save changes to a V21 library unless save_global uses saveAsNewVersion:true."),
-    }, "Library");
+    public static IReadOnlyList<WriteGuardDefinition> Definitions { get; } =
+        WriteGuardCatalog.NonInteractive(
+            new[]
+            {
+                new WriteGuardDefinition(
+                    MasterCopyExists,
+                    WriteGuardSeverities.Block,
+                    "A master copy with this name already exists in the destination folder."
+                ),
+                new WriteGuardDefinition(
+                    StateUnverifiable,
+                    WriteGuardSeverities.Block,
+                    "Required library state could not be established."
+                ),
+                new WriteGuardDefinition(
+                    TypeNameExists,
+                    WriteGuardSeverities.Block,
+                    "A type with this name already exists in the project library."
+                ),
+                new WriteGuardDefinition(
+                    SourceIsTypeInstance,
+                    WriteGuardSeverities.Block,
+                    "The PLC source is already a library type instance."
+                ),
+                new WriteGuardDefinition(
+                    VersionNotHigher,
+                    WriteGuardSeverities.Block,
+                    "The release number must exceed every released version."
+                ),
+                new WriteGuardDefinition(
+                    DiscardsChanges,
+                    WriteGuardSeverities.Info,
+                    "Closing without saving discards any unsaved library changes."
+                ),
+                new WriteGuardDefinition(
+                    DeletesFolderContents,
+                    WriteGuardSeverities.Info,
+                    "Deleting this folder also deletes its contents."
+                ),
+                new WriteGuardDefinition(
+                    VersionUpgrade,
+                    WriteGuardSeverities.Info,
+                    "Saving upgrades the changed V21 library to the V21.1 format: the file is replaced by its V21.1 sibling, which TIA Portal V21 cannot open."
+                ),
+                new WriteGuardDefinition(
+                    SaveRequiresUpgrade,
+                    WriteGuardSeverities.Info,
+                    "TIA Portal V21.1 refuses to save changes to a V21 library unless save_global uses saveAsNewVersion:true."
+                ),
+            },
+            "Library"
+        );
 }

@@ -96,7 +96,10 @@ public class WorkerRequest
     /// </summary>
     public string? OBEventClass { get; set; }
 
-    /// <summary>Forwarded by: get_type_content, update_type_content.</summary>
+    /// <summary>
+    /// Forwarded by: get_type_content, update_type_content, create_type, delete_type,
+    /// create_type_group, delete_type_group.
+    /// </summary>
     public string? TypePath { get; set; }
 
     /// <summary>Forwarded by: update_block_logic, update_type_content. The document text to import.</summary>
@@ -183,6 +186,13 @@ public class WorkerRequest
 
     /// <summary>Forwarded by: update_tag ONLY. create_tag does not forward it.</summary>
     public bool? ExternalWritable { get; set; }
+
+    /// <summary>
+    /// Forwarded by: list_opcua_server_interfaces ONLY. Absolute local directory the worker
+    /// exports each PLC's OPC UA server interface NodeSet XML into; validated by the host
+    /// (<c>VciPathPolicy.ValidateRoot</c>) before the request is sent.
+    /// </summary>
+    public string? OpcUaExportDirectory { get; set; }
 
     #endregion
 
@@ -402,7 +412,7 @@ public class WorkerRequest
     /// <summary>
     /// Forwarded by: open_project. True opens a project of TIA Portal V20 or older with
     /// <c>Projects.OpenWithUpgrade</c>, which writes an upgraded V21.1 copy next to the source folder and opens
-    /// it (ADR-0035). The request then waits <see cref="Project.ProjectUpgrade.RequestTimeout"/>.
+    /// it (F-0007). The request then waits <see cref="Project.ProjectUpgrade.RequestTimeout"/>.
     /// </summary>
     public bool Upgrade { get; set; }
 

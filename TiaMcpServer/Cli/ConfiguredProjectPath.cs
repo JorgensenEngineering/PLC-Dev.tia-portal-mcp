@@ -1,4 +1,5 @@
 using TiaMcpServer.Contracts.Paths;
+
 namespace TiaMcpServer.Cli;
 
 /// <summary>
@@ -13,8 +14,14 @@ internal static class ConfiguredProjectPath
     public static string? Validate(string? path) =>
         !string.IsNullOrWhiteSpace(path)
         && WindowsPath.IsPathFullyQualified(path)
-        && (EngineeringFileExtensions.IsProject(path) || EngineeringFileExtensions.IsLocalEngineering(path))
+        && (
+            EngineeringFileExtensions.IsProject(path)
+            || EngineeringFileExtensions.IsLocalEngineering(path)
+        )
             ? null
-            : "must be an absolute " + EngineeringFileExtensions.ProjectText + " or "
-                + EngineeringFileExtensions.LocalEngineeringText + " engineering path.";
+            : "must be an absolute "
+                + EngineeringFileExtensions.ProjectText
+                + " or "
+                + EngineeringFileExtensions.LocalEngineeringText
+                + " engineering path.";
 }

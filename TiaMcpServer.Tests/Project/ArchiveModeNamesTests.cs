@@ -11,16 +11,24 @@ public class ArchiveModeNamesTests
     [InlineData("Backup.zal21", "Backup.zal21")]
     [InlineData("Backup.zal21_1", "Backup.zal21_1")]
     [InlineData("Backup.zal21x", "Backup.zal21x.zal21_1")]
-    public void LibraryArchiveExtension_AppendsCurrentExtension_CaseInsensitive(string name, string expected)
-        => Assert.Equal(expected, EngineeringFileExtensions.EnsureLibraryArchiveExtension(name));
+    public void LibraryArchiveExtension_AppendsCurrentExtension_CaseInsensitive(
+        string name,
+        string expected
+    ) => Assert.Equal(expected, EngineeringFileExtensions.EnsureLibraryArchiveExtension(name));
 
     [Fact]
-    public void LibraryArchiveExtension_UpperCaseExtension_NotDoubled()
-        => Assert.Equal("Backup.ZAL21", EngineeringFileExtensions.EnsureLibraryArchiveExtension("Backup.ZAL21"));
+    public void LibraryArchiveExtension_UpperCaseExtension_NotDoubled() =>
+        Assert.Equal(
+            "Backup.ZAL21",
+            EngineeringFileExtensions.EnsureLibraryArchiveExtension("Backup.ZAL21")
+        );
 
     [Fact]
-    public void EnsureArchiveExtension_KeepsTheV211ArchiveExtension()
-        => Assert.Equal("MyBackup.zap21_1", ArchiveModeNames.EnsureArchiveExtension("MyBackup.zap21_1", ArchiveModeNames.Compressed));
+    public void EnsureArchiveExtension_KeepsTheV211ArchiveExtension() =>
+        Assert.Equal(
+            "MyBackup.zap21_1",
+            ArchiveModeNames.EnsureArchiveExtension("MyBackup.zap21_1", ArchiveModeNames.Compressed)
+        );
 
     [Fact]
     public void EmptyArchiveModeDefaultsToCompressed()
@@ -34,7 +42,13 @@ public class ArchiveModeNamesTests
     [Fact]
     public void ArchiveModeNormalizesIgnoringCase()
     {
-        Assert.True(ArchiveModeNames.TryNormalize("discardrestorabledata", out var normalized, out var error));
+        Assert.True(
+            ArchiveModeNames.TryNormalize(
+                "discardrestorabledata",
+                out var normalized,
+                out var error
+            )
+        );
 
         Assert.Equal(ArchiveModeNames.DiscardRestorableData, normalized);
         Assert.Null(error);
@@ -71,7 +85,10 @@ public class ArchiveModeNamesTests
     [Fact]
     public void EnsureArchiveExtension_DoesNotDuplicateAnExistingExtension()
     {
-        var result = ArchiveModeNames.EnsureArchiveExtension("MyBackup.zap21", ArchiveModeNames.Compressed);
+        var result = ArchiveModeNames.EnsureArchiveExtension(
+            "MyBackup.zap21",
+            ArchiveModeNames.Compressed
+        );
 
         Assert.Equal("MyBackup.zap21", result);
     }
@@ -79,7 +96,10 @@ public class ArchiveModeNamesTests
     [Fact]
     public void EnsureArchiveExtension_ExtensionMatchIsCaseInsensitive()
     {
-        var result = ArchiveModeNames.EnsureArchiveExtension("MyBackup.ZAP21", ArchiveModeNames.Compressed);
+        var result = ArchiveModeNames.EnsureArchiveExtension(
+            "MyBackup.ZAP21",
+            ArchiveModeNames.Compressed
+        );
 
         Assert.Equal("MyBackup.ZAP21", result);
     }
@@ -88,9 +108,14 @@ public class ArchiveModeNamesTests
     [InlineData("MyBackup.zap2")]
     [InlineData("MyBackup.zap21x")]
     [InlineData("MyBackupzap21")]
-    public void EnsureArchiveExtension_DoesNotTreatANearMissSuffixAsAlreadyPresent(string archiveName)
+    public void EnsureArchiveExtension_DoesNotTreatANearMissSuffixAsAlreadyPresent(
+        string archiveName
+    )
     {
-        var result = ArchiveModeNames.EnsureArchiveExtension(archiveName, ArchiveModeNames.Compressed);
+        var result = ArchiveModeNames.EnsureArchiveExtension(
+            archiveName,
+            ArchiveModeNames.Compressed
+        );
 
         Assert.Equal(archiveName + ArchiveModeNames.CompressedFileExtension, result);
     }
@@ -98,7 +123,10 @@ public class ArchiveModeNamesTests
     [Fact]
     public void EnsureArchiveExtension_EmptyNameYieldsBareExtension()
     {
-        var result = ArchiveModeNames.EnsureArchiveExtension(string.Empty, ArchiveModeNames.Compressed);
+        var result = ArchiveModeNames.EnsureArchiveExtension(
+            string.Empty,
+            ArchiveModeNames.Compressed
+        );
 
         Assert.Equal(".zap21_1", result);
     }
@@ -108,7 +136,10 @@ public class ArchiveModeNamesTests
     {
         // Documents current behavior rather than prescribing it: a name ending in "." is an
         // unusual input RequireName does not reject upstream, and this method does no trimming.
-        var result = ArchiveModeNames.EnsureArchiveExtension("MyBackup.", ArchiveModeNames.Compressed);
+        var result = ArchiveModeNames.EnsureArchiveExtension(
+            "MyBackup.",
+            ArchiveModeNames.Compressed
+        );
 
         Assert.Equal("MyBackup..zap21_1", result);
     }

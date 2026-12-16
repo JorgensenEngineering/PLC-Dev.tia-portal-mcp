@@ -11,8 +11,13 @@ internal sealed class LifecycleProtocolFixture : IDisposable
 {
     public LifecycleProtocolFixture(string scenario = "", bool legacy = false)
     {
-        var extension = legacy ? EngineeringFileExtensions.LegacyProject : EngineeringFileExtensions.Project;
-        Root = Path.Combine(Path.GetTempPath(), "guarded-lifecycle" + scenario + "-" + Guid.NewGuid().ToString("N"));
+        var extension = legacy
+            ? EngineeringFileExtensions.LegacyProject
+            : EngineeringFileExtensions.Project;
+        Root = Path.Combine(
+            Path.GetTempPath(),
+            "guarded-lifecycle" + scenario + "-" + Guid.NewGuid().ToString("N")
+        );
         var source = Path.Combine(Root, "Source");
         var destination = Path.Combine(Root, "Destination");
         ArchiveDirectory = Path.Combine(Root, "Archives");
@@ -34,7 +39,10 @@ internal sealed class LifecycleProtocolFixture : IDisposable
     /// A TIA Portal V20 project file in its own folder under <see cref="Root"/>. As in the probe's V20 case, the folder
     /// and file are named differently; Portal names the upgraded copy after the folder.
     /// </summary>
-    public string CreatePreV21Project(string folderName = "Old Line", string fileName = "Machine.ap20")
+    public string CreatePreV21Project(
+        string folderName = "Old Line",
+        string fileName = "Machine.ap20"
+    )
     {
         var folder = Path.Combine(Root, folderName);
         Directory.CreateDirectory(folder);
@@ -43,19 +51,34 @@ internal sealed class LifecycleProtocolFixture : IDisposable
         return path;
     }
 
-    public Dictionary<string, object?> Arguments(string tool, bool reject = false) => tool switch
-    {
-        "open_project" => new() { ["projectPath"] = reject ? " " : DestinationPath },
-        "create_project" => new() { ["projectDirectory"] = Root, ["projectName"] = reject ? " " : "Created" },
-        "save_project" => new(),
-        "save_project_as" => new() { ["targetDirectory"] = Root, ["targetName"] = "Copy", ["rebind"] = !reject },
-        "archive_project" => new() { ["archiveDirectory"] = reject ? " " : ArchiveDirectory, ["archiveName"] = "Fixture" },
-        "close_project" => new(),
-        _ => throw new ArgumentOutOfRangeException(nameof(tool))
-    };
+    public Dictionary<string, object?> Arguments(string tool, bool reject = false) =>
+        tool switch
+        {
+            "open_project" => new() { ["projectPath"] = reject ? " " : DestinationPath },
+            "create_project" => new()
+            {
+                ["projectDirectory"] = Root,
+                ["projectName"] = reject ? " " : "Created",
+            },
+            "save_project" => new(),
+            "save_project_as" => new()
+            {
+                ["targetDirectory"] = Root,
+                ["targetName"] = "Copy",
+                ["rebind"] = !reject,
+            },
+            "archive_project" => new()
+            {
+                ["archiveDirectory"] = reject ? " " : ArchiveDirectory,
+                ["archiveName"] = "Fixture",
+            },
+            "close_project" => new(),
+            _ => throw new ArgumentOutOfRangeException(nameof(tool)),
+        };
 
     public void Dispose()
     {
-        if (Directory.Exists(Root)) Directory.Delete(Root, recursive: true);
+        if (Directory.Exists(Root))
+            Directory.Delete(Root, recursive: true);
     }
 }

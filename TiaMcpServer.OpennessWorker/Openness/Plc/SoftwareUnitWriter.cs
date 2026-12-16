@@ -18,14 +18,21 @@ namespace TiaMcpServer.OpennessWorker.Openness.Plc;
 public static class SoftwareUnitWriter
 {
     public static SoftwareUnitMutationResultInfo CreateUnit(
-        ProjectBase project, string? plcName, string unitName,
-        string? author, string? namespacePreset, IReadOnlyList<SoftwareUnitTextInfo>? comment)
+        ProjectBase project,
+        string? plcName,
+        string unitName,
+        string? author,
+        string? namespacePreset,
+        IReadOnlyList<SoftwareUnitTextInfo>? comment
+    )
     {
         RequireName(unitName, "UnitName");
         var found = PlcSoftwareLocator.FindUnique(project, plcName);
         var provider = found.Software.GetService<PlcUnitProvider>()
-            ?? throw new WorkerOperationException(WorkerFailureCategories.TargetKindUnsupported,
-                $"PLC software '{found.Software.Name}' does not expose software units.");
+            ?? throw new WorkerOperationException(
+                WorkerFailureCategories.TargetKindUnsupported,
+                $"PLC software '{found.Software.Name}' does not expose software units."
+            );
         RequireProjectCultures(project, comment);
 
         PlcWriteExecutionScope.MarkPossible();
@@ -33,13 +40,34 @@ public static class SoftwareUnitWriter
         var actualName = unit.Name;
         Capture(found, PlcNameRules.SoftwareUnit, null, actualName);
         var applied = new List<string>();
-        SetProperties(unit, author, namespacePreset, ResolveComment(unit, actualName, comment), applied);
-        return Result("create_software_unit", project, found, actualName, SoftwareUnitKinds.Standard, null, null, applied);
+        SetProperties(
+            unit,
+            author,
+            namespacePreset,
+            ResolveComment(unit, actualName, comment),
+            applied
+        );
+        return Result(
+            "create_software_unit",
+            project,
+            found,
+            actualName,
+            SoftwareUnitKinds.Standard,
+            null,
+            null,
+            applied
+        );
     }
 
     public static SoftwareUnitMutationResultInfo UpdateUnit(
-        ProjectBase project, string? plcName, string unitName, string? newName,
-        string? author, string? namespacePreset, IReadOnlyList<SoftwareUnitTextInfo>? comment)
+        ProjectBase project,
+        string? plcName,
+        string unitName,
+        string? newName,
+        string? author,
+        string? namespacePreset,
+        IReadOnlyList<SoftwareUnitTextInfo>? comment
+    )
     {
         RequireName(unitName, "UnitName");
         var found = PlcSoftwareLocator.FindUnique(project, plcName);
@@ -64,17 +92,31 @@ public static class SoftwareUnitWriter
                 throw new WorkerOperationException(
                     WorkerFailureCategories.PostconditionFailed,
                     $"update_software_unit: Portal did not rename software unit '{unitName}' to '{newName}'; the unit is still named '{actualName}'. "
-                    + "Another unit may already hold that name. No other property was changed.");
+                        + "Another unit may already hold that name. No other property was changed."
+                );
             }
 
             applied.Add("name");
         }
 
         SetProperties(unit, author, namespacePreset, items, applied);
-        return Result("update_software_unit", project, found, actualName, entry.Kind, null, null, applied);
+        return Result(
+            "update_software_unit",
+            project,
+            found,
+            actualName,
+            entry.Kind,
+            null,
+            null,
+            applied
+        );
     }
 
-    public static SoftwareUnitMutationResultInfo DeleteUnit(ProjectBase project, string? plcName, string unitName)
+    public static SoftwareUnitMutationResultInfo DeleteUnit(
+        ProjectBase project,
+        string? plcName,
+        string unitName
+    )
     {
         RequireName(unitName, "UnitName");
         var found = PlcSoftwareLocator.FindUnique(project, plcName);
@@ -82,18 +124,34 @@ public static class SoftwareUnitWriter
         var actualName = entry.Unit.Name;
         if (entry.Unit is not PlcUnit standard)
         {
-            throw new WorkerOperationException(WorkerFailureCategories.TargetKindUnsupported,
-                $"Software unit '{actualName}' is the safety unit; TIA Portal V21.1 Openness offers no delete for it.");
+            throw new WorkerOperationException(
+                WorkerFailureCategories.TargetKindUnsupported,
+                $"Software unit '{actualName}' is the safety unit; TIA Portal V21.1 Openness offers no delete for it."
+            );
         }
 
         Capture(found, PlcNameRules.SoftwareUnit, null, actualName);
         PlcWriteExecutionScope.MarkPossible();
         standard.Delete();
-        return Result("delete_software_unit", project, found, actualName, entry.Kind, null, null, new List<string>());
+        return Result(
+            "delete_software_unit",
+            project,
+            found,
+            actualName,
+            entry.Kind,
+            null,
+            null,
+            new List<string>()
+        );
     }
 
     public static SoftwareUnitMutationResultInfo CreateRelation(
-        ProjectBase project, string? plcName, string unitName, string relatedObject, string relationType)
+        ProjectBase project,
+        string? plcName,
+        string unitName,
+        string relatedObject,
+        string relationType
+    )
     {
         RequireName(unitName, "UnitName");
         RequireName(relatedObject, "RelatedObject");
@@ -106,12 +164,24 @@ public static class SoftwareUnitWriter
         var relation = entry.Unit.Relations.Create(relatedObject, type);
         var actualRelated = relation.RelatedObject;
         Capture(found, PlcNameRules.UnitRelation, unitActual, actualRelated);
-        return Result("create_unit_relation", project, found, unitActual, entry.Kind,
-            actualRelated, relation.RelationType.ToString(), new List<string>());
+        return Result(
+            "create_unit_relation",
+            project,
+            found,
+            unitActual,
+            entry.Kind,
+            actualRelated,
+            relation.RelationType.ToString(),
+            new List<string>()
+        );
     }
 
     public static SoftwareUnitMutationResultInfo DeleteRelation(
-        ProjectBase project, string? plcName, string unitName, string relatedObject)
+        ProjectBase project,
+        string? plcName,
+        string unitName,
+        string relatedObject
+    )
     {
         RequireName(unitName, "UnitName");
         RequireName(relatedObject, "RelatedObject");
@@ -121,7 +191,13 @@ public static class SoftwareUnitWriter
         var matches = new List<PlcUnitRelation>();
         foreach (PlcUnitRelation candidate in entry.Unit.Relations)
         {
-            if (string.Equals(candidate.RelatedObject, relatedObject, StringComparison.OrdinalIgnoreCase))
+            if (
+                string.Equals(
+                    candidate.RelatedObject,
+                    relatedObject,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
                 matches.Add(candidate);
             }
@@ -130,10 +206,13 @@ public static class SoftwareUnitWriter
         if (matches.Count != 1)
         {
             throw new WorkerOperationException(
-                matches.Count == 0 ? WorkerFailureCategories.TargetNotFound : WorkerFailureCategories.TargetAmbiguous,
+                matches.Count == 0
+                    ? WorkerFailureCategories.TargetNotFound
+                    : WorkerFailureCategories.TargetAmbiguous,
                 matches.Count == 0
                     ? $"Software unit '{unitActual}' has no relation to '{relatedObject}'."
-                    : $"Software unit '{unitActual}' has {matches.Count} relations to '{relatedObject}'.");
+                    : $"Software unit '{unitActual}' has {matches.Count} relations to '{relatedObject}'."
+            );
         }
 
         var relation = matches[0];
@@ -142,11 +221,25 @@ public static class SoftwareUnitWriter
         Capture(found, PlcNameRules.UnitRelation, unitActual, actualRelated);
         PlcWriteExecutionScope.MarkPossible();
         relation.Delete();
-        return Result("delete_unit_relation", project, found, unitActual, entry.Kind, actualRelated, type, new List<string>());
+        return Result(
+            "delete_unit_relation",
+            project,
+            found,
+            unitActual,
+            entry.Kind,
+            actualRelated,
+            type,
+            new List<string>()
+        );
     }
 
-    private static void SetProperties(PlcUnitBase unit, string? author, string? namespacePreset,
-        IReadOnlyList<(MultilingualTextItem Item, string Text)> comment, List<string> applied)
+    private static void SetProperties(
+        PlcUnitBase unit,
+        string? author,
+        string? namespacePreset,
+        IReadOnlyList<(MultilingualTextItem Item, string Text)> comment,
+        List<string> applied
+    )
     {
         if (author is not null)
         {
@@ -176,7 +269,10 @@ public static class SoftwareUnitWriter
 
     /// <summary>The unit's comment item for every requested culture; a culture the unit lacks fails <c>target_not_found</c>.</summary>
     private static IReadOnlyList<(MultilingualTextItem Item, string Text)> ResolveComment(
-        PlcUnitBase unit, string unitName, IReadOnlyList<SoftwareUnitTextInfo>? comment)
+        PlcUnitBase unit,
+        string unitName,
+        IReadOnlyList<SoftwareUnitTextInfo>? comment
+    )
     {
         if (comment is null || comment.Count == 0)
         {
@@ -189,18 +285,32 @@ public static class SoftwareUnitWriter
             items.Add(item);
         }
 
-        return comment.Select(text =>
-        {
-            var item = items.FirstOrDefault(i => string.Equals(i.Language.Culture.Name, text.Culture, StringComparison.OrdinalIgnoreCase))
-                ?? throw new WorkerOperationException(WorkerFailureCategories.TargetNotFound,
-                    $"The comment of software unit '{unitName}' has no text for culture '{text.Culture}'. Cultures: "
-                    + string.Join(", ", items.Select(i => i.Language.Culture.Name)) + ".");
-            return (item, text.Text ?? string.Empty);
-        }).ToList();
+        return comment
+            .Select(text =>
+            {
+                var item = items.FirstOrDefault(i =>
+                    string.Equals(
+                        i.Language.Culture.Name,
+                        text.Culture,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                    ?? throw new WorkerOperationException(
+                        WorkerFailureCategories.TargetNotFound,
+                        $"The comment of software unit '{unitName}' has no text for culture '{text.Culture}'. Cultures: "
+                            + string.Join(", ", items.Select(i => i.Language.Culture.Name))
+                            + "."
+                    );
+                return (item, text.Text ?? string.Empty);
+            })
+            .ToList();
     }
 
     /// <summary>Refuses a comment culture that is not a project language before a unit is created.</summary>
-    private static void RequireProjectCultures(ProjectBase project, IReadOnlyList<SoftwareUnitTextInfo>? comment)
+    private static void RequireProjectCultures(
+        ProjectBase project,
+        IReadOnlyList<SoftwareUnitTextInfo>? comment
+    )
     {
         if (comment is null || comment.Count == 0)
         {
@@ -217,33 +327,45 @@ public static class SoftwareUnitWriter
         {
             if (!cultures.Contains(text.Culture, StringComparer.OrdinalIgnoreCase))
             {
-                throw new WorkerOperationException(WorkerFailureCategories.TargetNotFound,
-                    $"Comment culture '{text.Culture}' is not a project language. Project languages: {string.Join(", ", cultures)}.");
+                throw new WorkerOperationException(
+                    WorkerFailureCategories.TargetNotFound,
+                    $"Comment culture '{text.Culture}' is not a project language. Project languages: {string.Join(", ", cultures)}."
+                );
             }
         }
     }
 
-    private static UnitRelationType ParseRelationType(string relationType)
-        => relationType switch
+    private static UnitRelationType ParseRelationType(string relationType) =>
+        relationType switch
         {
             nameof(UnitRelationType.SoftwareUnit) => UnitRelationType.SoftwareUnit,
             nameof(UnitRelationType.NonUnitDB) => UnitRelationType.NonUnitDB,
             nameof(UnitRelationType.TODB) => UnitRelationType.TODB,
-            _ => throw new WorkerOperationException(WorkerFailureCategories.ValidationError,
-                $"RelationType '{relationType}' is not valid. Valid values: SoftwareUnit, NonUnitDB, TODB."),
+            _ => throw new WorkerOperationException(
+                WorkerFailureCategories.ValidationError,
+                $"RelationType '{relationType}' is not valid. Valid values: SoftwareUnit, NonUnitDB, TODB."
+            ),
         };
 
-    private static void Capture(PlcSoftwareLocator.DiscoveredPlcSoftware found, string kind, string? unitName, string name)
+    private static void Capture(
+        PlcSoftwareLocator.DiscoveredPlcSoftware found,
+        string kind,
+        string? unitName,
+        string name
+    )
     {
-        if (!PlcWriteExecutionScope.IsEnabled) return;
-        PlcWriteExecutionScope.SetTarget(new PlcWriteExecutionTargetInfo
-        {
-            Kind = kind,
-            DeviceName = found.DeviceName,
-            PlcName = found.Software.Name,
-            UnitName = unitName,
-            Name = name
-        });
+        if (!PlcWriteExecutionScope.IsEnabled)
+            return;
+        PlcWriteExecutionScope.SetTarget(
+            new PlcWriteExecutionTargetInfo
+            {
+                Kind = kind,
+                DeviceName = found.DeviceName,
+                PlcName = found.Software.Name,
+                UnitName = unitName,
+                Name = name,
+            }
+        );
     }
 
     private static void RequireName(string? value, string fieldName)
@@ -252,10 +374,17 @@ public static class SoftwareUnitWriter
             throw new InvalidOperationException($"{fieldName} is required.");
     }
 
-    private static SoftwareUnitMutationResultInfo Result(string operation, ProjectBase project,
-        PlcSoftwareLocator.DiscoveredPlcSoftware found, string unitName, string unitKind,
-        string? relatedObject, string? relationType, List<string> applied)
-        => new()
+    private static SoftwareUnitMutationResultInfo Result(
+        string operation,
+        ProjectBase project,
+        PlcSoftwareLocator.DiscoveredPlcSoftware found,
+        string unitName,
+        string unitKind,
+        string? relatedObject,
+        string? relationType,
+        List<string> applied
+    ) =>
+        new()
         {
             Operation = operation,
             ProjectPath = WindowsPath.FullNameOf(project.Path),
@@ -264,6 +393,6 @@ public static class SoftwareUnitWriter
             UnitKind = unitKind,
             RelatedObject = relatedObject,
             RelationType = relationType,
-            AppliedProperties = applied
+            AppliedProperties = applied,
         };
 }

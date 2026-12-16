@@ -1,9 +1,9 @@
-# ADR-0029: This fork targets the TIA Portal V21.1 Openness API
+# F-0001: This fork targets the TIA Portal V21.1 Openness API
 
 **Status:** Accepted
 **Decided:** 2026-12-09   **Recorded:** 2026-12-09
 **Area:** platform
-**Current home:** [Openness API target](../ARCHITECTURE.md#openness-api-target-opennessapitarget).
+**Current home:** [Openness API target](../../ARCHITECTURE.md#openness-api-target-opennessapitarget).
 
 ## Context
 
@@ -48,6 +48,6 @@ a V21 project to the V21.1 format can be refused instead of performed silently.
   API folder and warns when only Portals of another version are running.
 - Native-behavior guards that rest on V21 evidence stay in place until re-qualified on V21.1.
 - Upstream merges regenerate the reference stubs when they conflict; the routine is in
-  [building from source](../development/building.md#merging-upstream).
+  [building from source](../../development/building.md#merging-upstream).
 - `.ap21` projects remain accepted input, but their behavior in V21.1 is unqualified, including
   whether saving them requires an upgrade.

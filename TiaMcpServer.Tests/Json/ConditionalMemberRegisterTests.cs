@@ -125,19 +125,44 @@ public sealed class ConditionalMemberRegisterTests
         "HmiPage.NextCursor",
         // read_cross_references: present only on a provisional HMI tag selector; path selectors omit it.
         "CrossReferenceSelectorInfo.Hmi",
+        // read_cross_references: present only on an internal PLC data type selector.
+        "CrossReferenceSelectorInfo.PlcType",
         // Supplied only on public patch requests; absent for other operations and normalized execution requests.
         "PlcOperationRequest.Edits",
+        // Tag-state flags appear when the property could be read from Portal.
+        "PlcTagStateInfo.ExternalAccessible",
+        "PlcTagStateInfo.ExternalVisible",
+        "PlcTagStateInfo.ExternalWritable",
+        // update_tag worker payload only, when the corresponding before or after state was read.
+        "TagMutationResultInfo.Before",
+        "TagMutationResultInfo.Observed",
+        // update_tag worker payload only, when a recoverable read error leaves a state unavailable.
+        "TagMutationResultInfo.ReadBackError",
         // Present only when written PLC content has a nonempty fresh export to compare with execution content.
         "PlcOperationVerification.ReadBack",
+        // Present only for a tagState check after both update_tag snapshots were available.
+        "PlcOperationVerification.TagStateDifferences",
+        // Type delete previews include users only when a cross-reference report or in-call evidence is available.
+        "PlcRemoval.Users",
+        // Type-group delete previews only: the types the group and its subgroups hold.
+        "PlcRemoval.Types",
         // Resolved input selected immediately before an attempted patch mutation; absent previews, denials, skipped items and failed replans.
         "WriteAuditItem.ResolvedOperation",
+        // Import-outcome compile rows only, when the PLC's import target object node was located; compile_check omits it.
+        "CompileMessageInfo.Owner",
+        // Import-outcome compile rows only, when the row lies inside an object node (`Group/Sub/Name (FC1)`); compile_check omits it.
+        "CompileMessageInfo.Object",
+        // Import-outcome PLC compile info only, when the target was located and the walk was not truncated; compile_check omits both.
+        "PlcCompileInfo.TargetErrorCount",
+        "PlcCompileInfo.OtherErrorCount",
     };
 
     [Fact]
     public void ConditionalMembers_AreExactlyTheRegisteredSet()
     {
         // The contracts assembly, plus the host response members that share the convention.
-        var actual = typeof(WorkerJson).Assembly.GetTypes()
+        var actual = typeof(WorkerJson)
+            .Assembly.GetTypes()
             .Append(typeof(TiaMcpServer.OperationBatches.StructuredOperationFailure))
             .Append(typeof(TiaMcpServer.Tools.ProjectBindingResult))
             .Append(typeof(TiaMcpServer.Tools.ProjectBindingInfo))
@@ -146,11 +171,15 @@ public sealed class ConditionalMemberRegisterTests
             .Append(typeof(TiaMcpServer.Plc.PlcOperationRequest))
             .Append(typeof(TiaMcpServer.Plc.PlcOperationVerification))
             .Append(typeof(TiaMcpServer.Plc.PlcTargetIdentity))
+            .Append(typeof(TiaMcpServer.Plc.PlcRemoval))
             .Append(typeof(TiaMcpServer.Safety.Pipeline.WriteAuditItem))
-            .SelectMany(type => type
-                .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                .Where(IsWhenWritingNullConditional)
-                .Select(property => $"{type.Name}.{property.Name}"))
+            .SelectMany(type =>
+                type.GetProperties(
+                        BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly
+                    )
+                    .Where(IsWhenWritingNullConditional)
+                    .Select(property => $"{type.Name}.{property.Name}")
+            )
             .OrderBy(entry => entry, StringComparer.Ordinal)
             .ToList();
 
@@ -166,10 +195,12 @@ public sealed class ConditionalMemberRegisterTests
                 + "\"TypeName.PropertyName\"), with its description stating when the member "
                 + "appears; remove an entry only when its member is no longer conditional. "
                 + $"Registered but no longer conditional: [{string.Join(", ", missing)}]. "
-                + $"Conditional but not registered: [{string.Join(", ", unregistered)}].");
+                + $"Conditional but not registered: [{string.Join(", ", unregistered)}]."
+        );
     }
 
-    private static bool IsWhenWritingNullConditional(PropertyInfo property)
-        => property.GetCustomAttributes<JsonIgnoreAttribute>(inherit: false)
+    private static bool IsWhenWritingNullConditional(PropertyInfo property) =>
+        property
+            .GetCustomAttributes<JsonIgnoreAttribute>(inherit: false)
             .Any(attribute => attribute.Condition == JsonIgnoreCondition.WhenWritingNull);
 }

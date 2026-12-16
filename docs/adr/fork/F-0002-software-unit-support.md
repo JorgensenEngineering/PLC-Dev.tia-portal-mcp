@@ -1,10 +1,10 @@
-# ADR-0030: Standard and safety software units resolve through one locator, with Portal as the authority
+# F-0002: Standard and safety software units resolve through one locator, with Portal as the authority
 
 **Status:** Accepted
 **Decided:** 2026-12-09   **Recorded:** 2026-12-09
 **Area:** plc
-**Current home:** [Software units](../ARCHITECTURE.md#software-units-softwareunitlocator) and the
-[PLC operations summary](../SupportedOperations/PLC_OPERATIONS_SUMMARY.md).
+**Current home:** [Software units](../../ARCHITECTURE.md#software-units-softwareunitlocator) and the
+[PLC operations summary](../../SupportedOperations/PLC_OPERATIONS_SUMMARY.md).
 
 ## Context
 

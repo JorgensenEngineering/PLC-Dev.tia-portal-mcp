@@ -9,7 +9,7 @@ namespace TiaMcpServer.OpennessReferenceProbe
     {
         private static Func<FileInfo, Project> OpenWithUpgrade(ProjectComposition projects)
         {
-            // Used only behind open_project's explicit upgrade opt-in (ADR-0035).
+            // Used only behind open_project's explicit upgrade opt-in (F-0007).
             return projects.OpenWithUpgrade;
         }
     }

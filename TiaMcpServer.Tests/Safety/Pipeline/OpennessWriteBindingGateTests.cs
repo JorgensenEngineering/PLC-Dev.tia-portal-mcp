@@ -97,15 +97,21 @@ public sealed class OpennessWriteBindingGateTests
         await entered.Task;
         using var cancellation = new CancellationTokenSource();
         var invoked = false;
-        var waiting = gate.RunUnderLeaseAsync(gate.CurrentBinding, () =>
-        {
-            invoked = true;
-            return Task.FromResult("cancelled");
-        }, cancellation.Token);
+        var waiting = gate.RunUnderLeaseAsync(
+            gate.CurrentBinding,
+            () =>
+            {
+                invoked = true;
+                return Task.FromResult("cancelled");
+            },
+            cancellation.Token
+        );
         cancellation.Cancel();
         try
         {
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(TimeSpan.FromSeconds(2)));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                waiting.WaitAsync(TimeSpan.FromSeconds(2))
+            );
             Assert.False(invoked);
         }
         finally
@@ -119,9 +125,15 @@ public sealed class OpennessWriteBindingGateTests
     public void AccessMode_IsReadWriteWithoutPolicyAndFollowsThePolicyOtherwise()
     {
         using var unrestricted = FakeWorkerClients.Create(binding: new ProjectSessionBinding(null));
-        using var readOnly = FakeWorkerClients.Create(McpAccessMode.ReadOnly, binding: new ProjectSessionBinding(null));
+        using var readOnly = FakeWorkerClients.Create(
+            McpAccessMode.ReadOnly,
+            binding: new ProjectSessionBinding(null)
+        );
 
-        Assert.Equal(McpAccessMode.ReadWrite, new OpennessWriteBindingGate(unrestricted).AccessMode);
+        Assert.Equal(
+            McpAccessMode.ReadWrite,
+            new OpennessWriteBindingGate(unrestricted).AccessMode
+        );
         Assert.Equal(McpAccessMode.ReadOnly, new OpennessWriteBindingGate(readOnly).AccessMode);
     }
 }

@@ -11,7 +11,7 @@ namespace TiaMcpServer.OpennessReferenceProbe
         {
             Action<ProjectSaveMode> saveProject = project.Save;
             Action<ProjectSaveMode> saveLibrary = library.Save;
-            // SaveAsNewVersion is used only behind save_project's explicit opt-in (ADR-0031).
+            // SaveAsNewVersion is used only behind save_project's explicit opt-in (F-0003).
             return new[] { ProjectSaveMode.None, ProjectSaveMode.SaveAsNewVersion };
         }
     }

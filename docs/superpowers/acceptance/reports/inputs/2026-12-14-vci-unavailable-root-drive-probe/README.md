@@ -22,4 +22,4 @@ started its own headless Portal and worked only on copies in a scratch folder (`
 Runs not kept: one synthetic run stopped because the probe created the workspace before its root folder
 existed (Portal requires the folder), and one drive run timed out at Portal start while the Openness access
 dialog was unanswered. Kept for the [VCI unavailable-root-drive report](../../2026-12-14-vci-unavailable-root-drive.md)
-and [ADR-0034](../../../../../adr/0034-vci-unavailable-root-drive.md). No MCP envelopes.
+and [F-0006](../../../../../adr/fork/F-0006-vci-unavailable-root-drive.md). No MCP envelopes.

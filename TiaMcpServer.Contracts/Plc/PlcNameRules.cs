@@ -13,6 +13,7 @@ public static class PlcNameRules
     public const string BlockGroup = "BlockGroup";
     public const string SoftwareUnit = "SoftwareUnit";
     public const string UnitRelation = "UnitRelation";
+    public const string TypeGroup = "TypeGroup";
 
     public static StringComparer Comparer => StringComparer.OrdinalIgnoreCase;
 }

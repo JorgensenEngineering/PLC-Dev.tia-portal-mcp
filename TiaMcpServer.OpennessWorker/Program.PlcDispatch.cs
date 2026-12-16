@@ -1,8 +1,10 @@
 using Siemens.Engineering;
 using TiaMcpServer.Contracts.Block;
+using TiaMcpServer.Contracts.Json;
 using TiaMcpServer.Contracts.Plc;
 using TiaMcpServer.Contracts.Worker;
 using TiaMcpServer.OpennessWorker.Openness.Block;
+using TiaMcpServer.OpennessWorker.Openness.Infrastructure;
 using TiaMcpServer.OpennessWorker.Openness.Plc;
 using TiaMcpServer.OpennessWorker.Worker;
 
@@ -16,7 +18,10 @@ internal static partial class Program
         {
             if (string.IsNullOrEmpty(request.BlockPath))
             {
-                throw new WorkerOperationException(WorkerFailureCategories.ValidationError, "BlockPath is required.");
+                throw new WorkerOperationException(
+                    WorkerFailureCategories.ValidationError,
+                    "BlockPath is required."
+                );
             }
 
             var format = NormalizeFormat(request.Format, SourceFormatNames.Xml);
@@ -24,25 +29,41 @@ internal static partial class Program
 
             return WithEngineeringRoot(request, project =>
             {
-                var content = BlockExporter.Export(project, request.BlockPath!, format, withDependencies);
-                return RawPayload(content, SourceReadWarnings.ForExport(withDependencies, format, content));
+                var content = BlockExporter.Export(
+                    project,
+                    request.BlockPath!,
+                    format,
+                    withDependencies
+                );
+                return RawPayload(
+                    content,
+                    SourceReadWarnings.ForExport(withDependencies, format, content)
+                );
             });
         }
 
         public static WorkerResponse UpdateBlockLogic(WorkerRequest request)
         {
-            var normalizedFormat = BlockUpdateOutcomeDecorator.NormalizeFormatOrNull(request.Format);
+            var normalizedFormat = BlockUpdateOutcomeDecorator.NormalizeFormatOrNull(
+                request.Format
+            );
             var importerEntered = false;
             try
             {
                 if (string.IsNullOrEmpty(request.BlockPath))
                 {
-                    throw new WorkerOperationException(WorkerFailureCategories.ValidationError, "BlockPath is required.");
+                    throw new WorkerOperationException(
+                        WorkerFailureCategories.ValidationError,
+                        "BlockPath is required."
+                    );
                 }
 
                 if (string.IsNullOrEmpty(request.Content))
                 {
-                    throw new WorkerOperationException(WorkerFailureCategories.ValidationError, "Content is required.");
+                    throw new WorkerOperationException(
+                        WorkerFailureCategories.ValidationError,
+                        "Content is required."
+                    );
                 }
 
                 normalizedFormat = NormalizeFormat(request.Format, SourceFormatNames.Xml);
@@ -50,20 +71,39 @@ internal static partial class Program
                 var response = WithEngineeringRoot(request, project =>
                 {
                     importerEntered = true;
-                    var result = BlockImporter.Import(project, request.BlockPath!, request.Content!, normalizedFormat, request.ExpectedContentHash, request.DeferBlockCompilation);
+                    var result = BlockImporter.Import(
+                        project,
+                        request.BlockPath!,
+                        request.Content!,
+                        normalizedFormat,
+                        request.ExpectedContentHash,
+                        request.DeferBlockCompilation
+                    );
                     return RawPayload(result.Payload, result.Warnings, result.Outcome);
                 });
                 return response.Success
                     ? response
-                    : BlockUpdateOutcomeDecorator.Decorate(response, normalizedFormat, importerEntered);
+                    : BlockUpdateOutcomeDecorator.Decorate(
+                        response,
+                        normalizedFormat,
+                        importerEntered
+                    );
             }
             catch (WorkerOperationException exception)
             {
-                return BlockUpdateOutcomeDecorator.Decorate(exception, normalizedFormat, importerEntered);
+                return BlockUpdateOutcomeDecorator.Decorate(
+                    exception,
+                    normalizedFormat,
+                    importerEntered
+                );
             }
             catch (Exception exception)
             {
-                return BlockUpdateOutcomeDecorator.Decorate(exception, normalizedFormat, importerEntered);
+                return BlockUpdateOutcomeDecorator.Decorate(
+                    exception,
+                    normalizedFormat,
+                    importerEntered
+                );
             }
         }
 
@@ -71,7 +111,10 @@ internal static partial class Program
         {
             if (string.IsNullOrEmpty(request.TypePath))
             {
-                throw new WorkerOperationException(WorkerFailureCategories.ValidationError, "TypePath is required.");
+                throw new WorkerOperationException(
+                    WorkerFailureCategories.ValidationError,
+                    "TypePath is required."
+                );
             }
 
             var format = NormalizeFormat(request.Format, SourceFormatNames.Source);
@@ -79,37 +122,156 @@ internal static partial class Program
 
             return WithEngineeringRoot(request, project =>
             {
-                var content = PlcTypeExporter.Export(project, request.TypePath!, format, withDependencies);
-                return RawPayload(content, SourceReadWarnings.ForExport(withDependencies, format, content));
+                var content = PlcTypeExporter.Export(
+                    project,
+                    request.TypePath!,
+                    format,
+                    withDependencies
+                );
+                return RawPayload(
+                    content,
+                    SourceReadWarnings.ForExport(withDependencies, format, content)
+                );
             });
         }
 
-        public static WorkerResponse UpdateTypeContent(WorkerRequest request)
+        public static WorkerResponse CreateType(WorkerRequest request) =>
+            ImportTypeContent(request, PlcTypeImportMode.Create);
+
+        public static WorkerResponse DeleteType(WorkerRequest request)
         {
-            if (string.IsNullOrEmpty(request.TypePath))
+            if (string.IsNullOrWhiteSpace(request.TypePath))
             {
-                throw new WorkerOperationException(WorkerFailureCategories.ValidationError, "TypePath is required.");
+                throw new WorkerOperationException(
+                    WorkerFailureCategories.ValidationError,
+                    "TypePath is required."
+                );
             }
 
-            if (string.IsNullOrEmpty(request.Content))
+            return WithEngineeringRoot(request, project =>
+                Success(PlcTypeMutationService.DeleteType(project, request.TypePath!))
+            );
+        }
+
+        public static WorkerResponse CreateTypeGroup(WorkerRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.TypePath))
             {
-                throw new WorkerOperationException(WorkerFailureCategories.ValidationError, "Content is required.");
+                throw new WorkerOperationException(
+                    WorkerFailureCategories.ValidationError,
+                    "TypePath is required."
+                );
             }
 
-            var format = NormalizeFormat(request.Format, SourceFormatNames.Source);
+            return WithEngineeringRoot(request, project =>
+                Success(PlcTypeMutationService.CreateTypeGroup(project, request.TypePath!))
+            );
+        }
 
-            return WithEngineeringRoot(request, project => Success(
-                PlcTypeImporter.Import(project, request.TypePath!, request.Content!, format, request.ExpectedContentHash)));
+        public static WorkerResponse DeleteTypeGroup(WorkerRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.TypePath))
+            {
+                throw new WorkerOperationException(
+                    WorkerFailureCategories.ValidationError,
+                    "TypePath is required."
+                );
+            }
+
+            return WithEngineeringRoot(request, project =>
+                Success(PlcTypeMutationService.DeleteTypeGroup(project, request.TypePath!))
+            );
+        }
+
+        public static WorkerResponse UpdateTypeContent(WorkerRequest request) =>
+            ImportTypeContent(request, PlcTypeImportMode.Update);
+
+        private static WorkerResponse ImportTypeContent(
+            WorkerRequest request,
+            PlcTypeImportMode mode
+        )
+        {
+            var normalizedFormat = BlockUpdateOutcomeDecorator.NormalizeFormatOrNull(
+                request.Format,
+                SourceFormatNames.Source
+            );
+            var importerEntered = false;
+            try
+            {
+                if (string.IsNullOrEmpty(request.TypePath))
+                {
+                    throw new WorkerOperationException(
+                        WorkerFailureCategories.ValidationError,
+                        "TypePath is required."
+                    );
+                }
+
+                if (string.IsNullOrEmpty(request.Content))
+                {
+                    throw new WorkerOperationException(
+                        WorkerFailureCategories.ValidationError,
+                        "Content is required."
+                    );
+                }
+
+                normalizedFormat = NormalizeFormat(request.Format, SourceFormatNames.Source);
+
+                var response = WithEngineeringRoot(request, project =>
+                {
+                    importerEntered = true;
+                    var (info, result) = PlcTypeImporter.Import(
+                        project,
+                        new PlcTypeImportRequest(
+                            request.TypePath!,
+                            request.Content!,
+                            normalizedFormat,
+                            mode == PlcTypeImportMode.Update ? request.ExpectedContentHash : null,
+                            mode
+                        )
+                    );
+                    return RawPayload(
+                        WorkerJson.SerializePayload(info),
+                        result.Warnings,
+                        result.Outcome
+                    );
+                });
+                return response.Success
+                    ? response
+                    : BlockUpdateOutcomeDecorator.Decorate(
+                        response,
+                        normalizedFormat,
+                        importerEntered
+                    );
+            }
+            catch (WorkerOperationException exception)
+            {
+                return BlockUpdateOutcomeDecorator.Decorate(
+                    exception,
+                    normalizedFormat,
+                    importerEntered
+                );
+            }
+            catch (Exception exception) when (OpennessExceptions.IsRecoverable(exception))
+            {
+                return BlockUpdateOutcomeDecorator.Decorate(
+                    exception,
+                    normalizedFormat,
+                    importerEntered
+                );
+            }
         }
 
         // Direct worker callers retain each operation's default: XML for blocks, source for types.
         private static string NormalizeFormat(string? format, string fallback)
         {
-            if (!SourceFormatNames.TryNormalize(format, fallback, out var normalized, out var error))
+            if (
+                !SourceFormatNames.TryNormalize(format, fallback, out var normalized, out var error)
+            )
             {
                 throw new WorkerOperationException(
                     WorkerFailureCategories.ValidationError,
-                    error ?? "Invalid format.");
+                    error ?? "Invalid format."
+                );
             }
 
             return normalized;
@@ -117,30 +279,85 @@ internal static partial class Program
 
         public static WorkerResponse ListTagTables(WorkerRequest request)
         {
-            return WithEngineeringRoot(request, project => Success(TagTableReader.ReadInventory(
-                project, request.PlcName, request.TableName, request.FolderPath, request.UnitName)));
+            return WithEngineeringRoot(request, project =>
+                Success(
+                    TagTableReader.ReadInventory(
+                        project,
+                        request.PlcName,
+                        request.TableName,
+                        request.FolderPath,
+                        request.UnitName
+                    )
+                )
+            );
+        }
+
+        public static WorkerResponse ListOpcUaServerInterfaces(WorkerRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.OpcUaExportDirectory))
+            {
+                throw new WorkerOperationException(
+                    WorkerFailureCategories.ValidationError,
+                    "OpcUaExportDirectory is required."
+                );
+            }
+
+            return WithEngineeringRoot(request, project =>
+                Success(
+                    OpcUaServerInterfaceReader.ReadInventory(
+                        project,
+                        request.PlcName,
+                        request.OpcUaExportDirectory!
+                    )
+                )
+            );
         }
 
         public static WorkerResponse ListSoftwareUnits(WorkerRequest request)
         {
-            return WithEngineeringRoot(request, project => Success(SoftwareUnitReader.ReadInventory(project, request.PlcName)));
+            return WithEngineeringRoot(request, project =>
+                Success(SoftwareUnitReader.ReadInventory(project, request.PlcName))
+            );
         }
 
         public static WorkerResponse CompileCheck(WorkerRequest request)
         {
-            return WithEngineeringRoot(request, project => Success(CompileChecker.Compile(project, request.PlcName, request.BlockPath, request.UnitName)));
+            return WithEngineeringRoot(request, project =>
+                Success(
+                    CompileChecker.Compile(
+                        project,
+                        request.PlcName,
+                        request.BlockPath,
+                        request.UnitName
+                    )
+                )
+            );
         }
 
         public static WorkerResponse CreateTagTable(WorkerRequest request)
         {
             return TagMutation(request, project =>
-                TagMutationService.CreateTagTable(project, request.PlcName, request.TableName!, request.FolderPath, request.UnitName));
+                TagMutationService.CreateTagTable(
+                    project,
+                    request.PlcName,
+                    request.TableName!,
+                    request.FolderPath,
+                    request.UnitName
+                )
+            );
         }
 
         public static WorkerResponse DeleteTagTable(WorkerRequest request)
         {
             return TagMutation(request, project =>
-                TagMutationService.DeleteTagTable(project, request.PlcName, request.TableName!, request.FolderPath, request.UnitName));
+                TagMutationService.DeleteTagTable(
+                    project,
+                    request.PlcName,
+                    request.TableName!,
+                    request.FolderPath,
+                    request.UnitName
+                )
+            );
         }
 
         public static WorkerResponse CreateTag(WorkerRequest request)
@@ -154,7 +371,9 @@ internal static partial class Program
                     request.Name!,
                     request.DataType!,
                     request.LogicalAddress,
-                    request.UnitName));
+                    request.UnitName
+                )
+            );
         }
 
         public static WorkerResponse UpdateTag(WorkerRequest request)
@@ -172,7 +391,9 @@ internal static partial class Program
                     request.ExternalAccessible,
                     request.ExternalVisible,
                     request.ExternalWritable,
-                    request.UnitName));
+                    request.UnitName
+                )
+            );
         }
 
         public static WorkerResponse DeleteTag(WorkerRequest request)
@@ -184,7 +405,9 @@ internal static partial class Program
                     request.TableName!,
                     request.FolderPath,
                     request.Name!,
-                    request.UnitName));
+                    request.UnitName
+                )
+            );
         }
 
         public static WorkerResponse CreateUserConstant(WorkerRequest request)
@@ -198,7 +421,9 @@ internal static partial class Program
                     request.Name!,
                     request.DataType!,
                     request.Value!,
-                    request.UnitName));
+                    request.UnitName
+                )
+            );
         }
 
         public static WorkerResponse UpdateUserConstant(WorkerRequest request)
@@ -212,7 +437,9 @@ internal static partial class Program
                     request.Name!,
                     request.DataType,
                     request.Value,
-                    request.UnitName));
+                    request.UnitName
+                )
+            );
         }
 
         public static WorkerResponse DeleteUserConstant(WorkerRequest request)
@@ -224,85 +451,150 @@ internal static partial class Program
                     request.TableName!,
                     request.FolderPath,
                     request.Name!,
-                    request.UnitName));
+                    request.UnitName
+                )
+            );
         }
 
         public static WorkerResponse CreateBlock(WorkerRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.BlockPath))
             {
-                throw new WorkerOperationException(WorkerFailureCategories.ValidationError, "BlockPath is required.");
+                throw new WorkerOperationException(
+                    WorkerFailureCategories.ValidationError,
+                    "BlockPath is required."
+                );
             }
 
             if (string.IsNullOrWhiteSpace(request.BlockType))
             {
                 throw new WorkerOperationException(
                     WorkerFailureCategories.ValidationError,
-                    "BlockType is required. Valid values: FB, FC, OB, GlobalDB.");
+                    "BlockType is required. Valid values: FB, FC, OB, GlobalDB."
+                );
             }
 
-            return WithEngineeringRoot(request, project => Success(
-                BlockMutationService.CreateBlock(
-                    project,
-                    request.BlockPath!,
-                    request.BlockType!,
-                    request.Language,
-                    request.OBEventClass)));
+            return WithEngineeringRoot(request, project =>
+                Success(
+                    BlockMutationService.CreateBlock(
+                        project,
+                        request.BlockPath!,
+                        request.BlockType!,
+                        request.Language,
+                        request.OBEventClass
+                    )
+                )
+            );
         }
 
         public static WorkerResponse DeleteBlock(WorkerRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.BlockPath))
             {
-                throw new WorkerOperationException(WorkerFailureCategories.ValidationError, "BlockPath is required.");
+                throw new WorkerOperationException(
+                    WorkerFailureCategories.ValidationError,
+                    "BlockPath is required."
+                );
             }
 
-            return WithEngineeringRoot(request, project => Success(
-                BlockMutationService.DeleteBlock(project, request.BlockPath!)));
+            return WithEngineeringRoot(request, project =>
+                Success(BlockMutationService.DeleteBlock(project, request.BlockPath!))
+            );
         }
 
         public static WorkerResponse CreateBlockGroup(WorkerRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.BlockPath))
             {
-                throw new WorkerOperationException(WorkerFailureCategories.ValidationError, "BlockPath is required.");
+                throw new WorkerOperationException(
+                    WorkerFailureCategories.ValidationError,
+                    "BlockPath is required."
+                );
             }
 
-            return WithEngineeringRoot(request, project => Success(
-                BlockMutationService.CreateBlockGroup(project, request.BlockPath!)));
+            return WithEngineeringRoot(request, project =>
+                Success(BlockMutationService.CreateBlockGroup(project, request.BlockPath!))
+            );
         }
 
         public static WorkerResponse DeleteBlockGroup(WorkerRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.BlockPath))
             {
-                throw new WorkerOperationException(WorkerFailureCategories.ValidationError, "BlockPath is required.");
+                throw new WorkerOperationException(
+                    WorkerFailureCategories.ValidationError,
+                    "BlockPath is required."
+                );
             }
 
-            return WithEngineeringRoot(request, project => Success(
-                BlockMutationService.DeleteBlockGroup(project, request.BlockPath!)));
+            return WithEngineeringRoot(request, project =>
+                Success(BlockMutationService.DeleteBlockGroup(project, request.BlockPath!))
+            );
         }
 
-        public static WorkerResponse CreateSoftwareUnit(WorkerRequest request)
-            => WithEngineeringRoot(request, project => Success(SoftwareUnitWriter.CreateUnit(
-                project, request.PlcName, request.UnitName!, request.Author, request.NamespacePreset, request.UnitComment)));
+        public static WorkerResponse CreateSoftwareUnit(WorkerRequest request) =>
+            WithEngineeringRoot(request, project =>
+                Success(
+                    SoftwareUnitWriter.CreateUnit(
+                        project,
+                        request.PlcName,
+                        request.UnitName!,
+                        request.Author,
+                        request.NamespacePreset,
+                        request.UnitComment
+                    )
+                )
+            );
 
-        public static WorkerResponse UpdateSoftwareUnit(WorkerRequest request)
-            => WithEngineeringRoot(request, project => Success(SoftwareUnitWriter.UpdateUnit(
-                project, request.PlcName, request.UnitName!, request.NewName, request.Author, request.NamespacePreset, request.UnitComment)));
+        public static WorkerResponse UpdateSoftwareUnit(WorkerRequest request) =>
+            WithEngineeringRoot(request, project =>
+                Success(
+                    SoftwareUnitWriter.UpdateUnit(
+                        project,
+                        request.PlcName,
+                        request.UnitName!,
+                        request.NewName,
+                        request.Author,
+                        request.NamespacePreset,
+                        request.UnitComment
+                    )
+                )
+            );
 
-        public static WorkerResponse DeleteSoftwareUnit(WorkerRequest request)
-            => WithEngineeringRoot(request, project => Success(SoftwareUnitWriter.DeleteUnit(project, request.PlcName, request.UnitName!)));
+        public static WorkerResponse DeleteSoftwareUnit(WorkerRequest request) =>
+            WithEngineeringRoot(request, project =>
+                Success(SoftwareUnitWriter.DeleteUnit(project, request.PlcName, request.UnitName!))
+            );
 
-        public static WorkerResponse CreateUnitRelation(WorkerRequest request)
-            => WithEngineeringRoot(request, project => Success(SoftwareUnitWriter.CreateRelation(
-                project, request.PlcName, request.UnitName!, request.RelatedObject!, request.RelationType!)));
+        public static WorkerResponse CreateUnitRelation(WorkerRequest request) =>
+            WithEngineeringRoot(request, project =>
+                Success(
+                    SoftwareUnitWriter.CreateRelation(
+                        project,
+                        request.PlcName,
+                        request.UnitName!,
+                        request.RelatedObject!,
+                        request.RelationType!
+                    )
+                )
+            );
 
-        public static WorkerResponse DeleteUnitRelation(WorkerRequest request)
-            => WithEngineeringRoot(request, project => Success(SoftwareUnitWriter.DeleteRelation(
-                project, request.PlcName, request.UnitName!, request.RelatedObject!)));
+        public static WorkerResponse DeleteUnitRelation(WorkerRequest request) =>
+            WithEngineeringRoot(request, project =>
+                Success(
+                    SoftwareUnitWriter.DeleteRelation(
+                        project,
+                        request.PlcName,
+                        request.UnitName!,
+                        request.RelatedObject!
+                    )
+                )
+            );
 
-        private static WorkerResponse TagMutation(WorkerRequest request, Func<ProjectBase, TagMutationResultInfo> mutate)
+        private static WorkerResponse TagMutation(
+            WorkerRequest request,
+            Func<ProjectBase, TagMutationResultInfo> mutate
+        )
         {
             return WithEngineeringRoot(request, project => Success(mutate(project)));
         }

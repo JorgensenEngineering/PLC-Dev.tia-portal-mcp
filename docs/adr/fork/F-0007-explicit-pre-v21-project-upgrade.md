@@ -1,10 +1,10 @@
-# ADR-0035: Pre-V21 projects open only as an upgraded copy on an explicit open_project opt-in
+# F-0007: Pre-V21 projects open only as an upgraded copy on an explicit open_project opt-in
 
 **Status:** Accepted
 **Decided:** 2026-12-15   **Recorded:** 2026-12-15
 **Area:** platform
-**Current home:** [Projects older than V21](../SupportedOperations/PROJECT_OPERATIONS_SUMMARY.md#projects-older-than-v21)
-and the [guarded lifecycle contract](../ARCHITECTURE.md#guarded-lifecycle-contract).
+**Current home:** [Projects older than V21](../../SupportedOperations/PROJECT_OPERATIONS_SUMMARY.md#projects-older-than-v21)
+and the [guarded lifecycle contract](../../ARCHITECTURE.md#guarded-lifecycle-contract).
 
 ## Context
 
@@ -45,6 +45,6 @@ timeout with a warning (a timeout mid-upgrade leaves Portal's state unknown and 
 
 ## Evidence
 
-- [Live MCP acceptance](../superpowers/acceptance/reports/2026-12-15-pre-v21-open-upgrade-live.md).
-- [Raw probe evidence](../superpowers/acceptance/reports/inputs/2026-12-14-pre-v21-upgrade-probe/README.md); probe
+- [Live MCP acceptance](../../superpowers/acceptance/reports/2026-12-15-pre-v21-open-upgrade-live.md).
+- [Raw probe evidence](../../superpowers/acceptance/reports/inputs/2026-12-14-pre-v21-upgrade-probe/README.md); probe
   source `scripts/probes/pre-v21-upgrade/`.

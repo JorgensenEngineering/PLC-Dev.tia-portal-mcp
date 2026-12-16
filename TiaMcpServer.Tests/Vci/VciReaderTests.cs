@@ -1,15 +1,15 @@
 using System.Text.Json;
 using Siemens.Engineering;
-using Siemens.Engineering.HW;
-using Siemens.Engineering.HW.Features;
 using Siemens.Engineering.HmiUnified;
 using Siemens.Engineering.HmiUnified.Scripts;
+using Siemens.Engineering.HW;
+using Siemens.Engineering.HW.Features;
 using Siemens.Engineering.SW;
 using Siemens.Engineering.SW.Blocks;
 using Siemens.Engineering.SW.Units;
 using Siemens.Engineering.VersionControl;
-using TiaMcpServer.Contracts.Project;
 using TiaMcpServer.Contracts.Json;
+using TiaMcpServer.Contracts.Project;
 using TiaMcpServer.Contracts.Vci;
 using TiaMcpServer.Contracts.Worker;
 using TiaMcpServer.OpennessWorker.Openness.Vci;
@@ -25,11 +25,17 @@ public class VciReaderTests
     {
         var f = new Fixture();
         f.AddMapping(f.Leaf);
-        f.Service.WorkspaceGroup.Workspaces.Create("EmptyFixture", new DirectoryInfo(Path.GetTempPath()));
+        f.Service.WorkspaceGroup.Workspaces.Create(
+            "EmptyFixture",
+            new DirectoryInfo(Path.GetTempPath())
+        );
 
         var result = VciReader.ListWorkspaces(f.Service);
 
-        Assert.Equal(new[] { f.Workspace.Name, "EmptyFixture" }, result.Workspaces.Select(x => x.Name));
+        Assert.Equal(
+            new[] { f.Workspace.Name, "EmptyFixture" },
+            result.Workspaces.Select(x => x.Name)
+        );
         Assert.Equal(f.Workspace.RootPath.FullName, result.Workspaces[0].RootPath);
         Assert.Equal(new int?[] { 1, 0 }, result.Workspaces.Select(x => x.MappingCount));
         Assert.Equal(0, Assert.Single(f.Workspace.MappedObjects).GetStatusCalls);
@@ -40,18 +46,29 @@ public class VciReaderTests
     {
         var f = new Fixture();
         f.AddMapping(f.Leaf);
-        f.Service.WorkspaceGroup.Workspaces.Items.Add(new Workspace { Name = "RootlessFixture", RootPath = null! });
-        f.Service.WorkspaceGroup.Workspaces.Create("EmptyFixture", new DirectoryInfo(Path.GetTempPath()));
+        f.Service.WorkspaceGroup.Workspaces.Items.Add(
+            new Workspace { Name = "RootlessFixture", RootPath = null! }
+        );
+        f.Service.WorkspaceGroup.Workspaces.Create(
+            "EmptyFixture",
+            new DirectoryInfo(Path.GetTempPath())
+        );
 
         var result = VciReader.ListWorkspaces(f.Service);
 
-        Assert.Equal(new[] { f.Workspace.Name, "RootlessFixture", "EmptyFixture" }, result.Workspaces.Select(x => x.Name));
+        Assert.Equal(
+            new[] { f.Workspace.Name, "RootlessFixture", "EmptyFixture" },
+            result.Workspaces.Select(x => x.Name)
+        );
         Assert.Equal(f.Workspace.RootPath.FullName, result.Workspaces[0].RootPath);
         Assert.Null(result.Workspaces[1].RootPath);
         Assert.Equal(Path.GetFullPath(Path.GetTempPath()), result.Workspaces[2].RootPath);
         Assert.Equal(new int?[] { 1, 0, 0 }, result.Workspaces.Select(x => x.MappingCount));
         using var json = JsonDocument.Parse(WorkerJson.SerializePayload(result));
-        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("workspaces")[1].GetProperty("rootPath").ValueKind);
+        Assert.Equal(
+            JsonValueKind.Null,
+            json.RootElement.GetProperty("workspaces")[1].GetProperty("rootPath").ValueKind
+        );
         Assert.Equal(0, Assert.Single(f.Workspace.MappedObjects).GetStatusCalls);
     }
 
@@ -64,11 +81,17 @@ public class VciReaderTests
     {
         var f = new Fixture();
         f.AddMapping(f.Leaf);
-        var offline = new Workspace { Name = "OfflineFixture", RootPath = new DirectoryInfo(@"Q:\Shares\Ws") };
+        var offline = new Workspace
+        {
+            Name = "OfflineFixture",
+            RootPath = new DirectoryInfo(@"Q:\Shares\Ws"),
+        };
         offline.MappedObjects.EnumerationFailure = new NonRecoverableException("Portal terminated");
         f.Service.WorkspaceGroup.Workspaces.Items.Add(offline);
 
-        var result = VciReader.ListWorkspaces(f.Service, root => root == @"Q:\" ? false : Directory.Exists(root));
+        var result = VciReader.ListWorkspaces(f.Service, root =>
+            root == @"Q:\" ? false : Directory.Exists(root)
+        );
 
         var listed = result.Workspaces.Single(w => w.Name == "OfflineFixture");
         Assert.Null(listed.MappingCount);
@@ -77,9 +100,14 @@ public class VciReaderTests
         Assert.Null(result.Workspaces.Single(w => w.Name == f.Workspace.Name).Diagnostic);
         Assert.Equal(0, offline.MappedObjects.EnumerationStarts);
         using var json = JsonDocument.Parse(WorkerJson.SerializePayload(result));
-        var offlineJson = json.RootElement.GetProperty("workspaces").EnumerateArray().Single(w => w.GetProperty("name").GetString() == "OfflineFixture");
+        var offlineJson = json
+            .RootElement.GetProperty("workspaces")
+            .EnumerateArray()
+            .Single(w => w.GetProperty("name").GetString() == "OfflineFixture");
         Assert.Equal(JsonValueKind.Null, offlineJson.GetProperty("mappingCount").ValueKind);
-        Assert.False(json.RootElement.GetProperty("workspaces")[0].TryGetProperty("diagnostic", out _));
+        Assert.False(
+            json.RootElement.GetProperty("workspaces")[0].TryGetProperty("diagnostic", out _)
+        );
     }
 
     [Fact]
@@ -88,10 +116,18 @@ public class VciReaderTests
         var f = new Fixture();
         f.AddMapping(f.Leaf);
         f.Workspace.RootPath = new DirectoryInfo(@"Q:\Shares\Ws");
-        f.Workspace.MappedObjects.EnumerationFailure = new NonRecoverableException("Portal terminated");
+        f.Workspace.MappedObjects.EnumerationFailure = new NonRecoverableException(
+            "Portal terminated"
+        );
 
-        var ex = Assert.Throws<WorkerOperationException>(() => VciReader.ListMappings(f.Service, f.Project,
-            new VciQueryInfo { WorkspaceName = f.Workspace.Name }, OnlyCAvailable));
+        var ex = Assert.Throws<WorkerOperationException>(() =>
+            VciReader.ListMappings(
+                f.Service,
+                f.Project,
+                new VciQueryInfo { WorkspaceName = f.Workspace.Name },
+                OnlyCAvailable
+            )
+        );
 
         Assert.Equal(WorkerFailureCategories.WorkerOperationFailed, ex.FailureCategory);
         Assert.Contains("is on drive Q:, which is not available on this computer", ex.Message);
@@ -104,7 +140,12 @@ public class VciReaderTests
         var f = new Fixture();
         f.Workspace.RootPath = new DirectoryInfo(@"C:\Missing\Ws");
 
-        var result = VciReader.ListMappings(f.Service, f.Project, new VciQueryInfo { WorkspaceName = f.Workspace.Name }, OnlyCAvailable);
+        var result = VciReader.ListMappings(
+            f.Service,
+            f.Project,
+            new VciQueryInfo { WorkspaceName = f.Workspace.Name },
+            OnlyCAvailable
+        );
 
         Assert.Equal(0, result.Total);
         Assert.Equal(1, f.Workspace.MappedObjects.EnumerationStarts);
@@ -132,7 +173,9 @@ public class VciReaderTests
         var mappings = Enumerable.Range(0, 4).Select(_ => f.AddMapping(f.Leaf)).ToArray();
         mappings[0].StatusFailure = new EngineeringException("Outside page.");
         var query = f.Query();
-        query.WithStatus = true; query.Offset = 1; query.Limit = 2;
+        query.WithStatus = true;
+        query.Offset = 1;
+        query.Limit = 2;
 
         var result = VciReader.ListMappings(f.Service, f.Project, query);
 
@@ -149,12 +192,16 @@ public class VciReaderTests
         f.AddMapping(f.Leaf).StatusResult = new IndividualObjectCompareResult
         {
             CompareState = CompareState.Unequal,
-            IndividualObjectCompareDetails = IndividualObjectCompareDetails.ProjectObjectChanged
-                | IndividualObjectCompareDetails.WorkspaceFileChanged
+            IndividualObjectCompareDetails =
+                IndividualObjectCompareDetails.ProjectObjectChanged
+                | IndividualObjectCompareDetails.WorkspaceFileChanged,
         };
-        var query = f.Query(); query.WithStatus = true;
+        var query = f.Query();
+        query.WithStatus = true;
 
-        var status = Assert.Single(VciReader.ListMappings(f.Service, f.Project, query).Mappings).Status!;
+        var status = Assert
+            .Single(VciReader.ListMappings(f.Service, f.Project, query).Mappings)
+            .Status!;
 
         Assert.Equal("Unequal", status.CompareState);
         Assert.Equal("ProjectObjectChanged, WorkspaceFileChanged", status.Details);
@@ -165,10 +212,14 @@ public class VciReaderTests
     {
         var f = new Fixture();
         var mapping = f.AddMapping(f.Leaf);
-        mapping.DirectoryPath = new DirectoryInfo(Path.Combine(f.Workspace.RootPath.FullName, "FixtureFolder", "Nested"));
+        mapping.DirectoryPath = new DirectoryInfo(
+            Path.Combine(f.Workspace.RootPath.FullName, "FixtureFolder", "Nested")
+        );
         mapping.FileFormat = "SCL";
 
-        var result = Assert.Single(VciReader.ListMappings(f.Service, f.Project, f.Query()).Mappings);
+        var result = Assert.Single(
+            VciReader.ListMappings(f.Service, f.Project, f.Query()).Mappings
+        );
 
         Assert.Equal(@"\FixtureFolder\Nested", result.FileKey.Directory);
         Assert.Equal(f.Leaf.Name, result.FileKey.FileName);
@@ -181,9 +232,15 @@ public class VciReaderTests
     public void GoneObject_ReturnsNullPath(bool disposed)
     {
         var f = new Fixture();
-        f.AddMapping(disposed ? new FC { ParentFailure = new EngineeringObjectDisposedException("Gone.") } : null);
+        f.AddMapping(
+            disposed
+                ? new FC { ParentFailure = new EngineeringObjectDisposedException("Gone.") }
+                : null
+        );
 
-        Assert.Null(Assert.Single(VciReader.ListMappings(f.Service, f.Project, f.Query()).Mappings).Path);
+        Assert.Null(
+            Assert.Single(VciReader.ListMappings(f.Service, f.Project, f.Query()).Mappings).Path
+        );
     }
 
     [Fact]
@@ -192,16 +249,32 @@ public class VciReaderTests
         var f = new Fixture();
         var device = Assert.Single(f.Project.Devices);
         var hmi = new HmiSoftware { Name = "FixtureHmi" };
-        device.DeviceItems.Items.Add(new DeviceItem { Parent = device, Container = new SoftwareContainer { Software = hmi } });
+        device.DeviceItems.Items.Add(
+            new DeviceItem
+            {
+                Parent = device,
+                Container = new SoftwareContainer { Software = hmi },
+            }
+        );
         var script = new HmiScriptModule { Name = "FixtureScript", Parent = device };
         hmi.Scripts.Items.Add(script);
         f.AddMapping(script);
-        var expected = Scope(("Device", device.Name), ("HmiSoftware", hmi.Name), ("ScriptModule", script.Name));
+        var expected = Scope(
+            ("Device", device.Name),
+            ("HmiSoftware", hmi.Name),
+            ("ScriptModule", script.Name)
+        );
 
-        var mapping = Assert.Single(VciReader.ListMappings(f.Service, f.Project, f.Query()).Mappings);
+        var mapping = Assert.Single(
+            VciReader.ListMappings(f.Service, f.Project, f.Query()).Mappings
+        );
         var path = Assert.IsType<List<ProjectTreeSelectorSegment>>(mapping.Path);
-        Assert.Equal(expected.Select(x => (x.NodeType, x.Name)), path.Select(x => (x.NodeType, x.Name)));
-        var query = f.Query(); query.Scope = expected;
+        Assert.Equal(
+            expected.Select(x => (x.NodeType, x.Name)),
+            path.Select(x => (x.NodeType, x.Name))
+        );
+        var query = f.Query();
+        query.Scope = expected;
         Assert.Equal(1, VciReader.ListMappings(f.Service, f.Project, query).Total);
         Assert.Same(script, Assert.Single(VciScopeResolver.Expand(f.Project, path)).Object);
     }
@@ -215,7 +288,13 @@ public class VciReaderTests
             var device = new Device { Name = deviceName };
             f.Project.Devices.Items.Add(device);
             var hmi = new HmiSoftware { Name = "Software" };
-            device.DeviceItems.Items.Add(new DeviceItem { Parent = device, Container = new SoftwareContainer { Software = hmi } });
+            device.DeviceItems.Items.Add(
+                new DeviceItem
+                {
+                    Parent = device,
+                    Container = new SoftwareContainer { Software = hmi },
+                }
+            );
             var script = new HmiScriptModule { Name = "Shared", Parent = device };
             hmi.Scripts.Items.Add(script);
             f.AddMapping(script);
@@ -226,7 +305,8 @@ public class VciReaderTests
         foreach (var mapping in mappings)
         {
             var path = Assert.IsType<List<ProjectTreeSelectorSegment>>(mapping.Path);
-            var query = f.Query(); query.Scope = path;
+            var query = f.Query();
+            query.Scope = path;
             Assert.Single(VciReader.ListMappings(f.Service, f.Project, query).Mappings);
         }
     }
@@ -237,16 +317,38 @@ public class VciReaderTests
         var f = new Fixture();
         var device = Assert.Single(f.Project.Devices);
         var hmi = new HmiSoftware { Name = "FixtureHmi" };
-        device.DeviceItems.Items.Add(new DeviceItem { Parent = device, Container = new SoftwareContainer { Software = hmi } });
-        var discovered = new HmiScriptModule { Name = "FixtureScript", Parent = device, NativeIdentity = "native-script" };
+        device.DeviceItems.Items.Add(
+            new DeviceItem
+            {
+                Parent = device,
+                Container = new SoftwareContainer { Software = hmi },
+            }
+        );
+        var discovered = new HmiScriptModule
+        {
+            Name = "FixtureScript",
+            Parent = device,
+            NativeIdentity = "native-script",
+        };
         hmi.Scripts.Items.Add(discovered);
-        var mapped = new HmiScriptModule { Name = discovered.Name, Parent = device, NativeIdentity = discovered.NativeIdentity };
+        var mapped = new HmiScriptModule
+        {
+            Name = discovered.Name,
+            Parent = device,
+            NativeIdentity = discovered.NativeIdentity,
+        };
         f.AddMapping(mapped);
 
         var path = Assert.IsType<List<ProjectTreeSelectorSegment>>(
-            Assert.Single(VciReader.ListMappings(f.Service, f.Project, f.Query()).Mappings).Path);
+            Assert.Single(VciReader.ListMappings(f.Service, f.Project, f.Query()).Mappings).Path
+        );
         Assert.Equal("FixtureHmi", path[1].Name);
-        Assert.True(object.Equals(discovered, Assert.Single(VciScopeResolver.Expand(f.Project, path)).Object));
+        Assert.True(
+            object.Equals(
+                discovered,
+                Assert.Single(VciScopeResolver.Expand(f.Project, path)).Object
+            )
+        );
         Assert.False(ReferenceEquals(discovered, mapped));
     }
 
@@ -259,24 +361,41 @@ public class VciReaderTests
         foreach (var name in new[] { "HmiA", "HmiB" })
         {
             var hmi = new HmiSoftware { Name = name };
-            device.DeviceItems.Items.Add(new DeviceItem { Parent = device, Container = new SoftwareContainer { Software = hmi } });
+            device.DeviceItems.Items.Add(
+                new DeviceItem
+                {
+                    Parent = device,
+                    Container = new SoftwareContainer { Software = hmi },
+                }
+            );
             hmi.Scripts.Items.Add(script);
         }
         f.AddMapping(script);
-        Assert.Null(Assert.Single(VciReader.ListMappings(f.Service, f.Project, f.Query()).Mappings).Path);
+        Assert.Null(
+            Assert.Single(VciReader.ListMappings(f.Service, f.Project, f.Query()).Mappings).Path
+        );
 
         var g = new Fixture();
         var otherDevice = Assert.Single(g.Project.Devices);
         var otherHmi = new HmiSoftware { Name = "ReadableHmi" };
-        otherDevice.DeviceItems.Items.Add(new DeviceItem { Parent = otherDevice,
-            Container = new SoftwareContainer { Software = otherHmi } });
+        otherDevice.DeviceItems.Items.Add(
+            new DeviceItem
+            {
+                Parent = otherDevice,
+                Container = new SoftwareContainer { Software = otherHmi },
+            }
+        );
         var otherScript = new HmiScriptModule { Name = "ReadableScript", Parent = otherDevice };
         otherHmi.Scripts.Items.Add(otherScript);
         g.AddMapping(otherScript);
         var unreadable = new EngineeringException("Synthetic unreadable owner.");
         otherDevice.DeviceItems.Items.Add(new DeviceItem { ServiceFailure = unreadable });
-        Assert.Same(unreadable, Assert.Throws<EngineeringException>(
-            () => VciReader.ListMappings(g.Service, g.Project, g.Query())));
+        Assert.Same(
+            unreadable,
+            Assert.Throws<EngineeringException>(() =>
+                VciReader.ListMappings(g.Service, g.Project, g.Query())
+            )
+        );
     }
 
     [Fact]
@@ -286,15 +405,23 @@ public class VciReaderTests
         var device = Assert.Single(f.Project.Devices);
         var libraryScript = new HmiScriptModule { Name = "LibraryScript" };
         f.AddMapping(libraryScript);
-        Assert.Null(Assert.Single(VciReader.ListMappings(f.Service, f.Project, f.Query()).Mappings).Path);
+        Assert.Null(
+            Assert.Single(VciReader.ListMappings(f.Service, f.Project, f.Query()).Mappings).Path
+        );
 
         var script = new HmiScriptModule { Name = "FixtureScript", Parent = device };
         for (var i = 0; i < 2; i++)
         {
             var hmi = new HmiSoftware { Name = "DuplicateHmi" };
-            device.DeviceItems.Items.Add(new DeviceItem { Parent = device,
-                Container = new SoftwareContainer { Software = hmi } });
-            if (i == 0) hmi.Scripts.Items.Add(script);
+            device.DeviceItems.Items.Add(
+                new DeviceItem
+                {
+                    Parent = device,
+                    Container = new SoftwareContainer { Software = hmi },
+                }
+            );
+            if (i == 0)
+                hmi.Scripts.Items.Add(script);
         }
         f.AddMapping(script);
         Assert.Null(VciReader.ListMappings(f.Service, f.Project, f.Query()).Mappings.Last().Path);
@@ -305,7 +432,9 @@ public class VciReaderTests
     {
         var f = new Fixture();
         var mapping = f.AddMapping(f.Leaf);
-        var query = f.Query(); query.Offset = 10; query.WithStatus = true;
+        var query = f.Query();
+        query.Offset = 10;
+        query.WithStatus = true;
 
         var result = VciReader.ListMappings(f.Service, f.Project, query);
 
@@ -329,14 +458,23 @@ public class VciReaderTests
         f.AddMapping(new FC { Name = "OtherFixture", Parent = other.BlockGroup });
         f.AddMapping(null);
         var query = f.Query();
-        query.Scope = f.PlcScope.Select(x => new ProjectTreeSelectorSegment
-            { NodeType = x.NodeType, Name = x.Name.ToLowerInvariant() }).ToList();
+        query.Scope = f
+            .PlcScope.Select(x => new ProjectTreeSelectorSegment
+            {
+                NodeType = x.NodeType,
+                Name = x.Name.ToLowerInvariant(),
+            })
+            .ToList();
 
         var result = VciReader.ListMappings(f.Service, f.Project, query);
 
         Assert.Equal(3, result.Total);
-        Assert.Contains(result.Mappings, x => x.Path!.Any(s => s.NodeType == ProjectTreeNodeTypes.SystemBlockFolder));
-        Assert.Contains(result.Mappings, x => x.Path!.Any(s => s.NodeType == ProjectTreeNodeTypes.SoftwareUnit));
+        Assert.Contains(result.Mappings, x =>
+            x.Path!.Any(s => s.NodeType == ProjectTreeNodeTypes.SystemBlockFolder)
+        );
+        Assert.Contains(result.Mappings, x =>
+            x.Path!.Any(s => s.NodeType == ProjectTreeNodeTypes.SoftwareUnit)
+        );
     }
 
     [Fact]
@@ -346,7 +484,8 @@ public class VciReaderTests
         var empty = new PlcBlockUserGroup { Name = "EmptyFixture" };
         f.Plc.BlockGroup.Groups.Items.Add(empty);
         f.AddMapping(f.Leaf);
-        var query = f.Query(); query.Scope = f.GroupScope.Concat(Scope(("BlockFolder", empty.Name))).ToList();
+        var query = f.Query();
+        query.Scope = f.GroupScope.Concat(Scope(("BlockFolder", empty.Name))).ToList();
 
         Assert.Equal(0, VciReader.ListMappings(f.Service, f.Project, query).Total);
     }
@@ -355,29 +494,35 @@ public class VciReaderTests
     public void UnknownScope_IsTargetNotFound()
     {
         var f = new Fixture();
-        var query = f.Query(); query.Scope = Scope(("Device", "MissingFixture"));
-        AssertFailure(WorkerFailureCategories.TargetNotFound,
-            () => VciReader.ListMappings(f.Service, f.Project, query));
+        var query = f.Query();
+        query.Scope = Scope(("Device", "MissingFixture"));
+        AssertFailure(WorkerFailureCategories.TargetNotFound, () =>
+            VciReader.ListMappings(f.Service, f.Project, query)
+        );
     }
 
     [Fact]
     public void UnknownWorkspace_IsTargetNotFound()
     {
         var f = new Fixture();
-        var query = f.Query(); query.WorkspaceName = "MissingFixture";
-        AssertFailure(WorkerFailureCategories.TargetNotFound,
-            () => VciReader.ListMappings(f.Service, f.Project, query));
+        var query = f.Query();
+        query.WorkspaceName = "MissingFixture";
+        AssertFailure(WorkerFailureCategories.TargetNotFound, () =>
+            VciReader.ListMappings(f.Service, f.Project, query)
+        );
     }
 
     [Fact]
     public void WorkspaceName_IsCaseInsensitiveButMustBeUnique()
     {
         var f = new Fixture();
-        var query = f.Query(); query.WorkspaceName = f.Workspace.Name.ToLowerInvariant();
+        var query = f.Query();
+        query.WorkspaceName = f.Workspace.Name.ToLowerInvariant();
         Assert.Empty(VciReader.ListMappings(f.Service, f.Project, query).Mappings);
         f.Service.WorkspaceGroup.Workspaces.Items.Add(new Workspace { Name = query.WorkspaceName });
-        AssertFailure(WorkerFailureCategories.TargetAmbiguous,
-            () => VciReader.ListMappings(f.Service, f.Project, query));
+        AssertFailure(WorkerFailureCategories.TargetAmbiguous, () =>
+            VciReader.ListMappings(f.Service, f.Project, query)
+        );
     }
 
     [Theory]
@@ -387,9 +532,12 @@ public class VciReaderTests
     public void InvalidPaging_IsValidationError(int offset, int limit)
     {
         var f = new Fixture();
-        var query = f.Query(); query.Offset = offset; query.Limit = limit;
-        AssertFailure(WorkerFailureCategories.ValidationError,
-            () => VciReader.ListMappings(f.Service, f.Project, query));
+        var query = f.Query();
+        query.Offset = offset;
+        query.Limit = limit;
+        AssertFailure(WorkerFailureCategories.ValidationError, () =>
+            VciReader.ListMappings(f.Service, f.Project, query)
+        );
     }
 
     [Fact]
@@ -398,7 +546,11 @@ public class VciReaderTests
         var f = new Fixture();
         f.Workspace.SupportedFormats[f.Leaf] = new[] { "SimaticML", "SCL", "liblink" };
 
-        var result = VciReader.SupportedFormats(f.Service, f.Project, new VciQueryInfo { Scope = f.LeafScope });
+        var result = VciReader.SupportedFormats(
+            f.Service,
+            f.Project,
+            new VciQueryInfo { Scope = f.LeafScope }
+        );
 
         Assert.Equal(new[] { "SimaticML", "SCL", "liblink" }, result.Formats);
         Assert.Same(f.Leaf, Assert.Single(f.Workspace.SupportedFormatCalls));
@@ -408,11 +560,22 @@ public class VciReaderTests
     public void SupportedFormats_UsesRequestedWorkspace()
     {
         var f = new Fixture();
-        var other = f.Service.WorkspaceGroup.Workspaces.Create("OtherFixture", f.Workspace.RootPath);
+        var other = f.Service.WorkspaceGroup.Workspaces.Create(
+            "OtherFixture",
+            f.Workspace.RootPath
+        );
         other.SupportedFormats[f.Leaf] = new[] { "SCL" };
 
-        Assert.Equal(new[] { "SCL" }, VciReader.SupportedFormats(f.Service, f.Project,
-            new VciQueryInfo { WorkspaceName = other.Name, Scope = f.LeafScope }).Formats);
+        Assert.Equal(
+            new[] { "SCL" },
+            VciReader
+                .SupportedFormats(
+                    f.Service,
+                    f.Project,
+                    new VciQueryInfo { WorkspaceName = other.Name, Scope = f.LeafScope }
+                )
+                .Formats
+        );
         Assert.Empty(f.Workspace.SupportedFormatCalls);
     }
 
@@ -420,8 +583,13 @@ public class VciReaderTests
     public void SupportedFormats_GroupWithOneLeaf_IsValidationError()
     {
         var f = new Fixture();
-        AssertFailure(WorkerFailureCategories.ValidationError,
-            () => VciReader.SupportedFormats(f.Service, f.Project, new VciQueryInfo { Scope = f.GroupScope }));
+        AssertFailure(WorkerFailureCategories.ValidationError, () =>
+            VciReader.SupportedFormats(
+                f.Service,
+                f.Project,
+                new VciQueryInfo { Scope = f.GroupScope }
+            )
+        );
         Assert.Empty(f.Workspace.SupportedFormatCalls);
     }
 
@@ -430,8 +598,13 @@ public class VciReaderTests
     {
         var f = new Fixture();
         f.Plc.BlockGroup.Blocks.Items.Add(new FC { Name = f.Leaf.Name });
-        AssertFailure(WorkerFailureCategories.TargetAmbiguous,
-            () => VciReader.SupportedFormats(f.Service, f.Project, new VciQueryInfo { Scope = f.LeafScope }));
+        AssertFailure(WorkerFailureCategories.TargetAmbiguous, () =>
+            VciReader.SupportedFormats(
+                f.Service,
+                f.Project,
+                new VciQueryInfo { Scope = f.LeafScope }
+            )
+        );
         Assert.Empty(f.Workspace.SupportedFormatCalls);
     }
 
@@ -440,8 +613,13 @@ public class VciReaderTests
     {
         var f = new Fixture();
         f.Service.WorkspaceGroup.Workspaces.Items.Clear();
-        var failure = AssertFailure(WorkerFailureCategories.TargetNotFound,
-            () => VciReader.SupportedFormats(f.Service, f.Project, new VciQueryInfo { Scope = f.LeafScope }));
+        var failure = AssertFailure(WorkerFailureCategories.TargetNotFound, () =>
+            VciReader.SupportedFormats(
+                f.Service,
+                f.Project,
+                new VciQueryInfo { Scope = f.LeafScope }
+            )
+        );
         Assert.Contains("create", failure.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -452,26 +630,34 @@ public class VciReaderTests
     public void Dispatch_ReturnsTheTypedReadResult(string method, Type resultType)
     {
         var f = new Fixture();
-        var query = f.Query(); query.Scope = f.LeafScope;
+        var query = f.Query();
+        query.Scope = f.LeafScope;
         Assert.IsType(resultType, VciDispatch.Read(f.Project, method, query));
     }
 
     [Fact]
     public void Dispatch_RejectsNonStandaloneRoot()
     {
-        AssertFailure(WorkerFailureCategories.UnsupportedCapability,
-            () => VciDispatch.Read(new Siemens.Engineering.Multiuser.MultiuserProject(), "vci_list_workspaces", new VciQueryInfo()));
+        AssertFailure(WorkerFailureCategories.UnsupportedCapability, () =>
+            VciDispatch.Read(
+                new Siemens.Engineering.Multiuser.MultiuserProject(),
+                "vci_list_workspaces",
+                new VciQueryInfo()
+            )
+        );
     }
 
     [Fact]
     public void Dispatch_RejectsMissingServiceAndUnknownMethod()
     {
         var f = new Fixture();
-        AssertFailure(WorkerFailureCategories.ValidationError,
-            () => VciDispatch.Read(f.Project, "vci_unknown", f.Query()));
+        AssertFailure(WorkerFailureCategories.ValidationError, () =>
+            VciDispatch.Read(f.Project, "vci_unknown", f.Query())
+        );
         f.Project.VersionControlInterface = null;
-        AssertFailure(WorkerFailureCategories.UnsupportedCapability,
-            () => VciDispatch.Read(f.Project, "vci_list_workspaces", f.Query()));
+        AssertFailure(WorkerFailureCategories.UnsupportedCapability, () =>
+            VciDispatch.Read(f.Project, "vci_list_workspaces", f.Query())
+        );
     }
 
     [Theory]
@@ -485,15 +671,30 @@ public class VciReaderTests
         var f = new Fixture();
         var failure = new NonRecoverableException("Synthetic Portal loss.");
         var mapping = f.AddMapping(f.Leaf);
-        var query = f.Query(); query.WithStatus = true; query.Scope = f.LeafScope;
-        if (site == "service") f.Project.ServiceFailure = failure;
-        if (site == "enumeration") f.Workspace.MappedObjects.EnumerationFailure = failure;
-        if (site == "path") f.Leaf.ParentFailure = failure;
-        if (site == "status") mapping.StatusFailure = failure;
-        if (site == "formats") f.Workspace.ThrowOnLeaf.Add(f.Leaf, failure);
+        var query = f.Query();
+        query.WithStatus = true;
+        query.Scope = f.LeafScope;
+        if (site == "service")
+            f.Project.ServiceFailure = failure;
+        if (site == "enumeration")
+            f.Workspace.MappedObjects.EnumerationFailure = failure;
+        if (site == "path")
+            f.Leaf.ParentFailure = failure;
+        if (site == "status")
+            mapping.StatusFailure = failure;
+        if (site == "formats")
+            f.Workspace.ThrowOnLeaf.Add(f.Leaf, failure);
 
-        Assert.Same(failure, Assert.Throws<NonRecoverableException>(
-            () => VciDispatch.Read(f.Project, site == "formats" ? "vci_supported_formats" : "vci_list_mappings", query)));
+        Assert.Same(
+            failure,
+            Assert.Throws<NonRecoverableException>(() =>
+                VciDispatch.Read(
+                    f.Project,
+                    site == "formats" ? "vci_supported_formats" : "vci_list_mappings",
+                    query
+                )
+            )
+        );
     }
 
     [Fact]
@@ -501,9 +702,14 @@ public class VciReaderTests
     {
         var f = new Fixture();
         var failure = new EngineeringException("Synthetic unreadable path.");
-        f.AddMapping(f.Leaf); f.Leaf.ParentFailure = failure;
-        Assert.Same(failure, Assert.Throws<EngineeringException>(
-            () => VciReader.ListMappings(f.Service, f.Project, f.Query())));
+        f.AddMapping(f.Leaf);
+        f.Leaf.ParentFailure = failure;
+        Assert.Same(
+            failure,
+            Assert.Throws<EngineeringException>(() =>
+                VciReader.ListMappings(f.Service, f.Project, f.Query())
+            )
+        );
     }
 
     private static WorkerOperationException AssertFailure(string category, Action action)
@@ -513,8 +719,12 @@ public class VciReaderTests
         return failure;
     }
 
-    private static List<ProjectTreeSelectorSegment> Scope(params (string Type, string Name)[] segments)
-        => segments.Select(x => new ProjectTreeSelectorSegment { NodeType = x.Type, Name = x.Name }).ToList();
+    private static List<ProjectTreeSelectorSegment> Scope(
+        params (string Type, string Name)[] segments
+    ) =>
+        segments
+            .Select(x => new ProjectTreeSelectorSegment { NodeType = x.Type, Name = x.Name })
+            .ToList();
 
     private sealed class Fixture
     {
@@ -526,28 +736,40 @@ public class VciReaderTests
         public List<ProjectTreeSelectorSegment> PlcScope { get; }
         public List<ProjectTreeSelectorSegment> GroupScope { get; }
         public List<ProjectTreeSelectorSegment> LeafScope { get; }
+
         public Fixture()
         {
             Project.VersionControlInterface = Service;
-            Workspace = Service.WorkspaceGroup.Workspaces.Create("FixtureWorkspace",
-                new DirectoryInfo(Path.Combine(Path.GetTempPath(), "VciReaderFixture")));
+            Workspace = Service.WorkspaceGroup.Workspaces.Create(
+                "FixtureWorkspace",
+                new DirectoryInfo(Path.Combine(Path.GetTempPath(), "VciReaderFixture"))
+            );
             var device = new Device { Name = "FixtureDevice" };
             Project.Devices.Items.Add(device);
-            var item = new DeviceItem { Parent = device, Container = new SoftwareContainer { Software = Plc } };
-            device.DeviceItems.Items.Add(item); Plc.Parent = item;
+            var item = new DeviceItem
+            {
+                Parent = device,
+                Container = new SoftwareContainer { Software = Plc },
+            };
+            device.DeviceItems.Items.Add(item);
+            Plc.Parent = item;
             Plc.BlockGroup.Name = "FixtureBlocks";
             Plc.BlockGroup.Blocks.Items.Add(Leaf);
             PlcScope = Scope(("Device", device.Name), ("PlcSoftware", Plc.Name));
             GroupScope = PlcScope.Concat(Scope(("BlockFolder", Plc.BlockGroup.Name))).ToList();
             LeafScope = GroupScope.Concat(Scope(("FC", Leaf.Name))).ToList();
         }
+
         public VciQueryInfo Query() => new() { WorkspaceName = Workspace.Name };
+
         public MappedObject AddMapping(IEngineeringObject? leaf)
         {
             var mapping = new MappedObject
             {
-                EngineeringObject = leaf, FileNameWithoutExtension = Leaf.Name,
-                DirectoryPath = Workspace.RootPath, Workspace = Workspace
+                EngineeringObject = leaf,
+                FileNameWithoutExtension = Leaf.Name,
+                DirectoryPath = Workspace.RootPath,
+                Workspace = Workspace,
             };
             Workspace.MappedObjects.Items.Add(mapping);
             return mapping;

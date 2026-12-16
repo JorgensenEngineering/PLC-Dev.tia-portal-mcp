@@ -48,6 +48,6 @@ required version from TIA Portal V21 to TIA Portal V21.1"). Through Openness, an
 V21 project needs the V21.1 format, independent of V21.1-only features such as firmware V4.2.
 
 Kept for the [legacy `.ap21` live acceptance](../../2026-12-09-legacy-ap21-live.md) and
-[ADR-0031](../../../../../adr/0031-explicit-v21-project-upgrade.md). Each run folder holds
+[F-0003](../../../../../adr/fork/F-0003-explicit-v21-project-upgrade.md). Each run folder holds
 `journal.jsonl` (one line per native step) and `summary.json` (the per-case observations). No MCP
 envelopes.

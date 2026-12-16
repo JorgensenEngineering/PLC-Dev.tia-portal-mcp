@@ -17,20 +17,25 @@ public sealed class HardwarePageWorkerClientTests
     public async Task FirstPage_CapturesHostSnapshotAfterEnteringTheSerializedBindingOperation()
     {
         var binding = new ProjectSessionBinding(null);
-        using var client = FakeWorkerClients.Create(binding: binding, requestTimeout: TimeSpan.FromSeconds(5));
+        using var client = FakeWorkerClients.Create(
+            binding: binding,
+            requestTimeout: TimeSpan.FromSeconds(5)
+        );
         var bootstrap = await BoundFirstPageAsync(client, binding, "hardware-pagination");
         var identity = AssertCompleteIdentity(bootstrap.WorkerResult);
         var before = binding.CaptureSnapshot();
-        var enteredLease = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseLease = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var blocker = client.ExecuteWithPinnedBindingAsync(
-            before,
-            async () =>
-            {
-                enteredLease.TrySetResult(true);
-                await releaseLease.Task;
-                return WorkerCallResult.Ok("{}");
-            });
+        var enteredLease = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var releaseLease = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var blocker = client.ExecuteWithPinnedBindingAsync(before, async () =>
+        {
+            enteredLease.TrySetResult(true);
+            await releaseLease.Task;
+            return WorkerCallResult.Ok("{}");
+        });
         await enteredLease.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         var firstPage = client.ReadHardwarePageCandidatesAsync(
@@ -41,11 +46,15 @@ public sealed class HardwarePageWorkerClientTests
             pageSize: 50,
             continuation: null,
             requiredHostBinding: null,
-            expectedSessionIdentity: null);
+            expectedSessionIdentity: null
+        );
 
         // A fresh binding (new id/revision) on the same worker identity while the lease is held.
         Assert.True(binding.Clear(null, out var clearError), clearError);
-        Assert.True(binding.BindVerified(identity, forceRebind: false, out var bindError), bindError);
+        Assert.True(
+            binding.BindVerified(identity, forceRebind: false, out var bindError),
+            bindError
+        );
         var rebound = binding.CaptureSnapshot();
         releaseLease.TrySetResult(true);
 
@@ -65,7 +74,10 @@ public sealed class HardwarePageWorkerClientTests
         Directory.CreateDirectory(directory.Path);
         using var requests = new FakeWorkerRequestLog(directory.Path);
         var binding = new ProjectSessionBinding(null);
-        using var client = FakeWorkerClients.Create(binding: binding, requestTimeout: TimeSpan.FromSeconds(5));
+        using var client = FakeWorkerClients.Create(
+            binding: binding,
+            requestTimeout: TimeSpan.FromSeconds(5)
+        );
 
         var call = await FirstPageAsync(client, ProjectPath);
 
@@ -83,7 +95,10 @@ public sealed class HardwarePageWorkerClientTests
         Directory.CreateDirectory(directory.Path);
         using var requests = new FakeWorkerRequestLog(directory.Path);
         var binding = new ProjectSessionBinding(null);
-        using var client = FakeWorkerClients.Create(binding: binding, requestTimeout: TimeSpan.FromSeconds(5));
+        using var client = FakeWorkerClients.Create(
+            binding: binding,
+            requestTimeout: TimeSpan.FromSeconds(5)
+        );
         var first = await BoundFirstPageAsync(client, binding, ProjectPath);
         var expectedIdentity = AssertCompleteIdentity(first.WorkerResult);
         Assert.True(binding.Clear(null, out var clearError), clearError);
@@ -97,10 +112,14 @@ public sealed class HardwarePageWorkerClientTests
             pageSize: 23,
             continuation: Continuation(),
             requiredHostBinding: first.HostBinding,
-            expectedSessionIdentity: expectedIdentity);
+            expectedSessionIdentity: expectedIdentity
+        );
 
         Assert.False(continuation.WorkerResult.Success);
-        Assert.Equal(WorkerFailureCategories.CursorBindingMismatch, continuation.WorkerResult.FailureCategory);
+        Assert.Equal(
+            WorkerFailureCategories.CursorBindingMismatch,
+            continuation.WorkerResult.FailureCategory
+        );
         Assert.Equal(ProjectSessionBinding.BindFirstMessage, continuation.WorkerResult.Error);
         Assert.Equal(sentBefore, requests.Methods().Length);
         Assert.Equal(ProjectBindingSnapshot.UnboundState, binding.CaptureSnapshot().State);
@@ -110,7 +129,10 @@ public sealed class HardwarePageWorkerClientTests
     public async Task Continuation_SendsTheBoundPathAndCursorIdentity()
     {
         var binding = new ProjectSessionBinding(null);
-        using var client = FakeWorkerClients.Create(binding: binding, requestTimeout: TimeSpan.FromSeconds(5));
+        using var client = FakeWorkerClients.Create(
+            binding: binding,
+            requestTimeout: TimeSpan.FromSeconds(5)
+        );
         var first = await BoundFirstPageAsync(client, binding, ProjectPath);
         var expectedIdentity = AssertCompleteIdentity(first.WorkerResult);
 
@@ -122,18 +144,25 @@ public sealed class HardwarePageWorkerClientTests
             pageSize: 23,
             continuation: Continuation(),
             requiredHostBinding: first.HostBinding,
-            expectedSessionIdentity: expectedIdentity);
+            expectedSessionIdentity: expectedIdentity
+        );
         Assert.True(equivalent.WorkerResult.Success, equivalent.WorkerResult.Error);
         // The echo scenario returns the continuation request the worker received.
         using (var request = JsonDocument.Parse(equivalent.WorkerResult.Payload))
         {
             Assert.Equal(ProjectPath, request.RootElement.GetProperty("projectPath").GetString());
             Assert.Equal(23, request.RootElement.GetProperty("hardwarePageSize").GetInt32());
-            Assert.Equal(7, request.RootElement
-                .GetProperty("hardwarePageContinuation")
-                .GetProperty("offset")
-                .GetInt32());
-            AssertIdentity(expectedIdentity, request.RootElement.GetProperty("expectedSessionIdentity"));
+            Assert.Equal(
+                7,
+                request
+                    .RootElement.GetProperty("hardwarePageContinuation")
+                    .GetProperty("offset")
+                    .GetInt32()
+            );
+            AssertIdentity(
+                expectedIdentity,
+                request.RootElement.GetProperty("expectedSessionIdentity")
+            );
         }
 
         var nextRequest = await client.ReadHardwarePageCandidatesAsync(
@@ -144,7 +173,8 @@ public sealed class HardwarePageWorkerClientTests
             pageSize: 50,
             continuation: null,
             requiredHostBinding: null,
-            expectedSessionIdentity: null);
+            expectedSessionIdentity: null
+        );
         Assert.True(nextRequest.WorkerResult.Success, nextRequest.WorkerResult.Error);
         Assert.Equal(ProjectPath, nextRequest.WorkerResult.SessionIdentity?.ProjectPath);
     }
@@ -157,7 +187,10 @@ public sealed class HardwarePageWorkerClientTests
     {
         var binding = new ProjectSessionBinding(null);
         var identity = Identity(@"C:\Projects\Bound.ap21");
-        Assert.True(binding.BindVerified(identity, forceRebind: false, out var bindError), bindError);
+        Assert.True(
+            binding.BindVerified(identity, forceRebind: false, out var bindError),
+            bindError
+        );
         var current = binding.CaptureSnapshot();
         var required = new ProjectBindingSnapshot(
             current.State,
@@ -167,11 +200,13 @@ public sealed class HardwarePageWorkerClientTests
             current.WorkerSessionId,
             current.SessionGeneration,
             current.PortalProcessId,
-            current.InvalidatedReason);
+            current.InvalidatedReason
+        );
         using var client = new OpennessWorkerClient(
             binding,
             workerExecutablePath: MissingWorkerPath(),
-            requestTimeout: TimeSpan.FromSeconds(1));
+            requestTimeout: TimeSpan.FromSeconds(1)
+        );
 
         var call = await client.ReadHardwarePageCandidatesAsync(
             deviceName: null,
@@ -181,10 +216,14 @@ public sealed class HardwarePageWorkerClientTests
             pageSize: 50,
             continuation: Continuation(),
             requiredHostBinding: required,
-            expectedSessionIdentity: identity);
+            expectedSessionIdentity: identity
+        );
 
         Assert.False(call.WorkerResult.Success);
-        Assert.Equal(WorkerFailureCategories.CursorBindingMismatch, call.WorkerResult.FailureCategory);
+        Assert.Equal(
+            WorkerFailureCategories.CursorBindingMismatch,
+            call.WorkerResult.FailureCategory
+        );
         Assert.True(current.SameBinding(call.HostBinding));
     }
 
@@ -195,18 +234,21 @@ public sealed class HardwarePageWorkerClientTests
         using var client = new OpennessWorkerClient(
             binding,
             workerExecutablePath: MissingWorkerPath(),
-            requestTimeout: TimeSpan.FromSeconds(1));
+            requestTimeout: TimeSpan.FromSeconds(1)
+        );
         var required = binding.CaptureSnapshot();
-        var enteredLease = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseLease = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var blocker = client.ExecuteWithPinnedBindingAsync(
-            required,
-            async () =>
-            {
-                enteredLease.TrySetResult(true);
-                await releaseLease.Task;
-                return WorkerCallResult.Ok("{}");
-            });
+        var enteredLease = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var releaseLease = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var blocker = client.ExecuteWithPinnedBindingAsync(required, async () =>
+        {
+            enteredLease.TrySetResult(true);
+            await releaseLease.Task;
+            return WorkerCallResult.Ok("{}");
+        });
         await enteredLease.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         var continuation = client.ReadHardwarePageCandidatesAsync(
@@ -217,30 +259,50 @@ public sealed class HardwarePageWorkerClientTests
             pageSize: 50,
             continuation: Continuation(),
             requiredHostBinding: required,
-            expectedSessionIdentity: Identity(ProjectPath));
+            expectedSessionIdentity: Identity(ProjectPath)
+        );
         Assert.False(continuation.IsCompleted);
 
-        Assert.True(binding.Bind(@"C:\Projects\NowBound.ap21", forceRebind: false, out var bindError), bindError);
+        Assert.True(
+            binding.Bind(@"C:\Projects\NowBound.ap21", forceRebind: false, out var bindError),
+            bindError
+        );
         releaseLease.TrySetResult(true);
 
         var blocked = await blocker.WaitAsync(TimeSpan.FromSeconds(5));
         var call = await continuation.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(blocked.Success);
         Assert.False(call.WorkerResult.Success);
-        Assert.Equal(WorkerFailureCategories.CursorBindingMismatch, call.WorkerResult.FailureCategory);
+        Assert.Equal(
+            WorkerFailureCategories.CursorBindingMismatch,
+            call.WorkerResult.FailureCategory
+        );
         Assert.Equal(ProjectBindingSnapshot.ConfiguredUnverifiedState, call.HostBinding.State);
     }
 
     [Theory]
-    [InlineData("hardware-pagination-missing-continuation-identity", WorkerFailureCategories.ProtocolError)]
-    [InlineData("hardware-pagination-identity-drift", WorkerFailureCategories.CursorBindingMismatch)]
-    [InlineData("hardware-pagination-binding-conflict", WorkerFailureCategories.CursorBindingMismatch)]
+    [InlineData(
+        "hardware-pagination-missing-continuation-identity",
+        WorkerFailureCategories.ProtocolError
+    )]
+    [InlineData(
+        "hardware-pagination-identity-drift",
+        WorkerFailureCategories.CursorBindingMismatch
+    )]
+    [InlineData(
+        "hardware-pagination-binding-conflict",
+        WorkerFailureCategories.CursorBindingMismatch
+    )]
     public async Task Continuation_MapsEnvelopeIdentityFailures(
         string scenario,
-        string expectedCategory)
+        string expectedCategory
+    )
     {
         var binding = new ProjectSessionBinding(null);
-        using var client = FakeWorkerClients.Create(binding: binding, requestTimeout: TimeSpan.FromSeconds(5));
+        using var client = FakeWorkerClients.Create(
+            binding: binding,
+            requestTimeout: TimeSpan.FromSeconds(5)
+        );
         var first = await BoundFirstPageAsync(client, binding, scenario);
         var identity = AssertCompleteIdentity(first.WorkerResult);
 
@@ -252,7 +314,8 @@ public sealed class HardwarePageWorkerClientTests
             pageSize: 50,
             continuation: Continuation(),
             requiredHostBinding: first.HostBinding,
-            expectedSessionIdentity: identity);
+            expectedSessionIdentity: identity
+        );
 
         Assert.False(call.WorkerResult.Success);
         Assert.Equal(expectedCategory, call.WorkerResult.FailureCategory);
@@ -262,9 +325,16 @@ public sealed class HardwarePageWorkerClientTests
     public async Task SuccessfulFirstPage_DoesNotAcceptPayloadIdentityWhenEnvelopeIdentityIsMissing()
     {
         var binding = new ProjectSessionBinding(null);
-        using var client = FakeWorkerClients.Create(binding: binding, requestTimeout: TimeSpan.FromSeconds(5));
+        using var client = FakeWorkerClients.Create(
+            binding: binding,
+            requestTimeout: TimeSpan.FromSeconds(5)
+        );
 
-        var call = await BoundFirstPageAsync(client, binding, "hardware-pagination-payload-only-identity");
+        var call = await BoundFirstPageAsync(
+            client,
+            binding,
+            "hardware-pagination-payload-only-identity"
+        );
 
         Assert.False(call.WorkerResult.Success);
         Assert.Equal(WorkerFailureCategories.ProtocolError, call.WorkerResult.FailureCategory);
@@ -274,7 +344,10 @@ public sealed class HardwarePageWorkerClientTests
     public async Task FirstPageFailure_RetainsItsOriginalFailureCategory()
     {
         var binding = new ProjectSessionBinding(null);
-        using var client = FakeWorkerClients.Create(binding: binding, requestTimeout: TimeSpan.FromSeconds(5));
+        using var client = FakeWorkerClients.Create(
+            binding: binding,
+            requestTimeout: TimeSpan.FromSeconds(5)
+        );
 
         var call = await BoundFirstPageAsync(client, binding, "worker-error-with-category");
 
@@ -285,7 +358,8 @@ public sealed class HardwarePageWorkerClientTests
     private static async Task<HardwarePageWorkerCallResult> BoundFirstPageAsync(
         OpennessWorkerClient client,
         ProjectSessionBinding binding,
-        string projectPath)
+        string projectPath
+    )
     {
         await FakeWorkerBinding.BindVerifiedAsync(client, binding, projectPath);
         return await FirstPageAsync(client, projectPath);
@@ -293,7 +367,8 @@ public sealed class HardwarePageWorkerClientTests
 
     private static async Task<HardwarePageWorkerCallResult> FirstPageAsync(
         OpennessWorkerClient client,
-        string projectPath)
+        string projectPath
+    )
     {
         using var uiOpen = FakeWorkerUiOpenProject.ForWorkerRelativePath(projectPath);
         return await client.ReadHardwarePageCandidatesAsync(
@@ -304,23 +379,25 @@ public sealed class HardwarePageWorkerClientTests
             pageSize: 50,
             continuation: null,
             requiredHostBinding: null,
-            expectedSessionIdentity: null);
+            expectedSessionIdentity: null
+        );
     }
 
-    private static HardwarePageContinuationInfo Continuation()
-        => new(
+    private static HardwarePageContinuationInfo Continuation() =>
+        new(
             OrderingVersion: 1,
             QueryHash: new string('a', 64),
             SnapshotHash: new string('b', 64),
-            Offset: 7);
+            Offset: 7
+        );
 
-    private static WorkerSessionIdentity Identity(string projectPath)
-        => new()
+    private static WorkerSessionIdentity Identity(string projectPath) =>
+        new()
         {
             WorkerSessionId = "hardware-page-test-worker",
             SessionGeneration = 1,
             PortalProcessId = 4242,
-            ProjectPath = projectPath
+            ProjectPath = projectPath,
         };
 
     private static WorkerSessionIdentity AssertCompleteIdentity(WorkerCallResult result)
@@ -337,12 +414,14 @@ public sealed class HardwarePageWorkerClientTests
     private static void AssertIdentity(WorkerSessionIdentity expected, JsonElement actual)
     {
         Assert.Equal(expected.WorkerSessionId, actual.GetProperty("workerSessionId").GetString());
-        Assert.Equal(expected.SessionGeneration, actual.GetProperty("sessionGeneration").GetInt64());
+        Assert.Equal(
+            expected.SessionGeneration,
+            actual.GetProperty("sessionGeneration").GetInt64()
+        );
         Assert.Equal(expected.PortalProcessId, actual.GetProperty("portalProcessId").GetInt32());
         Assert.Equal(expected.ProjectPath, actual.GetProperty("projectPath").GetString());
     }
 
-    private static string MissingWorkerPath()
-        => Path.Combine(Path.GetTempPath(), "missing-hardware-page-worker", "worker.exe");
-
+    private static string MissingWorkerPath() =>
+        Path.Combine(Path.GetTempPath(), "missing-hardware-page-worker", "worker.exe");
 }

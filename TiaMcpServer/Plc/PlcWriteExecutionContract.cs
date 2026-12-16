@@ -14,31 +14,53 @@ public static class PlcWriteExecutionContract
 
     internal static void ValidateEnvelope(JsonElement envelope)
     {
-        if (envelope.ValueKind != JsonValueKind.Object) return;
-        var members = envelope.EnumerateObject()
-            .Where(p => string.Equals(p.Name, "plcWriteExecution", StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (members.Length == 0) return;
-        if (members.Length != 1 || members[0].Name != "plcWriteExecution") throw new JsonException();
+        if (envelope.ValueKind != JsonValueKind.Object)
+            return;
+        var members = envelope
+            .EnumerateObject()
+            .Where(p =>
+                string.Equals(p.Name, "plcWriteExecution", StringComparison.OrdinalIgnoreCase)
+            )
+            .ToArray();
+        if (members.Length == 0)
+            return;
+        if (members.Length != 1 || members[0].Name != "plcWriteExecution")
+            throw new JsonException();
         if (members[0].Value.ValueKind != JsonValueKind.Null)
-            Validate(CanonicalJson.DeserializeWorkerPayload<PlcWriteExecutionInfo>(members[0].Value.GetRawText()));
+            Validate(
+                CanonicalJson.DeserializeWorkerPayload<PlcWriteExecutionInfo>(
+                    members[0].Value.GetRawText()
+                )
+            );
     }
 
     /// <summary>Also validates request-specific target kind for a public PLC operation.</summary>
-    public static WorkerCallResult Normalize(PlcOperationRequest operation, WorkerCallResult result)
-        => Normalize(result, operation.Operation switch
-        {
-            "create_tag" or "update_tag" or "delete_tag" => "Tag",
-            "create_user_constant" or "update_user_constant" or "delete_user_constant" => "UserConstant",
-            "create_tag_table" or "delete_tag_table" => "TagTable",
-            "create_block" or "delete_block" or "update_block_logic" or "patch_block_logic" => "Block",
-            "create_block_group" or "delete_block_group" => "BlockGroup",
-            "update_type_content" => "Type",
-            "create_software_unit" or "update_software_unit" or "delete_software_unit" => PlcNameRules.SoftwareUnit,
-            "create_unit_relation" or "delete_unit_relation" => PlcNameRules.UnitRelation,
-            _ => null,
-        });
+    public static WorkerCallResult Normalize(
+        PlcOperationRequest operation,
+        WorkerCallResult result
+    ) =>
+        Normalize(
+            result,
+            operation.Operation switch
+            {
+                "create_tag" or "update_tag" or "delete_tag" => "Tag",
+                "create_user_constant" or "update_user_constant" or "delete_user_constant" =>
+                    "UserConstant",
+                "create_tag_table" or "delete_tag_table" => "TagTable",
+                "create_block" or "delete_block" or "update_block_logic" or "patch_block_logic" =>
+                    "Block",
+                "create_block_group" or "delete_block_group" => "BlockGroup",
+                "create_type_group" or "delete_type_group" => "TypeGroup",
+                "update_type_content" or "create_type" or "delete_type" => "Type",
+                "create_software_unit" or "update_software_unit" or "delete_software_unit" =>
+                    PlcNameRules.SoftwareUnit,
+                "create_unit_relation" or "delete_unit_relation" => PlcNameRules.UnitRelation,
+                _ => null,
+            }
+        );
 
-    public static WorkerCallResult Normalize(WorkerCallResult result) => Normalize(result, expectedKind: null);
+    public static WorkerCallResult Normalize(WorkerCallResult result) =>
+        Normalize(result, expectedKind: null);
 
     private static WorkerCallResult Normalize(WorkerCallResult result, string? expectedKind)
     {
@@ -47,10 +69,14 @@ public static class PlcWriteExecutionContract
             if (result.PlcWriteExecution is not { } execution)
                 return result.Success ? Reject(result) : result;
             Validate(execution);
-            if (result.Success && execution.Target is null
-                || expectedKind is not null && execution.Target is { } target && target.Kind != expectedKind
+            if (
+                result.Success && execution.Target is null
+                || expectedKind is not null
+                    && execution.Target is { } target
+                    && target.Kind != expectedKind
                 || execution.MutationState == PlcWriteMutationStates.None
-                    && result.BlockImportOutcome?.TargetMutationCommitted == true)
+                    && result.BlockImportOutcome?.TargetMutationCommitted == true
+            )
                 return Reject(result);
             return result;
         }
@@ -63,12 +89,15 @@ public static class PlcWriteExecutionContract
     /// <summary>Zero-change inference needs NotSent or valid none evidence, never a failure category.</summary>
     public static bool MayHaveMutated(WorkerCallResult result)
     {
-        if (result.BlockImportOutcome?.TargetMutationCommitted == true
-            || result.PlcWriteExecution?.MutationState == PlcWriteMutationStates.Possible)
+        if (
+            result.BlockImportOutcome?.TargetMutationCommitted == true
+            || result.PlcWriteExecution?.MutationState == PlcWriteMutationStates.Possible
+        )
             return true;
         if (result.DispatchState == WorkerDispatchState.NotSent && !result.IsPostOperationFailure)
             return false;
-        if (result.PlcWriteExecution is not { } execution) return true;
+        if (result.PlcWriteExecution is not { } execution)
+            return true;
         try
         {
             Validate(execution);
@@ -81,17 +110,26 @@ public static class PlcWriteExecutionContract
         }
     }
 
-    public static WorkerCallResult PreparationFailure(string category, string error,
-        PlcWriteExecutionTargetInfo? target = null)
-        => WorkerCallResult.Fail(category, error) with
+    public static WorkerCallResult PreparationFailure(
+        string category,
+        string error,
+        PlcWriteExecutionTargetInfo? target = null
+    ) =>
+        WorkerCallResult.Fail(category, error) with
         {
             DispatchState = WorkerDispatchState.NotSent,
-            PlcWriteExecution = new() { Target = target, MutationState = PlcWriteMutationStates.None },
+            PlcWriteExecution = new()
+            {
+                Target = target,
+                MutationState = PlcWriteMutationStates.None,
+            },
         };
 
     private static WorkerCallResult Reject(WorkerCallResult result)
     {
-        var possible = result.Success || result.IsPostOperationFailure
+        var possible =
+            result.Success
+            || result.IsPostOperationFailure
             || result.DispatchState != WorkerDispatchState.NotSent
             || result.BlockImportOutcome?.TargetMutationCommitted == true
             || result.PlcWriteExecution?.MutationState == PlcWriteMutationStates.Possible;
@@ -105,7 +143,9 @@ public static class PlcWriteExecutionContract
             PlcWriteExecution = new()
             {
                 Target = null,
-                MutationState = possible ? PlcWriteMutationStates.Possible : PlcWriteMutationStates.None,
+                MutationState = possible
+                    ? PlcWriteMutationStates.Possible
+                    : PlcWriteMutationStates.None,
             },
             IsPostOperationFailure = result.IsPostOperationFailure || result.Success,
         };
@@ -113,13 +153,18 @@ public static class PlcWriteExecutionContract
 
     private static void Validate(PlcWriteExecutionInfo execution)
     {
-        if (execution.MutationState is not (PlcWriteMutationStates.None or PlcWriteMutationStates.Possible))
+        if (
+            execution.MutationState
+            is not (PlcWriteMutationStates.None or PlcWriteMutationStates.Possible)
+        )
             throw new JsonException();
-        if (execution.Target is not { } target) return;
+        if (execution.Target is not { } target)
+            return;
         RequireText(target.Kind);
         RequireText(target.DeviceName);
         RequireText(target.PlcName);
-        if (target.Name is not null) RequireText(target.Name);
+        if (target.Name is not null)
+            RequireText(target.Name);
         switch (target.Kind)
         {
             case "Tag":
@@ -127,35 +172,54 @@ public static class PlcWriteExecutionContract
             case "TagTable":
                 if (target.Kind == "TagTable")
                 {
-                    if (target.Name is not null) throw new JsonException();
+                    if (target.Name is not null)
+                        throw new JsonException();
                 }
-                else RequireText(target.Name);
-                if (target.UnitName is not null) RequireText(target.UnitName);
+                else
+                    RequireText(target.Name);
+                if (target.UnitName is not null)
+                    RequireText(target.UnitName);
                 RequireText(target.TableName);
                 ValidateFolder(target.FolderPath);
-                if (target.BlockPath is not null || target.TypePath is not null) throw new JsonException();
+                if (target.BlockPath is not null || target.TypePath is not null)
+                    throw new JsonException();
                 break;
             case "Block":
             case "BlockGroup":
                 ValidatePath(target, target.BlockPath, "Blocks");
-                if (target.TypePath is not null || target.FolderPath is not null || target.TableName is not null
-                    || target.UnitName is not null)
+                if (
+                    target.TypePath is not null
+                    || target.FolderPath is not null
+                    || target.TableName is not null
+                    || target.UnitName is not null
+                )
                     throw new JsonException();
                 break;
             case "Type":
+            case "TypeGroup":
                 ValidatePath(target, target.TypePath, "Types");
-                if (target.BlockPath is not null || target.FolderPath is not null || target.TableName is not null
-                    || target.UnitName is not null)
+                if (
+                    target.BlockPath is not null
+                    || target.FolderPath is not null
+                    || target.TableName is not null
+                    || target.UnitName is not null
+                )
                     throw new JsonException();
                 break;
             case PlcNameRules.SoftwareUnit:
             case PlcNameRules.UnitRelation:
                 // A unit names itself in Name; a relation names its owning unit in UnitName and its target in Name.
                 RequireText(target.Name);
-                if (target.Kind == PlcNameRules.UnitRelation) RequireText(target.UnitName);
-                else if (target.UnitName is not null) throw new JsonException();
-                if (target.FolderPath is not null || target.TableName is not null || target.BlockPath is not null
-                    || target.TypePath is not null)
+                if (target.Kind == PlcNameRules.UnitRelation)
+                    RequireText(target.UnitName);
+                else if (target.UnitName is not null)
+                    throw new JsonException();
+                if (
+                    target.FolderPath is not null
+                    || target.TableName is not null
+                    || target.BlockPath is not null
+                    || target.TypePath is not null
+                )
                     throw new JsonException();
                 break;
             default:
@@ -166,10 +230,14 @@ public static class PlcWriteExecutionContract
     private static void ValidateFolder(string? folder)
     {
         RequireText(folder);
-        if (folder == "/") return;
-        if (!folder!.StartsWith("/", StringComparison.Ordinal)
+        if (folder == "/")
+            return;
+        if (
+            !folder!.StartsWith("/", StringComparison.Ordinal)
             || folder.EndsWith("/", StringComparison.Ordinal)
-            || folder[1..].Split('/').Any(InvalidSegment)) throw new JsonException();
+            || folder[1..].Split('/').Any(InvalidSegment)
+        )
+            throw new JsonException();
     }
 
     private static void ValidatePath(PlcWriteExecutionTargetInfo target, string? path, string root)
@@ -177,20 +245,24 @@ public static class PlcWriteExecutionContract
         RequireText(target.Name);
         RequireText(path);
         var prefix = target.PlcName + "/";
-        if (!path!.StartsWith(prefix, StringComparison.Ordinal)) throw new JsonException();
+        if (!path!.StartsWith(prefix, StringComparison.Ordinal))
+            throw new JsonException();
         var parts = path[prefix.Length..].Split('/');
         var rootIndex = parts[0] == "Units" ? 2 : 0;
         if (parts.Length <= rootIndex + 1 || parts[rootIndex] != root || parts.Any(InvalidSegment))
             throw new JsonException();
-        if (target.Name is { } name && !string.Equals(parts[^1], name, StringComparison.OrdinalIgnoreCase))
+        if (
+            target.Name is { } name
+            && !string.Equals(parts[^1], name, StringComparison.OrdinalIgnoreCase)
+        )
             throw new JsonException();
     }
 
-    private static bool InvalidSegment(string segment)
-        => string.IsNullOrWhiteSpace(segment);
+    private static bool InvalidSegment(string segment) => string.IsNullOrWhiteSpace(segment);
 
     private static void RequireText(string? value)
     {
-        if (string.IsNullOrWhiteSpace(value)) throw new JsonException();
+        if (string.IsNullOrWhiteSpace(value))
+            throw new JsonException();
     }
 }

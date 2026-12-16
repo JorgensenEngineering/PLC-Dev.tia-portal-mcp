@@ -12,7 +12,9 @@ public sealed class PlcUnitText
     private string _text = string.Empty;
 
     [JsonRequired]
-    [Description("Culture name of a project language, e.g. en-US (case-insensitive). Each culture may appear once.")]
+    [Description(
+        "Culture name of a project language, e.g. en-US (case-insensitive). Each culture may appear once."
+    )]
     public string Culture
     {
         get => _culture;

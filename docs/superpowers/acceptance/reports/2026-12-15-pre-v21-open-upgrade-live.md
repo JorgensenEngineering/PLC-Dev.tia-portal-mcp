@@ -3,7 +3,7 @@
 ## Candidate and scope
 
 On 2026-12-15 the candidate was `ec04f627` on `feat/pre-v21-projects`
-([ADR-0035](../../../adr/0035-explicit-pre-v21-project-upgrade.md)). The Debug build compiled against the
+([F-0007](../../../adr/fork/F-0007-explicit-pre-v21-project-upgrade.md)). The Debug build compiled against the
 installed V21.1 Openness API (`PublicAPI\V21.1\net48`, assembly `21.1.0.0`, file version `2101.0.147.1`) with
 zero errors. The next commit changed only guard and parameter description text.
 

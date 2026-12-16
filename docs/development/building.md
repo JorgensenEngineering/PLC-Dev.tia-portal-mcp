@@ -100,7 +100,7 @@ as documented in the [installation guide](../guides/installation.md).
 
 ### Merging upstream
 
-This fork targets the TIA Portal V21.1 Openness API ([ADR-0029](../adr/0029-target-tia-portal-v21-1.md));
+This fork targets the TIA Portal V21.1 Openness API ([F-0001](../adr/fork/F-0001-target-tia-portal-v21-1.md));
 upstream targets V21 and the change is never proposed upstream. The V21.1 difference lives in
 `OpennessApiTarget`, the build and stub props, the regenerated `ref/` assemblies, the two install
 locators, the archive extensions in `EngineeringFileExtensions`, and the expected identities in

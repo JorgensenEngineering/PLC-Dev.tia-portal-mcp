@@ -1,15 +1,145 @@
 # Improvement Log — tia-portal-mcp
 
-Open engineering follow-ups for this project, started 2026-07-15. Resolved items are removed; the
-latest completed entry stays at the end.
+Engineering follow-ups for this project, started 2026-07-15. The priority index follows the
+[roadmap](../ROADMAP.md). The detailed notes below it stay grouped by topic so that related
+observations and their evidence remain together. Completed entries appear at the end.
 History lives in the ADRs, the acceptance reports and the archive tag; see
 [the documentation map](README.md). Workstream C follow-up merge identities and verification
 are recorded in the [orchestration ledger](https://github.com/Czarnak/tia-portal-mcp/blob/docs-archive-2026-10-30/docs/superpowers/plans/2026-10-24-workstream-c-followups-orchestration.md).
 An accepted implementation does not establish unexecuted native or plant acceptance.
 
+## Priority index
+
+Follow the numbered order within each milestone. An entry can point to just one finding in a
+larger section. Other observations in that section keep their existing scope and evidence limits.
+
+### M1 · Write reliability
+
+1. [#300](https://github.com/Czarnak/tia-portal-mcp/issues/300) — account for deleted type groups in later preview items and duplicate checks.
+2. [Block import](#open-plc_write-native-rejections-follow-ups-2026-10-26) — report Portal loss and invalidate stale bindings.
+3. [#301](https://github.com/Czarnak/tia-portal-mcp/issues/301) — retain type read-back when a later group creation fails.
+4. [HMI and Network](#open-direct-apply-verification-follow-ups-2026-12-01) — avoid leaving superseded writes marked `trusted` when a resulting name was unavailable.
+5. [Partial tag updates](#open-plc_write-native-rejections-follow-ups-2026-10-26) — distinguish properties already applied when `update_tag` fails.
+6. [Lifecycle preview (O3)](#open-hmi_read-follow-ups-2026-10-12) — surface the existing open project in `open_project` previews.
+7. [Delete previews](#open-usage-evidence-in-delete-previews-issue-271-2026-12-11) — extend usage evidence across PLC, Network and Library objects.
+
+The two type-group issues are code-review findings from [PR #299](https://github.com/Czarnak/tia-portal-mcp/pull/299).
+Neither has a recorded live reproduction.
+
+### M2 · TIA Portal V21.1
+
+1. [#290](https://github.com/Czarnak/tia-portal-mcp/issues/290) — recognize V21.1 installations in both `doctor` and the server without a manual path override.
+2. Qualify V21.1 Openness and project compatibility alongside V21. The reporter's success with the bundled V21 API covers only the operations they tried.
+
+### M3 · PLC content accessibility
+
+1. [#291](https://github.com/Czarnak/tia-portal-mcp/issues/291) — address vendor type names containing `/`. The limitation could be in path parsing or native access.
+2. [#292](https://github.com/Czarnak/tia-portal-mcp/issues/292) — read LAD/FBD documents without the larger SimaticML payload.
+3. Reassess [paged reads](#open-large-plc-block-follow-ups-issue-127-2026-10-15) against any remaining client or response limits.
+
+### M4 · Diagnostics and operational reliability
+
+1. [HMI validation (O6)](#open-hmi_read-follow-ups-2026-10-12) — unexplained slowdown and worker crash.
+2. [Library-instance refusals](#open-library_write-follow-ups-2026-11-08) — whether modal dialogs block unattended writes.
+3. [#293](https://github.com/Czarnak/tia-portal-mcp/issues/293) — noisy diagnostic-address messages in `read_hardware_config`.
+4. [Per-item read validation](#open-per-item-read-validation-in-the-other-batch-read-tools-2026-12-09) — HMI, Library, Network and VCI.
+5. [PLC exporters](#open-plc_write-native-rejections-follow-ups-2026-10-26) — native error details.
+6. [Import compile diagnostics](#open-import-compile-diagnostics-follow-ups-issue-268-2026-12-11) — target attribution and truncation.
+7. [Author metadata](#open-author-metadata-input-caps-across-all-object-kinds-2026-11-09) — remaining input paths.
+8. Network read completeness and size — [tag-match evidence](#open-json-contract-phase-1b-follow-ups) and [device-scoped results](#open-network_write-live-defect-follow-ups-2026-10-05).
+
+### M5 · Performance
+
+Use measurements to judge the benefit of each change.
+
+1. [Repeated type exports after writes](#open-remove-the-second-type-content-export-after-write).
+2. [Repeated HMI traversal (O1)](#open-hmi_read-follow-ups-2026-10-12).
+3. [Shared compilation across PLC selector aliases](#open-shared-source-compilation-follow-ups-issue-238).
+4. [Library listing](#open-library_read-follow-ups-2026-11-06) and [preview cost](#open-library_write-follow-ups-2026-11-08).
+5. [Project-tree resolution](#open-deeper-project-tree-resolver-optimization-issue-32-follow-up).
+6. [VCI throughput](#open-vci-follow-ups-2026-10-16).
+
+### M6–M11 · Engineering capabilities
+
+| Milestone | Working order, highest priority first |
+| --- | --- |
+| M6 · Hardware and Network | [Public IO-system editing](#open-network-phase-5-public-io-system-editing) → topology → communication connections → advanced device and module configuration |
+| M7 · [Unified HMI](#open-hmi_read-follow-ups-2026-10-12) | Connection editing → tag binding and acknowledgment → alarm text and parameters → object and import/export coverage |
+| M8 · Libraries | [Read access](#open-library_read-follow-ups-2026-11-06) → [metadata](#open-library_write-follow-ups-2026-11-08) → master-copy operations → updating type instances |
+| M9 · [Multiuser and Project Server](#open-multiuser-successor-operations) | [Local-session identity](#open-reliable-local-session-distinction-for-one-server-project-2026-10-07) → session state and markings → locking and mark changes → discard and commit → server changes |
+| M10 · [VCI](#open-vci-follow-ups-2026-10-16) | Export and recovery reliability → workspace connections, groups and settings → additional object scopes → local sessions |
+| M11 · [Organization blocks](#open-create_block-ob-follow-ups-issue-75-2026-10-09) | Event parameters and triggers → numbering → remaining OB classes subject to IO prerequisites |
+
+### Outside the milestone sequence
+
+- **Ongoing maintenance** covers CI and coverage, Linux support, test isolation and runtime,
+  internal duplication, minor contract fixes, documentation and skill maintenance.
+- **[#224](https://github.com/Czarnak/tia-portal-mcp/issues/224)** is considered addressed by
+  `patch_block_logic` and preview reuse. The issue remains open for reporter feedback and can
+  close if none arrives. No extra measurements are required for release. File-backed working
+  copies remain deferred.
+- **[#252](https://github.com/Czarnak/tia-portal-mcp/issues/252)** remains deferred, including
+  download and RUN/STOP for PLCSIM and physical PLCs.
+
+## Open: usage evidence in delete previews (issue #271, 2026-12-11)
+
+Done for `plc_write delete_type` in issue #271. The preview resolves the type from the caller's
+`typePath` with the apply resolver and reads its `CrossReferenceService`. `hmi_write` tag deletes already do the same
+(`hmi_deletes_referenced_tag`). The other deletes do not yet show usage in their preview:
+
+- **`plc_write`**: `delete_block`, `delete_block_group` (each block inside), `delete_tag_table`
+  (each tag and user constant inside), `delete_tag`, `delete_user_constant`. Use the `delete_type`
+  pattern: the worker resolves the operation's own path with its apply resolver, so the preview and
+  apply lookups cannot drift.
+- **`network_write`**: `delete_subnet`. First check whether `CrossReferenceService` reports subnet
+  users; if it does not, the connected nodes are the usage evidence.
+- **`library_write`**: `delete_type`, `delete_type_version`, `delete_master_copy`, `delete_folder`
+  report blocking instances, not where an instance is used in the project. Library UDTs have no
+  `plc_write` path, so the `typePath` route does not apply to them. Their only route is a
+  `browse_project_tree` selector sent to the existing `read_cross_references` worker method.
+- **Shared limits**: cap the cross-reference queries per call, as `HmiWritePlanner.MaxReferenceQueries`
+  does, and mark the preview incomplete rather than treating unread usage as unused.
+- **Which references count**: probe each object kind first. For a UDT, an FB interface member is
+  reported as `UsedBy` but a global DB member and a nested UDT member as `TypeInstance`; the HMI
+  rule (`UsedBy` only) would miss them.
+
+## Open: remove the second type-content export after write
+
+`create_type` and `update_type_content` export once in the worker to observe the import
+postcondition and again for the host's ordered write verification. Investigate reusing the first
+export when the execution ledger proves later items could not have changed that target. Preserve
+verification of possible mutations and fresh read-back when an earlier export cannot establish
+the final state.
+
+## Open: import compile diagnostics follow-ups (issue #268, 2026-12-11)
+
+Import outcomes tag compile rows by tree shape ([ADR-0030](adr/0030-import-compile-diagnostics-owner-and-exposure.md)).
+Two shapes are live-verified: the PLC node at the root, and a device node above it (PC-based
+controller). Unrecognized shapes leave rows untagged with null counts.
+
+- **Unprobed label shapes.** Software-unit targets (always untagged today), localized Portal UI
+  labels, F-blocks under the safety nodes, and reports covering several PLCs.
+- **Truncated walks.** Past 200 messages or the text limits the walk stops in tree order, so target
+  rows after that point are lost and the counts become null. Add target-priority traversal if this
+  shows up in practice.
+
+## Open: per-item read validation in the other batch read tools (2026-12-09)
+
+`plc_read` now fails an item with an invalid field (format, inapplicable/missing/blank field) as a
+per-item `validation_error` and runs the other items (issue #267). `hmi_read`, `library_read`,
+`network_read` and `vci_read` still reject the whole call for such an error, although their tool
+descriptions say reads run independently: each passes a catalog `ValidateRead` that collects item
+field errors into one root error to the shared `BatchReadTool.RunAsync` gate.
+
+- **Standardise the split.** Keep the call-level gate to count, operationId envelope and a known
+  operation of the right direction; move item field rules into a per-item check run in the tool's
+  execute delegate, as `PlcOperationCatalog.ValidateReadItem` does. `LibraryWorkerInvoker` already
+  repeats `LibraryReadCatalog.Check` per item, so library mainly needs its call-level gate narrowed.
+- **Re-pin the tests** that assert whole-call rejection for item field errors (for example
+  `HmiOperationCatalogTests`, `LibraryReadToolsTests`, `NetworkIntrospectionContractTests`).
 ## Open: software unit support (2026-12-09)
 
-Content parity and management are delivered ([ADR-0030](adr/0030-software-unit-support.md)):
+Content parity and management are delivered ([F-0002](adr/fork/F-0002-software-unit-support.md)):
 standard and safety units resolve through one locator for blocks, types, the tree,
 cross-references, tag tables (`unitName`), `plc_read list_software_units`, a `compile_check` unit
 scope and five `plc_write` unit and relation operations. Open:
@@ -25,9 +155,9 @@ scope and five `plc_write` unit and relation operations. Open:
 
 ## Open: V21.1 retarget follow-ups (2026-12-09)
 
-From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
+From [F-0001](adr/fork/F-0001-target-tia-portal-v21-1.md):
 
-- **VCI `SimaticSD` guard on a real-project OB.** ADR-0033 kept the safety-OB guard: a synthetic runtime
+- **VCI `SimaticSD` guard on a real-project OB.** F-0005 kept the safety-OB guard: a synthetic runtime
   group's OB crashed V21 and was refused cleanly by V21.1, but the historical real-project OB was not
   re-tested on V21.1. Retire the guard only with that evidence.
 - **Compile hang after a VCI export of a main safety block.** In one V21.1 probe run, compiling an F-PLC
@@ -38,7 +168,7 @@ From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
   worker's typed Siemens exception on failures; the project tree keeps its own `BrowseProjectTreeFailure
   {category, message}` shape. Add it when the tree moves to the shared envelope in its next major contract.
 - **Pre-V21 projects: remaining gaps.** `open_project` `upgrade:true` opens V20-and-older projects as an upgraded
-  copy ([ADR-0035](adr/0035-explicit-pre-v21-project-upgrade.md)); only the native calls on V18 and V20 sources are
+  copy ([F-0007](adr/fork/F-0007-explicit-pre-v21-project-upgrade.md)); only the native calls on V18 and V20 sources are
   probed, and the MCP path is checked live with a 10 MB V18 project
   ([report](superpowers/acceptance/reports/2026-12-15-pre-v21-open-upgrade-live.md)). Open: an MCP run with a large project and the
   60-minute timeout path; a second collision (`<folder>_V21_1_1` also taken); versions other than
@@ -52,10 +182,10 @@ From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
   V21.1, `list_mappings` failed with Portal's "The type 'Siemens.Automation.DomainModel.UserTextRangeListData'
   is not available with openness for the Engineering version V21.1" (2026-12-09 live acceptance). A copy of
   a V18 project migrated to V21 reproduced a different failure, a Portal crash on an unavailable workspace
-  drive, now guarded (ADR-0034); with the drive available, all 327 of its mappings read on V21.1. The
+  drive, now guarded (F-0006); with the drive available, all 327 of its mappings read on V21.1. The
   production refusal is not reproduced: find the mapping that triggers it (likely a text-list mapping) and
   decide whether one unreadable mapping should fail the whole page.
-- **VCI unavailable-root follow-ups (ADR-0034).** `delete_workspace` on an unavailable drive and roots on an
+- **VCI unavailable-root follow-ups (F-0006).** `delete_workspace` on an unavailable drive and roots on an
   unreachable UNC share are unchecked and untested; probe them before extending the check.
 - **Doctor counts Portal's background search process.** With one V21.1 Portal open, `tia-mcp doctor`
   reported "Multiple TIA Portal processes were detected: 2 processes": the second was Portal's own
@@ -255,8 +385,8 @@ The value and response budgets became startup options (`--max-item-chars`/`--max
 1,000,000), so a block above 60,000 characters can be read with its `contentHash` and written back.
 Not yet live-verified; the issue reporter offered to test. Left out by design:
 
-- **Paged content reads.** `plc_read` slices carrying the whole-export hash remain open for clients
-  that hit their own tool-result limits. Small edits are delivered by
+- **Paged content reads.** Reassess `plc_read` slices carrying the whole-export hash in M3 after
+  the smaller LAD/FBD reads in #292. Small edits are delivered by
   [`patch_block_logic`](SupportedOperations/PLC_OPERATIONS_SUMMARY.md); it reassembles the full
   update on the host under the existing hash precondition.
 - **Per-block file-backed working copies.** This option was deferred while the small-edit patch
@@ -270,17 +400,12 @@ Not yet live-verified; the issue reporter offered to test. Left out by design:
   `tia-mcp install` does not write them; users edit the client configuration by hand.
 - **Fixed limits.** Project-tree pages, `network_read` hardware pages and the worker compile report
   keep their own 60,000-character limits.
-- **Escaping inflation — actual-client measurement pending.** The host canonical serializer and
-  final writer now use the relaxed JSON encoder, reducing XML/SCL punctuation and ordinary BMP
-  escaping within the existing character budgets. Decoded values and export `contentHash` are
-  unchanged; audit hashes follow the changed delivered text (see [architecture §7a](ARCHITECTURE.md#7a-the-opt-in-canonical-json-seam-and-the-network-phase-23-structured-contract)).
-  This follow-up stays open until baseline/candidate reads in the owner's actual client establish
-  canonical text character/UTF-8 byte counts and its model-facing representation. SDK/client
-  reserialization may escape structured data again; token cost and latency remain unmeasured.
+- **Large-block evidence (#224).** The relaxed JSON encoder reduces escaping without changing
+  decoded values or export `contentHash`. Audit hashes follow the delivered text (see
+  [architecture §7a](ARCHITECTURE.md#7a-the-opt-in-canonical-json-seam-and-the-network-phase-23-structured-contract)).
   [Partial Codex measurements](superpowers/acceptance/reports/2026-11-26-issue-224-pr2-relaxed-json-client-verification.md)
-  record controlled read-only baseline/candidate comparisons and candidate reads in Codex.
-  Baseline reads in Codex, live non-ASCII BMP delivery and model-input evidence remain pending.
-  These remaining measurements are deferred until before the next release.
+  cover controlled comparisons and candidate reads. Baseline reads in Codex, live non-ASCII BMP
+  delivery, model input, token cost and latency remain unmeasured. No further work is scheduled.
 
 ## Open: create_block OB follow-ups (issue #75, 2026-10-09)
 
@@ -397,7 +522,7 @@ completion track closed remain in its linked acceptance report.
   `worker_operation_failed` "Another project is already open."
 - **Slowdown and worker crash with a validation error in the project (O6, unexplained).** With a
   broken tag binding in the project, every Openness call slowed sharply (one-screen `validate
-  screenItems` 172-189 s instead of about 6 s), and a 21-screen batch ended `worker_crashed` on its
+screenItems` 172-189 s instead of about 6 s), and a 21-screen batch ended `worker_crashed` on its
   second screen; run alone, that screen succeeded. Hypothesis (not established): an unfinished
   background compile.
 - **Last page keeps its snapshot.** A cursor continuation that reaches the last page leaves its
@@ -481,20 +606,14 @@ blocks it. Known limits are also listed in the
 Left open by the [ADR-0012 (native rejections)](adr/0012-portal-as-rejection-authority.md)
 and its [live verification](superpowers/acceptance/reports/2026-10-26-plc-write-native-rejections-live-verification.md).
 
-- **Block content importers still flatten Siemens errors.** `update_block_logic`, including resolved
-  patches, retains recoverable native import/generation failures as `worker_operation_failed` with a typed
-  partial outcome and sanitized diagnostics, without `engineeringError`. The exporters also retain their
-  evidence gap. Native type-content `Import`/`Generate` exceptions (`update_type_content`) reach shared
-  Siemens classification. The unchanged type verifier compiles the whole selected PLC before re-export;
-  later compile errors/exceptions and re-export exceptions become failing evidence and `postcondition_failed`.
-  This verification catching/ordering and broader block-import enrichment remain separate from the
-  library-guard removal; a fresh export after
-  a native failure must not convert that failed attempt into success.
-- **Portal loss inside block/type import observation is not `portal_lost` (review finding, not exercised live).**
-  The import target stage now lets fatal failures escape, but several later catches still take every
-  exception, `NonRecoverableException` included: the post-import observation catch and
-  `CreateAmbiguousBoundaryFailure` in `BlockImportCoordinator`, `BlockImporter.ObserveFinalState`,
-  `BlockExporter.VerifyPrimaryDocument`, `PlcTypePostconditionVerifier`, and the observer branch of
+- **PLC content exporters still flatten Siemens errors.** The block and type exporters keep local
+  `worker_operation_failed` wrapping without `engineeringError`. A fresh export after a native
+  failure must not convert that failed attempt into success.
+- **Portal loss inside block import observation is not `portal_lost` (review finding, not exercised live).**
+  The import target stage and the coordinator's observation catches let fatal failures escape, and a
+  fatal compile observation reports `portal_lost`, but some later catches still take every exception,
+  `NonRecoverableException` included: `BlockImporter.ObserveFinalState` (a block's final read, which
+  becomes `postcondition_failed`), `BlockExporter.VerifyPrimaryDocument`, and the observer branch of
   `ExternalSourceScope.Create`, which wraps a fatal `CreateFromFile` as `worker_operation_failed`. Separately,
   `WorkerExecution`'s current-execution disposal re-check does not consider `BlockImportOutcome`, so a
   recoverable-looking engineering failure during `Blocks.Import` after Portal disposal stays
@@ -519,7 +638,9 @@ and its [live verification](superpowers/acceptance/reports/2026-10-26-plc-write-
 - **`update_tag` partial application (review finding, not exercised live).** An unsupported external-access flag can fail mid-update, after a
   rename or data-type change in the same item has applied. The rename read-back compares ordinally; if
   Portal ever normalised the case of a requested name, a case-only rename would fail
-  `postcondition_failed`.
+  `postcondition_failed`. Extend property read-back to the failure path after qualifying partial
+  setter failures. The current successful-update snapshots leave failed items without a
+  verification entry.
 - **Failed non-content items have no verification entry** in PLC, Network or HMI. Add a `not_verified`
   check only if a visible entry is wanted; inspect actual state before retrying a partial failure.
 - **Verification wording and tests.** `BlockMutationService` still logs "resolved and compiled" and
@@ -680,6 +801,8 @@ the suite becomes a problem again.
   `externalVisible` and `externalWritable`; `create_tag` rejects them. Qualify whether native V21
   creation can set them before adding support. Multilingual per-tag comment binding remains
   outside the earlier tag-scope acceptance.
+- **Property read-back for other PLC tag writes.** Qualify native behavior for `create_tag`
+  and user-constant operations before adopting the `update_tag` evidence pattern.
 - **Network reflection paths.** `NetworkDeviceConfigurator` still marks subnet and IO-system
   connection calls `UNVERIFIED SDK CALL`. Pin their supported V21 signatures and decide whether
   `deviceItemName` has a meaningful configuration use before changing that surface.
@@ -711,16 +834,17 @@ cases, four additional namespace directions and default-table delete failed `eng
   2 tags; 4 PLCs and 111 top-level tree nodes in the project; medians in ms; Inspector wall-clock not
   measured). Before = `main` at `02ffe5a`; Set C = `7445c5f`, the protocol-complete quiet run.
 
-  | Case | Root before | Root after | Item sum before | Item sum after | Remainder before | Remainder after |
-  | --- | --- | --- | --- | --- | --- | --- |
-  | T1 `create_tag` | 17,826 | 11,442 (-36%) | 5,201 | 5,178 | 12,673 | 6,264 (-51%) |
-  | T2 10 items | 137,669 | 119,732 (-13%) | 124,185 | 112,428 | 13,484 | 6,437 (-52%) |
-  | T3 `update_block_logic` | 54,933 | 55,378 (+1%) | 37,318 | 38,335 | 18,356 | 17,073 (-7%) |
-  | T4 `delete_block_group` | 18,814 | 12,017 (-36%) | 5,325 | 5,472 | 13,718 | 6,545 (-52%) |
-  | T5 T2 `dryRun` | 5,975 | 6,308 (+6%) | 0 | 0 | 5,975 | 6,308 |
+  | Case                    | Root before | Root after     | Item sum before | Item sum after | Remainder before | Remainder after |
+  | ----------------------- | ----------- | -------------- | --------------- | -------------- | ---------------- | --------------- |
+  | T1 `create_tag`         | 17,826      | 11,442 (-36%)  | 5,201           | 5,178          | 12,673           | 6,264 (-51%)    |
+  | T2 10 items             | 137,669     | 119,732 (-13%) | 124,185         | 112,428        | 13,484           | 6,437 (-52%)    |
+  | T3 `update_block_logic` | 54,933      | 55,378 (+1%)   | 37,318          | 38,335         | 18,356           | 17,073 (-7%)    |
+  | T4 `delete_block_group` | 18,814      | 12,017 (-36%)  | 5,325           | 5,472          | 13,718           | 6,545 (-52%)    |
+  | T5 T2 `dryRun`          | 5,975       | 6,308 (+6%)    | 0               | 0              | 5,975            | 6,308           |
 
   Sets A (noisy machine) and B (off-protocol replicate) are in the report as context. The remainder
   (planning plus verification) roughly halves for T1, T2 and T4; the content path (T3) is unchanged.
+
 - **Retained limits:** cross-folder duplicate tag tables untested (L2); Portal's duplicate singleton OB
   rejection unreachable through the tool (L6); an `update_tag` unsupported-flag failure can follow an
   applied rename or type change; a create into a missing parent group or folder now fails at mutation;
@@ -769,18 +893,19 @@ at its first native rejection and retains typed `appliedSettings`; native except
   and [after input](https://github.com/Czarnak/tia-portal-mcp/blob/docs-archive-2026-10-30/docs/superpowers/acceptance/reports/inputs/2026-10-29-network-write-timing-after.md)
   retain the frozen requests, project inventory and collection protocol.
 
-  | Case | Root before | Root after | Item sum before | Item sum after | Remainder before | Remainder after |
-  | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-  | N1 | 113,088 | 72,668 | 968 | 681 | 112,120 | 71,987 |
-  | N2 | 627,273 | 81,174 | 516,709 | 11,385 | 114,207 | 69,790 |
-  | N3 | 115,959 | 75,940 | 6,945 | 1,319 | 109,932 | 74,267 |
-  | N4 `dryRun` | 57,230 | 70,591 | 0 | 0 | 57,230 | 70,591 |
-  | N5 | 113,739 | 74,545 | 4,383 | 5,638 | 109,356 | 68,907 |
+  | Case        | Root before | Root after | Item sum before | Item sum after | Remainder before | Remainder after |
+  | ----------- | ----------: | ---------: | --------------: | -------------: | ---------------: | --------------: |
+  | N1          |     113,088 |     72,668 |             968 |            681 |          112,120 |          71,987 |
+  | N2          |     627,273 |     81,174 |         516,709 |         11,385 |          114,207 |          69,790 |
+  | N3          |     115,959 |     75,940 |           6,945 |          1,319 |          109,932 |          74,267 |
+  | N4 `dryRun` |      57,230 |     70,591 |               0 |              0 |           57,230 |          70,591 |
+  | N5          |     113,739 |     74,545 |           4,383 |          5,638 |          109,356 |          68,907 |
 
   Each column's median is independent; remainder is root duration minus item-duration sum for
   each sample, not a direct planning measurement. N2 root time fell 87.1%, while N4 root time
   rose 23.3% and N5 item time rose 28.6%. Cache and machine/session state were uncontrolled
   between collection windows, so these observations do not establish universal or causal gains.
+
 - **Retained limits:** a same-call connect then delete uses the initial snapshot for the delete
   guard; it does not include the new connection. Fresh duplicate-IP/PROFINET-name writes were
   accepted and public `compile_check` was silent; that tool compiles PLC software only. The
@@ -821,18 +946,19 @@ post-write reads/Validate. Callers inspect state, Validate and compile in the HM
   [after input](https://github.com/Czarnak/tia-portal-mcp/blob/docs-archive-2026-10-30/docs/superpowers/acceptance/reports/inputs/2026-10-30-hmi-write-timing-after.md) records
   that deviation, the two client changes and unchanged workload bytes. Medians are in milliseconds:
 
-  | Case | Root before | Root after | Item sum before | Item sum after | Remainder before | Remainder after |
-  | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-  | H1 | 119,492 | 12,117 | 12,775 | 6,365 | 106,717 | 5,385 |
-  | H2 | 574,416 | 128,725 | 363,268 | 69,850 | 170,527 | 34,924 |
-  | H3 | 160,490 | 33,934 | 16,995 | 6,843 | 143,325 | 28,036 |
-  | H4 `dryRun` | 95,049 | 34,542 | 0 | 0 | 95,049 | 34,542 |
-  | H5 | 142,877 | 17,824 | 16,124 | 5,862 | 126,753 | 11,962 |
+  | Case        | Root before | Root after | Item sum before | Item sum after | Remainder before | Remainder after |
+  | ----------- | ----------: | ---------: | --------------: | -------------: | ---------------: | --------------: |
+  | H1          |     119,492 |     12,117 |          12,775 |          6,365 |          106,717 |           5,385 |
+  | H2          |     574,416 |    128,725 |         363,268 |         69,850 |          170,527 |          34,924 |
+  | H3          |     160,490 |     33,934 |          16,995 |          6,843 |          143,325 |          28,036 |
+  | H4 `dryRun` |      95,049 |     34,542 |               0 |              0 |           95,049 |          34,542 |
+  | H5          |     142,877 |     17,824 |          16,124 |          5,862 |          126,753 |          11,962 |
 
   Each median is computed independently; remainder is root minus item sum per sample. Root medians
   are 63.66–89.86% lower in these observations. Three samples, variable native/cache/session state
   and the non-equivalent baseline prevent universal or isolated causal performance claims. All 107
   client calls succeed; final independent status, saved hash and installed binary hashes are unchanged.
+
 - **Retained limits:** no native O3 was detected in the captured comparisons. Broader races, Portal
   loss during HMI mutation and cleanup/transport faults were not induced. Connection-only assignment,
   the read-side error-evidence gap and optional delete-planning alarm-read removal remain open above.

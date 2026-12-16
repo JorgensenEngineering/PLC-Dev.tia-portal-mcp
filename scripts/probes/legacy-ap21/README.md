@@ -4,10 +4,10 @@ This standalone probe answers how TIA Portal V21.1 treats V21 projects (`.ap21`)
 and global libraries (`.al21`), before the server decides whether to offer an explicit upgrade on save.
 It references neither the MCP host nor the worker. Its journals are kept in
 [inputs/2026-12-09-legacy-ap21-probe](../../../docs/superpowers/acceptance/reports/inputs/2026-12-09-legacy-ap21-probe/README.md);
-the decision they informed is [ADR-0031](../../../docs/adr/0031-explicit-v21-project-upgrade.md). The global-library
+the decision they informed is [F-0003](../../../docs/adr/fork/F-0003-explicit-v21-project-upgrade.md). The global-library
 cases (`--library-cases`) are kept in
 [inputs/2026-12-11-legacy-al21-probe](../../../docs/superpowers/acceptance/reports/inputs/2026-12-11-legacy-al21-probe/README.md)
-and informed [ADR-0032](../../../docs/adr/0032-explicit-v21-library-upgrade.md).
+and informed [F-0004](../../../docs/adr/fork/F-0004-explicit-v21-library-upgrade.md).
 
 The same `Program.cs` builds twice:
 

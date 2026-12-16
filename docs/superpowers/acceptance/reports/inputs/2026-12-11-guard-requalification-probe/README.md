@@ -42,6 +42,6 @@ unrooted relative form: the OB's "not exportable" (V21.1) is checked before the 
 are path errors. `v211-vci` and `v21-vci` use the worker's form.
 
 Kept for the [guard re-qualification report](../../2026-12-11-guard-requalification.md) and
-[ADR-0033](../../../../../adr/0033-v21-1-guard-requalification.md). Each run folder holds `journal.jsonl` and
+[F-0005](../../../../../adr/fork/F-0005-v21-1-guard-requalification.md). Each run folder holds `journal.jsonl` and
 `summary.json` (the V21 VCI summary lacks the V section because the crash ended the run before it was written;
 the journal has every step). No MCP envelopes. Scratch paths replaced by `<scratch>`.

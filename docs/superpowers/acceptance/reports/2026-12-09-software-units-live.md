@@ -4,7 +4,7 @@
 
 On 2026-12-09 the candidate was `be662c02` on `feat/software-units`: the shared unit locator, unit tag
 tables, `plc_read list_software_units`, the `compile_check` unit scope and the five `plc_write` unit
-operations ([ADR-0030](../../../adr/0030-software-unit-support.md)), on top of the V21.1 retarget. The
+operations ([F-0002](../../../adr/fork/F-0002-software-unit-support.md)), on top of the V21.1 retarget. The
 Debug build compiled against the installed V21.1 Openness API (`21.1.0.0`) with zero errors; `doctor`
 reported host and worker at the candidate.
 
