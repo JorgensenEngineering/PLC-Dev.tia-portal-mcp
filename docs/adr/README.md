@@ -54,13 +54,22 @@ To add one, copy [TEMPLATE.md](TEMPLATE.md) to `NNNN-<slug>.md` with the next fr
 | [0029](0029-content-import-native-rejections-expose-engineering-error.md) | Content-import native rejections expose a bounded engineering error | Accepted | plc | 2026-12-09 |  |
 | [0030](0030-import-compile-diagnostics-owner-and-exposure.md) | Import compile diagnostics carry compiler text, owner and object | Accepted | plc | 2026-12-11 |  |
 | [0031](0031-plc-update-tag-property-read-back.md) | PLC tag updates report property read-back | Accepted | plc | 2026-12-11 |  |
-| [0029](0029-target-tia-portal-v21-1.md) | This fork targets the TIA Portal V21.1 Openness API | Accepted | platform | 2026-12-09 |  |
-| [0030](0030-software-unit-support.md) | Standard and safety software units resolve through one locator, with Portal as the authority | Accepted | plc | 2026-12-09 |  |
-| [0031](0031-explicit-v21-project-upgrade.md) | V21 projects are upgraded to the V21.1 format only on an explicit save_project opt-in | Accepted | platform | 2026-12-09 |  |
-| [0032](0032-explicit-v21-library-upgrade.md) | V21 global libraries are upgraded to the V21.1 format only on an explicit save_global opt-in | Accepted | platform | 2026-12-11 |  |
-| [0033](0033-v21-1-guard-requalification.md) | V21.1 re-qualification retires the archive containment guard and keeps three native-behavior guards | Accepted | write-safety | 2026-12-11 |  |
-| [0034](0034-vci-unavailable-root-drive.md) | VCI mapping access refuses a workspace whose root drive is unavailable | Accepted | vci | 2026-12-14 |  |
-| [0035](0035-explicit-pre-v21-project-upgrade.md) | Pre-V21 projects open only as an upgraded copy on an explicit open_project opt-in | Accepted | platform | 2026-12-15 |  |
+
+## Fork ADRs (Jorgensen Engineering)
+
+Decisions of this fork live in [fork/](fork/) as `F-NNNN`, numbered apart from upstream's ADRs so that
+upstream's next numbers never collide. To add one, copy [TEMPLATE.md](TEMPLATE.md) to
+`fork/F-NNNN-<slug>.md` with the next free fork number and add a row below.
+
+| No | Decision | Status | Area | Decided | Record |
+| --- | --- | --- | --- | --- | --- |
+| [F-0001](fork/F-0001-target-tia-portal-v21-1.md) | This fork targets the TIA Portal V21.1 Openness API | Accepted | platform | 2026-12-09 |  |
+| [F-0002](fork/F-0002-software-unit-support.md) | Standard and safety software units resolve through one locator, with Portal as the authority | Accepted | plc | 2026-12-09 |  |
+| [F-0003](fork/F-0003-explicit-v21-project-upgrade.md) | V21 projects are upgraded to the V21.1 format only on an explicit save_project opt-in | Accepted | platform | 2026-12-09 |  |
+| [F-0004](fork/F-0004-explicit-v21-library-upgrade.md) | V21 global libraries are upgraded to the V21.1 format only on an explicit save_global opt-in | Accepted | platform | 2026-12-11 |  |
+| [F-0005](fork/F-0005-v21-1-guard-requalification.md) | V21.1 re-qualification retires the archive containment guard and keeps three native-behavior guards | Accepted | write-safety | 2026-12-11 |  |
+| [F-0006](fork/F-0006-vci-unavailable-root-drive.md) | VCI mapping access refuses a workspace whose root drive is unavailable | Accepted | vci | 2026-12-14 |  |
+| [F-0007](fork/F-0007-explicit-pre-v21-project-upgrade.md) | Pre-V21 projects open only as an upgraded copy on an explicit open_project opt-in | Accepted | platform | 2026-12-15 |  |
 
 `Record` links an original plan or spec kept verbatim under `records/` because it holds material no ADR carries.
 

@@ -139,7 +139,7 @@ field errors into one root error to the shared `BatchReadTool.RunAsync` gate.
   `HmiOperationCatalogTests`, `LibraryReadToolsTests`, `NetworkIntrospectionContractTests`).
 ## Open: software unit support (2026-12-09)
 
-Content parity and management are delivered ([ADR-0030](adr/0030-software-unit-support.md)):
+Content parity and management are delivered ([F-0002](adr/fork/F-0002-software-unit-support.md)):
 standard and safety units resolve through one locator for blocks, types, the tree,
 cross-references, tag tables (`unitName`), `plc_read list_software_units`, a `compile_check` unit
 scope and five `plc_write` unit and relation operations. Open:
@@ -155,9 +155,9 @@ scope and five `plc_write` unit and relation operations. Open:
 
 ## Open: V21.1 retarget follow-ups (2026-12-09)
 
-From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
+From [F-0001](adr/fork/F-0001-target-tia-portal-v21-1.md):
 
-- **VCI `SimaticSD` guard on a real-project OB.** ADR-0033 kept the safety-OB guard: a synthetic runtime
+- **VCI `SimaticSD` guard on a real-project OB.** F-0005 kept the safety-OB guard: a synthetic runtime
   group's OB crashed V21 and was refused cleanly by V21.1, but the historical real-project OB was not
   re-tested on V21.1. Retire the guard only with that evidence.
 - **Compile hang after a VCI export of a main safety block.** In one V21.1 probe run, compiling an F-PLC
@@ -168,7 +168,7 @@ From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
   worker's typed Siemens exception on failures; the project tree keeps its own `BrowseProjectTreeFailure
   {category, message}` shape. Add it when the tree moves to the shared envelope in its next major contract.
 - **Pre-V21 projects: remaining gaps.** `open_project` `upgrade:true` opens V20-and-older projects as an upgraded
-  copy ([ADR-0035](adr/0035-explicit-pre-v21-project-upgrade.md)); only the native calls on V18 and V20 sources are
+  copy ([F-0007](adr/fork/F-0007-explicit-pre-v21-project-upgrade.md)); only the native calls on V18 and V20 sources are
   probed, and the MCP path is checked live with a 10 MB V18 project
   ([report](superpowers/acceptance/reports/2026-12-15-pre-v21-open-upgrade-live.md)). Open: an MCP run with a large project and the
   60-minute timeout path; a second collision (`<folder>_V21_1_1` also taken); versions other than
@@ -182,10 +182,10 @@ From [ADR-0029](adr/0029-target-tia-portal-v21-1.md):
   V21.1, `list_mappings` failed with Portal's "The type 'Siemens.Automation.DomainModel.UserTextRangeListData'
   is not available with openness for the Engineering version V21.1" (2026-12-09 live acceptance). A copy of
   a V18 project migrated to V21 reproduced a different failure, a Portal crash on an unavailable workspace
-  drive, now guarded (ADR-0034); with the drive available, all 327 of its mappings read on V21.1. The
+  drive, now guarded (F-0006); with the drive available, all 327 of its mappings read on V21.1. The
   production refusal is not reproduced: find the mapping that triggers it (likely a text-list mapping) and
   decide whether one unreadable mapping should fail the whole page.
-- **VCI unavailable-root follow-ups (ADR-0034).** `delete_workspace` on an unavailable drive and roots on an
+- **VCI unavailable-root follow-ups (F-0006).** `delete_workspace` on an unavailable drive and roots on an
   unreachable UNC share are unchecked and untested; probe them before extending the check.
 - **Doctor counts Portal's background search process.** With one V21.1 Portal open, `tia-mcp doctor`
   reported "Multiple TIA Portal processes were detected: 2 processes": the second was Portal's own

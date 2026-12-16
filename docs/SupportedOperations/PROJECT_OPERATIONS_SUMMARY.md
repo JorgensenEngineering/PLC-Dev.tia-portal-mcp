@@ -314,7 +314,7 @@ session rejects the flag with `validation_error` before any worker request.
 Global libraries behave the same way (`.al21` is refused after a change); `library_write` `save_global`
 takes the same `saveAsNewVersion` opt-in, see
 [V21 libraries in TIA Portal V21.1](LIBRARY_OPERATIONS_SUMMARY.md#v21-libraries-in-tia-portal-v211). The
-project evidence is the M2.0 native probe ([ADR-0031](../adr/0031-explicit-v21-project-upgrade.md)).
+project evidence is the M2.0 native probe ([F-0003](../adr/fork/F-0003-explicit-v21-project-upgrade.md)).
 
 ### Projects older than V21
 
@@ -346,7 +346,7 @@ the MCP client's tool timeout above that. If it still times out, the worker is r
 invalidated while Portal may still be upgrading: inspect Portal and the parent folder, then `bind_project` to the
 opened copy. The copy may open modified (the V18 source did); save it with `save_project`. Global libraries,
 archives (`RetrieveWithUpgrade`) and UMAC-protected projects of older versions are not supported
-([ADR-0035](../adr/0035-explicit-pre-v21-project-upgrade.md), evidence in
+([F-0007](../adr/fork/F-0007-explicit-pre-v21-project-upgrade.md), evidence in
 [the pre-V21 upgrade probe](../superpowers/acceptance/reports/inputs/2026-12-14-pre-v21-upgrade-probe/README.md)).
 
 ### Argument strictness
@@ -566,7 +566,7 @@ tool, including a dry run. Server elicitation asks once per actual read-write li
   no archive and leaves the folder intact, so the call fails as `worker_operation_failed` with that text and
   `engineeringError` type `Siemens.Engineering.EngineeringTargetInvocationException`.
   With `saveBeforeArchive:true` the save has already run when Portal refuses. Verified on V21 and V21.1
-  ([ADR-0033](../adr/0033-v21-1-guard-requalification.md)).
+  ([F-0005](../adr/fork/F-0005-v21-1-guard-requalification.md)).
 - After a timeout or worker crash, inspect the current project state before deciding whether another call is safe; the server does not automatically retry lifecycle writes.
 - `get_project_status` takes no arguments, is non-binding and never switches. Content tools are gated on the verified binding and may also read Portal-scope global libraries of the bound Portal; with no verified binding (a configured `--project` is grounded by status first) they fail closed with `binding_conflict`; call `bind_project` first. Use `bind_project` to select an already-open project, or `open_project` to open one deliberately.
 

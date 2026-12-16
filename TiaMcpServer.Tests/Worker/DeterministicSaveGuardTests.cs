@@ -63,7 +63,7 @@ public class DeterministicSaveGuardTests
 
     /// <summary>
     /// Upgrading a V21 project is irreversible for V21, so the worker may request it only where
-    /// save_project's explicit saveAsNewVersion opt-in selects it (ADR-0031).
+    /// save_project's explicit saveAsNewVersion opt-in selects it (F-0003).
     /// </summary>
     [Fact]
     public void SaveAsNewVersionAppearsOnlyBehindTheExplicitOptIn()

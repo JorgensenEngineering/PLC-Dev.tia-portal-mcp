@@ -25,7 +25,7 @@ internal static class WorkerTransportFailureGuidance
     public const string StateAffectingCrash =
         "The TIA Openness worker stopped before completion was confirmed. The project state may have changed. Inspect current state before retrying.";
 
-    /// <summary>An upgrading open_project that exceeded its 60-minute limit (ADR-0035).</summary>
+    /// <summary>An upgrading open_project that exceeded its 60-minute limit (F-0007).</summary>
     public const string UpgradeTimeout =
         "The upgrading open_project did not finish within 60 minutes. TIA Portal may still be writing or holding the upgraded copy "
         + "next to the source folder. Wait for TIA Portal, inspect it and the source's parent folder, then bind_project to an "

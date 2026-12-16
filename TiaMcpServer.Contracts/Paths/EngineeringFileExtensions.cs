@@ -71,7 +71,7 @@ public static class EngineeringFileExtensions
 
     /// <summary>
     /// A V21 project file (<c>.ap21</c>). Portal V21.1 opens it directly but refuses to save a change
-    /// without upgrading it to the V21.1 format (M2.0 probe, ADR-0031).
+    /// without upgrading it to the V21.1 format (M2.0 probe, F-0003).
     /// </summary>
     public static bool IsLegacyProject(string? path) => HasExtension(path, LegacyProjectExtensions);
 
@@ -88,7 +88,7 @@ public static class EngineeringFileExtensions
     /// <summary>
     /// A project file of TIA Portal V20 or older: <c>.apNN</c> or <c>.apNN_M</c> with NN below 21 (for
     /// example <c>.ap20</c>, <c>.ap18</c>, <c>.ap15_1</c>). Portal V21.1 refuses to <c>Open</c> it and opens only
-    /// an upgraded copy through <c>OpenWithUpgrade</c> (pre-V21 upgrade probe, ADR-0035). Which of these versions
+    /// an upgraded copy through <c>OpenWithUpgrade</c> (pre-V21 upgrade probe, F-0007). Which of these versions
     /// Portal can upgrade is Portal's decision; V18 and V20 were probed.
     /// </summary>
     public static bool IsPreV21Project(string? path)

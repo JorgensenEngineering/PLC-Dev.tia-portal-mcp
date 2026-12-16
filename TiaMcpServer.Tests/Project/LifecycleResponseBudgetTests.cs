@@ -72,7 +72,7 @@ public sealed class LifecycleResponseBudgetTests
             )
             .Guards;
         // archive_without_save and archive_discards_restorable_data; archive output inside the project folder
-        // has no guard (ADR-0033), so the blocked phase below is a synthetic report.
+        // has no guard (F-0005), so the blocked phase below is a synthetic report.
         Assert.Equal(2, guards.Count);
         var error = dryRun
             ? null

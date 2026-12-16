@@ -102,7 +102,7 @@ public partial class OpennessWorkerClient
     }
 
     /// <param name="upgrade">
-    /// Opens a project of TIA Portal V20 or older as an upgraded V21.1 copy (ADR-0035). The binding follows the copy
+    /// Opens a project of TIA Portal V20 or older as an upgraded V21.1 copy (F-0007). The binding follows the copy
     /// Portal returns, accepted only next to the source folder; the request waits <see cref="ProjectUpgrade.RequestTimeout"/>.
     /// </param>
     public Task<WorkerCallResult> OpenProjectAsync(

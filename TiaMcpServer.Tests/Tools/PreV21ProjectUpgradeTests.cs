@@ -9,7 +9,7 @@ using Xunit;
 namespace TiaMcpServer.Tests.Tools;
 
 /// <summary>
-/// Pre-V21 projects open only through open_project with upgrade:true (ADR-0035). The FakeWorker models TIA Portal
+/// Pre-V21 projects open only through open_project with upgrade:true (F-0007). The FakeWorker models TIA Portal
 /// V21.1's OpenWithUpgrade as the pre-V21 upgrade probe observed it: a new sibling of the source folder named after
 /// it with _V21_1 (suffixed _1 when taken) plus a backup folder; the source project file is kept.
 /// </summary>

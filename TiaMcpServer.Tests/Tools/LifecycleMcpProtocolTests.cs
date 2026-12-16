@@ -631,7 +631,7 @@ public sealed class LifecycleMcpProtocolTests
 
         var result = await harness.Client.CallToolAsync("archive_project", arguments);
 
-        // No server guard: Portal refuses the folder, any subfolder and every mode (ADR-0033).
+        // No server guard: Portal refuses the folder, any subfolder and every mode (F-0005).
         Assert.False(result.IsError == true);
         var document = CanonicalToolDocument.Read(result);
         Assert.False(document.GetProperty("success").GetBoolean());

@@ -3,7 +3,7 @@
 This standalone probe finds out why VCI mapping reads fail on a migrated project and what triggers it. It
 references neither the MCP host nor the worker. Its kept evidence is in
 [inputs/2026-12-14-vci-unavailable-root-drive-probe](../../../docs/superpowers/acceptance/reports/inputs/2026-12-14-vci-unavailable-root-drive-probe/README.md);
-the decision it informed is [ADR-0034](../../../docs/adr/0034-vci-unavailable-root-drive.md).
+the decision it informed is [F-0006](../../../docs/adr/fork/F-0006-vci-unavailable-root-drive.md).
 
 The same `Program.cs` builds twice:
 

@@ -9,7 +9,7 @@ using Xunit;
 namespace TiaMcpServer.Tests.Tools;
 
 /// <summary>
-/// V21 (.ap21) projects in TIA Portal V21.1 (ADR-0031): the FakeWorker "-legacy" fixture refuses to save
+/// V21 (.ap21) projects in TIA Portal V21.1 (F-0003): the FakeWorker "-legacy" fixture refuses to save
 /// changes without the upgrade and moves the project to .ap21_1 when save_project opts in, as the M2.0
 /// native probe observed.
 /// </summary>

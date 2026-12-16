@@ -5,7 +5,7 @@ namespace TiaMcpServer.Contracts.Project;
 
 /// <summary>
 /// Opening a pre-V21 project as an upgraded V21.1 copy through <c>open_project</c> with <c>upgrade:true</c>
-/// (ADR-0035). The naming rule is what TIA Portal V21.1 did with V18 and V20 sources in the pre-V21 upgrade
+/// (F-0007). The naming rule is what TIA Portal V21.1 did with V18 and V20 sources in the pre-V21 upgrade
 /// probe: <c>Projects.OpenWithUpgrade</c> writes the copy into a new sibling of the source folder, named after the
 /// source <em>folder</em> with <see cref="FolderSuffix"/>, and adds <c>_1</c> when that folder exists. Portal
 /// chooses the folder; the host predicts it for previews only and binds to the project Portal returns.

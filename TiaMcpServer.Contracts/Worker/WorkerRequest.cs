@@ -412,7 +412,7 @@ public class WorkerRequest
     /// <summary>
     /// Forwarded by: open_project. True opens a project of TIA Portal V20 or older with
     /// <c>Projects.OpenWithUpgrade</c>, which writes an upgraded V21.1 copy next to the source folder and opens
-    /// it (ADR-0035). The request then waits <see cref="Project.ProjectUpgrade.RequestTimeout"/>.
+    /// it (F-0007). The request then waits <see cref="Project.ProjectUpgrade.RequestTimeout"/>.
     /// </summary>
     public bool Upgrade { get; set; }
 

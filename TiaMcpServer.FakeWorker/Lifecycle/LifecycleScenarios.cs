@@ -452,7 +452,7 @@ internal sealed class LifecycleScenarios
         if (method == "archive_project")
         {
             // Portal V21 and V21.1 refuse archive output inside the project folder for every mode, after
-            // the worker's save-before-archive has run (guard re-qualification probe, ADR-0033).
+            // the worker's save-before-archive has run (guard re-qualification probe, F-0005).
             if (
                 ProjectFolderContainment.IsWithinProjectFolder(
                     ReadField(requestLine, "archiveDirectory")!,

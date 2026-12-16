@@ -4,7 +4,7 @@
 
 On 2026-12-11 the candidate was the M4 working tree on `feat/legacy-al21` (on top of `main` at
 `7efea9f4`): `library_write` `save_global` `saveAsNewVersion`, the V21-library info guards, the refusal
-remediation and write contract `2.2` ([ADR-0032](../../../adr/0032-explicit-v21-library-upgrade.md)).
+remediation and write contract `2.2` ([F-0004](../../../adr/fork/F-0004-explicit-v21-library-upgrade.md)).
 The Debug build compiled against the installed V21.1 Openness API (`21.1.0.0`); the default suite
 (10,198) and the packaging suite (39) passed on this source, and the reference-stub build succeeded.
 

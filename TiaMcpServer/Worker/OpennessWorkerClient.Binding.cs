@@ -1015,7 +1015,7 @@ public partial class OpennessWorkerClient
                 ),
                 _ => null,
             };
-            // An upgrading open binds the copy Portal named, never the requested pre-V21 file (ADR-0035).
+            // An upgrading open binds the copy Portal named, never the requested pre-V21 file (F-0007).
             LifecyclePayloadContract.DecodeDestination(
                 result,
                 request.Method,

@@ -84,7 +84,7 @@ build reads `TiaPortalOpennessDir` and ignores `TiaPortalV21Dir` with a warning.
 lists only its own Portal version, so the worker never sees a V21 Portal; the doctor classifies
 running Portals by executable path. The worker saves projects and global libraries only with
 `ProjectSaveMode.None` (`DeterministicSaveGuardTests`). See
-[ADR-0029](adr/0029-target-tia-portal-v21-1.md).
+[F-0001](adr/fork/F-0001-target-tia-portal-v21-1.md).
 
 ## 2. Host startup and access modes
 
@@ -126,7 +126,7 @@ from 5 (the floor) to 60 are accepted; invalid values reject startup. `Program` 
 effective value to the existing `OpennessWorkerClient(requestTimeout:)` parameter for every
 worker request, including `hello`, with one exception: `PersistentWorkerTransport` waits
 `ProjectUpgrade.RequestTimeout` (60 minutes) for an `open_project` request with `Upgrade`
-(`ProjectUpgrade.TimeoutFor`, ADR-0035). Startup stderr reports the minutes; `doctor` reports both
+(`ProjectUpgrade.TimeoutFor`, F-0007). Startup stderr reports the minutes; `doctor` reports both
 the minutes and their source (`default`, `option`, or `environment`). Raising the timeout also
 delays detection of a hung worker startup. See [worker timeout](guides/mcp-client-configuration.md#worker-timeout)
 for client limits and mutation recovery.
@@ -688,13 +688,13 @@ same generation. `EngineeringProjectVersionException` refusals keep the shared c
 (`worker_operation_failed` with `engineeringError`, since lifecycle methods are not ProjectMutation) and
 gain a per-operation remediation selected by the exception type; previews add the `project_version_upgrade`, `project_save_requires_upgrade` and
 `save_as_creates_v21_1_copy` guards, and compressed archives of V21 projects are named `.zap21`.
-See [ADR-0031](adr/0031-explicit-v21-project-upgrade.md).
+See [F-0003](adr/fork/F-0003-explicit-v21-project-upgrade.md).
 
 Lifecycle contract `2.3` fills the conditional `engineeringError` on failed mutation and verification
 outcomes from the worker's typed Siemens exception (`LifecyclePayloadContract.Failure`); the response
 budget drops whole values with a warning before shortening failure messages. Contract `2.2` retired the
 `archive_inside_project_folder` guard: Portal V21 and V21.1 refuse
-archive output inside the project folder natively (ADR-0033).
+archive output inside the project folder natively (F-0005).
 
 Lifecycle contract `2.4` adds `open_project` `upgrade` for project files of V20 and older
 (`EngineeringFileExtensions.IsPreV21Project`). The worker request carries `Upgrade`, and the worker calls
@@ -703,7 +703,7 @@ folder. `ProjectUpgrade` holds the observed naming rule: previews predict `<fold
 guards `project_upgrade_creates_copy` and `project_upgrade_destination_exists`, and both the worker (before
 adoption, `postcondition_failed`) and the client (before binding, `protocol_error`) accept only an existing
 `.ap21_1` in a sibling folder named after the source folder. The binding follows the returned copy through
-`BindingTransition.BindResolvedPath`. See [ADR-0035](adr/0035-explicit-pre-v21-project-upgrade.md).
+`BindingTransition.BindResolvedPath`. See [F-0007](adr/fork/F-0007-explicit-pre-v21-project-upgrade.md).
 
 Full-mode apply admits and dispatches without a descriptive plan. Admission retains early
 destination checks, the source-preservation probe for cross-destination open, and the
@@ -882,7 +882,7 @@ response budgets. The worker's `VciScopeResolver` expands Device-rooted PLC and 
 leaves; it resolves HMI mapping paths through Device, `HmiSoftware` and `ScriptModule` ownership.
 Before any `MappedObjects` access, `VciReader.RequireAvailableRoot` (and the per-workspace count in
 `ListWorkspaces`) checks the workspace root's drive through `VciRootAvailability`: Portal V21.1 terminates
-when it counts or enumerates the mappings of a workspace on an unavailable drive (ADR-0034).
+when it counts or enumerates the mappings of a workspace on an unavailable drive (F-0006).
 Live Openness identities use `object.Equals`; ambiguous or unreadable owners never become guessed
 selectors. The public VCI capability is standalone-only: reads and `vci_plan` enter through
 `WithEngineeringRoot`, while all six writes use `WithActiveContext` for Portal access during import.
@@ -990,7 +990,7 @@ Three hooks preserve the Library behavior in the shared pipeline. `ConfirmsCall(
 
 `create_type` uses `ExclusiveAccess` and one project transaction to replace a plain FB, FC or PLC UDT with a linked library instance. It exports to operation-owned storage, deletes the source, calls `Types.CreateFromDocuments`, checks linkage and commits; failure rolls back the conversion. `create_type_version` resolves a project type through a PLC instance, compares its fresh export to the `plc_read` hash and stages SimaticML XML for `Versions.CreateFromDocuments(new DirectoryInfo(path), ...)` without a test-environment argument; it never passes the `DirectoryInfo` returned by `Directory.CreateDirectory`. `replaceInWork` controls native replacement. Release never creates/releases dependencies automatically. Release, set-default and synchronization report default changes and never restore the prior default. A compile-first workflow is recommended for library-placed PLC objects. Portal can require compilation for inconsistent instances, although current uncompiled-instance exports also succeeded; use a fresh content hash rather than inferring exportability from compilation state. Managed version changes use the library version workflow; direct `plc_write` replacements reach Portal and may remove library linkage.
 
-V21 (`.al21`) libraries follow ADR-0032: every library save uses `ProjectSaveMode.None` except `save_global`
+V21 (`.al21`) libraries follow F-0004: every library save uses `ProjectSaveMode.None` except `save_global`
 with `saveAsNewVersion:true`, which saves with `ProjectSaveMode.SaveAsNewVersion`, accepts a moved path only
 at the exact `.al21_1` sibling and reports `upgradedFromPath`. The plan reader reads `IsModified` for
 saving lifecycle items on a V21 library and returns the info guard ids `library_version_upgrade` or
@@ -1652,7 +1652,7 @@ safety-unit delete, reported as `target_kind_unsupported`), and relation create/
 delete. Ledger keys put relations under their unit, and a unit delete or rename keys the unit's
 block, type and tag-table roots so it supersedes earlier items inside the unit. VCI scopes and
 `library_write` placements do not expand units yet; see
-[ADR-0030](adr/0030-software-unit-support.md) and the
+[F-0002](adr/fork/F-0002-software-unit-support.md) and the
 [PLC operations summary](SupportedOperations/PLC_OPERATIONS_SUMMARY.md).
 
 ### Guarded write pipeline (foundation and lifecycle)

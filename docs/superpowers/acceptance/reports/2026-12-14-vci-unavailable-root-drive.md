@@ -6,7 +6,7 @@ The IMPROVEMENT_LOG item "VCI `list_mappings` on a migrated project" asked which
 `list_mappings` on projects migrated to V21.1. On 2026-12-14 a standalone native probe read the VCI mappings
 of a copy of a customer project migrated from V18 to V21 on TIA Portal V21.1 and, as a control, V21, then
 isolated the trigger on a synthetic project. The server guard that followed was checked live through the MCP
-server. The decision is [ADR-0034](../../../adr/0034-vci-unavailable-root-drive.md); the native evidence and
+server. The decision is [F-0006](../../../adr/fork/F-0006-vci-unavailable-root-drive.md); the native evidence and
 per-case table are in [inputs/2026-12-14-vci-unavailable-root-drive-probe](inputs/2026-12-14-vci-unavailable-root-drive-probe/README.md).
 
 ## Native findings

@@ -100,7 +100,7 @@ public static partial class ProjectLifecycleService
         return GetBasicStatusReadOnly(session, projectPath);
     }
 
-    /// <param name="upgrade">Opens a project of TIA Portal V20 or older as an upgraded V21.1 copy (ADR-0035).</param>
+    /// <param name="upgrade">Opens a project of TIA Portal V20 or older as an upgraded V21.1 copy (F-0007).</param>
     public static ProjectLifecycleResultInfo OpenProject(
         TiaPortalSession session,
         string projectPath,
@@ -378,7 +378,7 @@ public static partial class ProjectLifecycleService
         var project = EnsureProject(session, projectPath);
         // A directory inside the project folder reaches Portal, which refuses it for the folder, any
         // subfolder and every archive mode ("A project directory that already exists cannot be saved"),
-        // on V21 and V21.1 alike, and leaves the folder intact (ADR-0033).
+        // on V21 and V21.1 alike, and leaves the folder intact (F-0005).
         RequireAbsoluteDirectory(archiveDirectory, "ArchiveDirectory", mustExist: false);
         RequireName(archiveName, "ArchiveName");
         RequireDirectoryExists(archiveDirectory, "ArchiveDirectory");

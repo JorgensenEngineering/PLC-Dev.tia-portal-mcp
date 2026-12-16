@@ -23,8 +23,8 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
     public string ToolName => item.Operation;
 
     /// <summary>
-    /// 2.1 adds save_project saveAsNewVersion and the V21-project guards (ADR-0031); 2.4 adds open_project upgrade
-    /// for pre-V21 projects and its guards (ADR-0035).
+    /// 2.1 adds save_project saveAsNewVersion and the V21-project guards (F-0003); 2.4 adds open_project upgrade
+    /// for pre-V21 projects and its guards (F-0007).
     /// </summary>
     public string ContractVersion => "2.4";
     public bool ConfirmsEveryCall => true;
@@ -170,7 +170,7 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
     private const string UpgradeRemediationPrefix =
         "TIA Portal V21.1 saves changes to a V21 project only in the V21.1 format: ";
 
-    /// <summary>The way out of Portal's refusal, per operation (ADR-0031). Portal also refuses to archive a project with unsaved changes.</summary>
+    /// <summary>The way out of Portal's refusal, per operation (F-0003). Portal also refuses to archive a project with unsaved changes.</summary>
     private string UpgradeRemediation =>
         UpgradeRemediationPrefix
         + item.Operation switch
@@ -560,7 +560,7 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
     }
 
     /// <summary>
-    /// Pre-V21 sources (ADR-0035): what OpenWithUpgrade writes. Portal never overwrites an existing folder, so an
+    /// Pre-V21 sources (F-0007): what OpenWithUpgrade writes. Portal never overwrites an existing folder, so an
     /// occupied name is information, not a block.
     /// </summary>
     private void AddOpenUpgradeGuards(List<FiredGuard> guards, LifecycleEffects effect)
@@ -594,7 +594,7 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
 
     private bool OpenUpgrade => item.Operation == "open_project" && item.Upgrade;
 
-    /// <summary>V21 (.ap21) sources: Portal V21.1 refuses to save their changes without an upgrade (ADR-0031).</summary>
+    /// <summary>V21 (.ap21) sources: Portal V21.1 refuses to save their changes without an upgrade (F-0003).</summary>
     private void AddVersionGuards(List<FiredGuard> guards, LifecycleEffects effect)
     {
         if (!EngineeringFileExtensions.IsLegacyProject(effect.SourceProjectPath))
@@ -703,7 +703,7 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
     }
 
     // Archive output inside the project folder has no guard: Portal V21 and V21.1 refuse it natively for the
-    // folder, any subfolder and every archive mode, and leave the folder intact (ADR-0033).
+    // folder, any subfolder and every archive mode, and leave the folder intact (F-0005).
     private void AddDestinationGuards(
         List<FiredGuard> guards,
         string? destinationDirectory,
@@ -800,7 +800,7 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
                         )
                     )
                         throw new JsonException(LifecyclePayloadContract.ProtocolFailureMessage);
-                    // An upgrading open binds only the copy Portal wrote next to the source folder (ADR-0035).
+                    // An upgrading open binds only the copy Portal wrote next to the source folder (F-0007).
                     if (
                         OpenUpgrade
                         && !ProjectUpgrade.IsUpgradedCopyOf(

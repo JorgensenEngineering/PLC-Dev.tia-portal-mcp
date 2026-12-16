@@ -542,7 +542,7 @@ public class TiaPortalSession : IDisposable
     }
 
     /// <param name="upgrade">
-    /// Opens a project of TIA Portal V20 or older with <c>Projects.OpenWithUpgrade</c> (ADR-0035). Portal writes the
+    /// Opens a project of TIA Portal V20 or older with <c>Projects.OpenWithUpgrade</c> (F-0007). Portal writes the
     /// upgraded copy next to the source folder and returns it opened; the copy is adopted only when
     /// <see cref="ProjectUpgrade.IsUpgradedCopyOf"/> holds and the file exists.
     /// </param>

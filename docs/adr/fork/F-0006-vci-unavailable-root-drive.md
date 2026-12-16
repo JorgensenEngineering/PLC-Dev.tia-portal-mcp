@@ -1,9 +1,9 @@
-# ADR-0034: VCI mapping access refuses a workspace whose root drive is unavailable
+# F-0006: VCI mapping access refuses a workspace whose root drive is unavailable
 
 **Status:** Accepted
 **Decided:** 2026-12-14   **Recorded:** 2026-12-14
 **Area:** vci
-**Current home:** [VCI reference](../SupportedOperations/VCI_OPERATIONS_SUMMARY.md#scopes-files-and-formats) and [Architecture](../ARCHITECTURE.md#vci-reads-and-writes).
+**Current home:** [VCI reference](../../SupportedOperations/VCI_OPERATIONS_SUMMARY.md#scopes-files-and-formats) and [Architecture](../../ARCHITECTURE.md#vci-reads-and-writes).
 
 ## Context
 
@@ -40,6 +40,6 @@ terminates the user's attached Portal and its unsaved work).
 
 ## Evidence
 
-- [VCI unavailable-root-drive report](../superpowers/acceptance/reports/2026-12-14-vci-unavailable-root-drive.md).
-- [Probe evidence](../superpowers/acceptance/reports/inputs/2026-12-14-vci-unavailable-root-drive-probe/README.md);
+- [VCI unavailable-root-drive report](../../superpowers/acceptance/reports/2026-12-14-vci-unavailable-root-drive.md).
+- [Probe evidence](../../superpowers/acceptance/reports/inputs/2026-12-14-vci-unavailable-root-drive-probe/README.md);
   probe source `scripts/probes/vci-migrated-mappings/`.

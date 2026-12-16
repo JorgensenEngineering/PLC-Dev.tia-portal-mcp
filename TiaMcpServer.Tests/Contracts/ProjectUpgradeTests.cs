@@ -4,7 +4,7 @@ using Xunit;
 
 namespace TiaMcpServer.Tests.Contracts;
 
-/// <summary>The naming and identity rules for open_project upgrade:true (ADR-0035, pre-V21 upgrade probe).</summary>
+/// <summary>The naming and identity rules for open_project upgrade:true (F-0007, pre-V21 upgrade probe).</summary>
 public class ProjectUpgradeTests
 {
     private const string Source = @"C:\Plants\Old Line\Machine.ap20";

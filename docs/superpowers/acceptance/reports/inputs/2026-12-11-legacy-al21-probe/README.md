@@ -26,6 +26,6 @@ listings with size and UTC write time).
 
 Together with case L11 of the legacy `.ap21` probe (`Save(None)` after a change throws
 `EngineeringProjectVersionException`), this backs the [V21 library live acceptance](../../2026-12-11-legacy-al21-live.md)
-and [ADR-0032](../../../../../adr/0032-explicit-v21-library-upgrade.md). Each run folder holds
+and [F-0004](../../../../../adr/fork/F-0004-explicit-v21-library-upgrade.md). Each run folder holds
 `journal.jsonl` (one line per native step) and `summary.json` (the per-case observations). No MCP
 envelopes. Scratch paths replaced by `<scratch>`.

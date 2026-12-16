@@ -179,7 +179,7 @@ public sealed class PersistentWorkerTransport : IDisposable
         }
 
         string? responseLine;
-        // Every request waits the configured timeout, except an upgrading open_project (ADR-0035).
+        // Every request waits the configured timeout, except an upgrading open_project (F-0007).
         var timeout = ProjectUpgrade.TimeoutFor(request, _requestTimeout);
         try
         {

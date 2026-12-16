@@ -5,7 +5,7 @@ namespace TiaMcpServer.Contracts.Project;
 /// <summary>
 /// Pure path comparison: is a directory the open project's own folder or anywhere inside it? The VCI
 /// write domain uses it to refuse a workspace root inside the bound project folder. Archive output is not
-/// checked here: Portal refuses archiving into the project folder natively (ADR-0033). Kept
+/// checked here: Portal refuses archiving into the project folder natively (F-0005). Kept
 /// dependency-free (no Siemens types) so it is directly unit-testable.
 /// </summary>
 public static class ProjectFolderContainment

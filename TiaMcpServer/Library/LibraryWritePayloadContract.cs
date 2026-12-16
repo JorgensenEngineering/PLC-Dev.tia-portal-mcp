@@ -84,7 +84,7 @@ public static class LibraryWritePayloadContract
     }
 
     /// <summary>
-    /// Adds the way out of Portal's version refusal (ADR-0032): Portal V21.1 saves
+    /// Adds the way out of Portal's version refusal (F-0004): Portal V21.1 saves
     /// changes to a V21 library only with ProjectSaveMode.SaveAsNewVersion. The Siemens type decides, never the text.
     /// </summary>
     internal static string WithUpgradeRemediation(
