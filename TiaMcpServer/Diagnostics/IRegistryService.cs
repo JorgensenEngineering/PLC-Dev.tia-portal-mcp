@@ -9,4 +9,7 @@ public interface IRegistryService
     int? GetIntValue(RegistryHive hive, RegistryView view, string subKey, string valueName);
 
     bool KeyExists(RegistryHive hive, RegistryView view, string subKey);
+
+    /// <summary>The names of <paramref name="subKey"/>'s direct subkeys; empty when the key is missing.</summary>
+    IReadOnlyList<string> GetSubKeyNames(RegistryHive hive, RegistryView view, string subKey);
 }

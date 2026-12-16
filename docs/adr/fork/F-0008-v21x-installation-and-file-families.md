@@ -1,12 +1,11 @@
 # F-0008: The fork finds every TIA Portal V21.x that serves its API and reads V21.x file families
 
-**Status:** Proposed
-**Decided:** —   **Recorded:** 2026-12-16
+**Status:** Accepted
+**Decided:** 2026-12-16   **Recorded:** 2026-12-16
 **Area:** platform
 **Supersedes:** F-0001 in part: its installation lookup (one hard-coded V21.1 key and folder) and its
 two-member extension families. The V21.1 build target stays.
-**Current home:** [Openness API target](../../ARCHITECTURE.md#openness-api-target-opennessapitarget) (to be
-updated with the decision).
+**Current home:** [Openness API target](../../ARCHITECTURE.md#openness-api-target-opennessapitarget).
 
 ## Context
 

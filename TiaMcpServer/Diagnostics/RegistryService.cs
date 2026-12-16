@@ -57,4 +57,16 @@ public sealed class RegistryService : IRegistryService
         using var key = baseKey.OpenSubKey(subKey);
         return key is not null;
     }
+
+    public IReadOnlyList<string> GetSubKeyNames(RegistryHive hive, RegistryView view, string subKey)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return Array.Empty<string>();
+        }
+
+        using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+        using var key = baseKey.OpenSubKey(subKey);
+        return key?.GetSubKeyNames() ?? Array.Empty<string>();
+    }
 }

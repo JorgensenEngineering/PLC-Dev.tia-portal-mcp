@@ -8,12 +8,23 @@ namespace TiaMcpServer.Contracts.Project;
 /// (F-0007). The naming rule is what TIA Portal V21.1 did with V18 and V20 sources in the pre-V21 upgrade
 /// probe: <c>Projects.OpenWithUpgrade</c> writes the copy into a new sibling of the source folder, named after the
 /// source <em>folder</em> with <see cref="FolderSuffix"/>, and adds <c>_1</c> when that folder exists. Portal
-/// chooses the folder; the host predicts it for previews only and binds to the project Portal returns.
+/// chooses the folder; the host predicts it for previews only and binds to the project Portal returns. On a later
+/// V21.x the suffix and extension follow its minor (<c>_V21_2</c>, <c>.ap21_2</c>), which is unverified (F-0008).
 /// </summary>
 public static class ProjectUpgrade
 {
-    /// <summary>Appended to the source folder's name for the upgraded copy's folder and project file.</summary>
-    public const string FolderSuffix = "_V21_1";
+    /// <summary>
+    /// Appended to the source folder's name for the upgraded copy's folder and project file:
+    /// <c>_V21_1</c> on V21.1, following <see cref="EngineeringFileExtensions.CurrentMinor"/>.
+    /// </summary>
+    public static string FolderSuffix => FolderSuffixFor(EngineeringFileExtensions.CurrentMinor);
+
+    /// <summary>V21.1's folder suffix, for compile-time texts such as tool descriptions.</summary>
+    public const string TargetFolderSuffix = "_V21_1";
+
+    /// <summary>The folder suffix for <paramref name="minor"/>: <c>_V21</c>, <c>_V21_1</c>, <c>_V21_2</c>, …</summary>
+    public static string FolderSuffixFor(int minor) =>
+        "_V" + EngineeringFileExtensions.Major + (minor == 0 ? string.Empty : "_" + minor);
 
     /// <summary>
     /// How long the <c>open_project</c> request with <c>upgrade:true</c> waits for the worker: the largest
@@ -31,24 +42,38 @@ public static class ProjectUpgrade
             : configured;
 
     /// <summary>The folder Portal writes the copy into when it is free: <c>&lt;parent&gt;\&lt;folder&gt;_V21_1</c>.</summary>
-    public static string? DestinationFolder(string? sourceProjectFile)
+    public static string? DestinationFolder(string? sourceProjectFile) =>
+        DestinationFolder(sourceProjectFile, EngineeringFileExtensions.CurrentMinor);
+
+    /// <summary>The destination folder for <paramref name="currentMinor"/>.</summary>
+    public static string? DestinationFolder(string? sourceProjectFile, int currentMinor)
     {
         var (parent, folderName) = SourceFolder(sourceProjectFile);
-        return parent is null ? null : WindowsPath.Combine(parent, folderName + FolderSuffix);
+        return parent is null
+            ? null
+            : WindowsPath.Combine(parent, folderName + FolderSuffixFor(currentMinor));
     }
 
     /// <summary>
     /// The project Portal writes when <see cref="DestinationFolder"/> is free:
     /// <c>&lt;parent&gt;\&lt;folder&gt;_V21_1\&lt;folder&gt;_V21_1.ap21_1</c>. Null when the source has no parent folder.
     /// </summary>
-    public static string? PredictedProjectPath(string? sourceProjectFile)
+    public static string? PredictedProjectPath(string? sourceProjectFile) =>
+        PredictedProjectPath(sourceProjectFile, EngineeringFileExtensions.CurrentMinor);
+
+    /// <summary>The predicted project for <paramref name="currentMinor"/>.</summary>
+    public static string? PredictedProjectPath(string? sourceProjectFile, int currentMinor)
     {
-        var folder = DestinationFolder(sourceProjectFile);
+        var folder = DestinationFolder(sourceProjectFile, currentMinor);
         return folder is null
             ? null
             : WindowsPath.Combine(
                 folder,
-                WindowsPath.GetFileName(folder) + EngineeringFileExtensions.Project
+                WindowsPath.GetFileName(folder)
+                    + EngineeringFileExtensions.Extension(
+                        EngineeringFileExtensions.ProjectStem,
+                        currentMinor
+                    )
             );
     }
 
@@ -58,7 +83,19 @@ public static class ProjectUpgrade
     /// not the source folder itself, and named after it with <see cref="FolderSuffix"/> (a further suffix such as
     /// <c>_1</c> allowed). Existence is the caller's check.
     /// </summary>
-    public static bool IsUpgradedCopyOf(string? sourceProjectFile, string? upgradedProjectPath)
+    public static bool IsUpgradedCopyOf(string? sourceProjectFile, string? upgradedProjectPath) =>
+        IsUpgradedCopyOf(
+            sourceProjectFile,
+            upgradedProjectPath,
+            EngineeringFileExtensions.CurrentMinor
+        );
+
+    /// <summary>The identity check for <paramref name="currentMinor"/>.</summary>
+    public static bool IsUpgradedCopyOf(
+        string? sourceProjectFile,
+        string? upgradedProjectPath,
+        int currentMinor
+    )
     {
         var (parent, folderName) = SourceFolder(sourceProjectFile);
         if (parent is null || string.IsNullOrWhiteSpace(upgradedProjectPath))
@@ -69,7 +106,10 @@ public static class ProjectUpgrade
             if (
                 !string.Equals(
                     WindowsPath.GetExtension(upgraded),
-                    EngineeringFileExtensions.Project,
+                    EngineeringFileExtensions.Extension(
+                        EngineeringFileExtensions.ProjectStem,
+                        currentMinor
+                    ),
                     StringComparison.OrdinalIgnoreCase
                 )
             )
@@ -81,7 +121,7 @@ public static class ProjectUpgrade
                 && upgradedFolderName is not null
                 && WindowsPath.PathsEqual(upgradedParent, parent)
                 && upgradedFolderName.StartsWith(
-                    folderName + FolderSuffix,
+                    folderName + FolderSuffixFor(currentMinor),
                     StringComparison.OrdinalIgnoreCase
                 );
         }

@@ -10,7 +10,9 @@ namespace TiaMcpServer.OpennessWorker.Openness.Infrastructure;
 /// Resolves <c>Siemens.Engineering.*</c> from the installed Openness API that
 /// <see cref="OpennessApiTarget"/> names. A candidate folder counts only when its
 /// <c>Siemens.Engineering.Base</c> has the target assembly version, so neither a V21 installation
-/// nor the V21 compatibility API inside a V21.1 installation is ever selected.
+/// nor the V21 compatibility API inside a V21.1 installation is ever selected. The Openness registry
+/// candidates are every installed V21.x that lists this API, newest first, and the selected installation
+/// sets <see cref="EngineeringFileExtensions.CurrentMinor"/> (F-0008).
 /// </summary>
 public static class AssemblyResolver
 {
@@ -27,6 +29,36 @@ public static class AssemblyResolver
     {
         AppDomain.CurrentDomain.AssemblyResolve -= OnAssemblyResolve;
         AppDomain.CurrentDomain.AssemblyResolve += OnAssemblyResolve;
+        try
+        {
+            // Selects the installation now, so CurrentMinor is set before any version rule runs. A missing
+            // installation is reported, as before, when the first Siemens assembly is resolved.
+            _ = OpennessInstallPath.Value;
+        }
+        catch (FileNotFoundException) { }
+    }
+
+    /// <summary>
+    /// The minor of the installation whose API folder is <paramref name="selectedPath"/>: the newest
+    /// registry entry listing that folder, otherwise <see cref="OpennessApiTarget.TargetMinor"/>.
+    /// </summary>
+    internal static int MinorOf(
+        string selectedPath,
+        IEnumerable<(string InstallationKey, string ApiDirectory)> registryEntries
+    )
+    {
+        foreach (var (installationKey, apiDirectory) in registryEntries)
+        {
+            if (
+                OpennessApiTarget.InstallationMinor(installationKey) is { } minor
+                && WindowsPath.PathsEqual(
+                    apiDirectory.TrimEnd('\\', '/'),
+                    selectedPath.TrimEnd('\\', '/')
+                )
+            )
+                return minor;
+        }
+        return OpennessApiTarget.TargetMinor;
     }
 
     internal static string ExpandTiaPortalLocation(string tiaPortalRoot)
@@ -183,11 +215,14 @@ public static class AssemblyResolver
     {
         var checkedLocations = new List<string>();
         var onWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+        var registryEntries = onWindows
+            ? ReadRegistryInstallations(checkedLocations)
+            : new List<(string InstallationKey, string ApiDirectory)>();
         var candidates = CreateCandidatePaths(
             Environment.GetEnvironmentVariable(OpennessApiTarget.OpennessDirEnvironmentVariable),
             Environment.GetEnvironmentVariable(OpennessApiTarget.LegacyV21DirEnvironmentVariable),
             Environment.GetEnvironmentVariable(OpennessApiTarget.LocationEnvironmentVariable),
-            onWindows ? GetRegistryApiDirectories(checkedLocations) : Enumerable.Empty<string?>(),
+            registryEntries.Select(entry => (string?)entry.ApiDirectory),
             onWindows ? GetRegistryInstallPaths(checkedLocations) : Enumerable.Empty<string?>(),
             OpennessApiTarget.DefaultPublicApiPath
         );
@@ -205,6 +240,7 @@ public static class AssemblyResolver
 
         if (selected is not null)
         {
+            EngineeringFileExtensions.UseCurrentMinor(MinorOf(selected, registryEntries));
             return selected;
         }
 
@@ -233,19 +269,52 @@ public static class AssemblyResolver
         }
     }
 
-    private static IEnumerable<string?> GetRegistryApiDirectories(List<string> checkedLocations)
+    /// <summary>
+    /// Every installed V21.x that lists this build's API, newest first, with its API folder (the value is the
+    /// full path of Siemens.Engineering.Base.dll). Both registry views are read.
+    /// </summary>
+    private static List<(string InstallationKey, string ApiDirectory)> ReadRegistryInstallations(
+        List<string> checkedLocations
+    )
     {
-        foreach (
-            var value in ReadRegistryValues(
-                OpennessApiTarget.OpennessRegistrySubKey,
-                OpennessApiTarget.OpennessRegistryValue,
-                checkedLocations
-            )
-        )
+        var entries = new List<(string InstallationKey, string ApiDirectory)>();
+        foreach (var registryView in new[] { RegistryView.Registry64, RegistryView.Registry32 })
         {
-            // The value is the full path of Siemens.Engineering.Base.dll.
-            yield return WindowsPath.GetDirectoryName(value.Trim().Trim('"'));
+            using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, registryView);
+            using var root = baseKey.OpenSubKey(OpennessApiTarget.OpennessRegistryRoot);
+            if (root is null)
+            {
+                checkedLocations.Add(
+                    $@"HKLM\{OpennessApiTarget.OpennessRegistryRoot} ({registryView}): key not found"
+                );
+                continue;
+            }
+
+            foreach (var installationKey in OpennessApiTarget.OrderInstallationKeys(root.GetSubKeyNames()))
+            {
+                var subKey = OpennessApiTarget.ApiRegistrySubKey(installationKey);
+                using var key = baseKey.OpenSubKey(subKey);
+                var value = key?.GetValue(OpennessApiTarget.OpennessRegistryValue) as string;
+                if (value is null || value.Trim().Length == 0)
+                {
+                    checkedLocations.Add(
+                        $@"HKLM\{subKey} ({registryView}): {OpennessApiTarget.OpennessRegistryValue} not set"
+                    );
+                    continue;
+                }
+
+                if (WindowsPath.GetDirectoryName(value.Trim().Trim('"')) is { Length: > 0 } directory)
+                    entries.Add((installationKey, directory));
+            }
         }
+
+        // Newest first across both views; within one minor the 64-bit entry stays first.
+        return entries
+            .Select((entry, index) => (entry, index))
+            .OrderByDescending(item => OpennessApiTarget.InstallationMinor(item.entry.InstallationKey))
+            .ThenBy(item => item.index)
+            .Select(item => item.entry)
+            .ToList();
     }
 
     private static IEnumerable<string?> GetRegistryInstallPaths(List<string> checkedLocations) =>

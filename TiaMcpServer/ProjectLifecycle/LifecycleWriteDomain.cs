@@ -1,4 +1,5 @@
 using System.Text.Json;
+using TiaMcpServer.Contracts.Diagnostics;
 using TiaMcpServer.Contracts.Paths;
 using TiaMcpServer.Contracts.Project;
 using TiaMcpServer.Contracts.Safety;
@@ -599,13 +600,20 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
     {
         if (!EngineeringFileExtensions.IsLegacyProject(effect.SourceProjectPath))
             return;
+        // V21 and V21.1 on V21.1; the names follow the source file and the installation in use (F-0008).
+        var sourceVersion = OpennessApiTarget.PortalVersionName(
+            EngineeringFileExtensions.ProjectMinorOrCurrent(effect.SourceProjectPath)
+        );
+        var currentVersion = OpennessApiTarget.PortalVersionName(
+            EngineeringFileExtensions.CurrentMinor
+        );
         if (item.Operation == "save_project_as")
         {
             guards.Add(
                 new(
                     "save_as_creates_v21_1_copy",
                     item.OperationId,
-                    $"The copy of V21 project '{effect.SourceProjectPath}' is written in the TIA Portal V21.1 format ({EngineeringFileExtensions.Project}); the source file stays a V21 project."
+                    $"The copy of {sourceVersion} project '{effect.SourceProjectPath}' is written in the TIA Portal {currentVersion} format ({EngineeringFileExtensions.CurrentProjectExtension}); the source file stays a {sourceVersion} project."
                 )
             );
             return;
@@ -619,8 +627,8 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
                     new(
                         "project_version_upgrade",
                         item.OperationId,
-                        $"Saving upgrades V21 project '{effect.SourceProjectPath}' to the TIA Portal V21.1 format: Portal replaces it with "
-                            + $"'{effect.DestinationProjectPath}', the session binding follows, and V21 can no longer open the project."
+                        $"Saving upgrades {sourceVersion} project '{effect.SourceProjectPath}' to the TIA Portal {currentVersion} format: Portal replaces it with "
+                            + $"'{effect.DestinationProjectPath}', the session binding follows, and {sourceVersion} can no longer open the project."
                     )
                 );
             return;
@@ -631,7 +639,7 @@ public sealed class LifecycleWriteDomain(OpennessWorkerClient workerClient, Life
                 new(
                     "project_save_requires_upgrade",
                     item.OperationId,
-                    $"V21 project '{effect.SourceProjectPath}' has unsaved changes, which TIA Portal V21.1 refuses to save without an upgrade. "
+                    $"{sourceVersion} project '{effect.SourceProjectPath}' has unsaved changes, which TIA Portal {currentVersion} refuses to save without an upgrade. "
                         + UpgradeRemediation
                 )
             );

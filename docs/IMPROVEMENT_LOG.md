@@ -153,6 +153,23 @@ scope and five `plc_write` unit and relation operations. Open:
 - Block and type unit access (`Published`/`Unpublished`, attribute `Access`) is not reported; the
   tree walker reads typed properties only.
 
+## Open: V21.x long-term stability follow-ups (2026-12-16)
+
+From [F-0008](adr/fork/F-0008-v21x-installation-and-file-families.md):
+
+- **Probe the next V21.x when it is released.** Predicted, not verified:
+  - that its registry key lists API `21.1.0.0` (`PublicAPI\V21.1\net48`), as V21.1 lists V21's API;
+  - that `SaveAsNewVersion` renames `.ap21_1` to `.ap21_2` and `.al21_1` to `.al21_2`;
+  - that an older-minor archive keeps its own `.zap21_1` form;
+  - that `OpenWithUpgrade` writes `_V21_2` folders.
+
+  Until then the current minor follows the installation, and the docs mark these rules unverified.
+- **Fallback candidates still name V21.1.** The `_InstalledSW\TIAP21.1` key and the default
+  `Portal V21.1` folder apply only when no Openness key qualifies. Enumerate `TIAP21.<n>` too if a machine
+  turns up whose Openness keys are missing.
+- **Static texts name V21 and V21.1.** Tool descriptions and guard-catalog texts describe the V21.1 forms;
+  only fired guard messages and computed names follow the current minor.
+
 ## Open: V21.1 retarget follow-ups (2026-12-09)
 
 From [F-0001](adr/fork/F-0001-target-tia-portal-v21-1.md):

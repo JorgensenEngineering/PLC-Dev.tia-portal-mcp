@@ -1,6 +1,7 @@
 using System.Text.Json;
 using TiaMcpServer.Diagnostics;
 using TiaMcpServer.Diagnostics.Checks;
+using TiaMcpServer.Worker;
 
 namespace TiaMcpServer.Cli;
 
@@ -136,7 +137,10 @@ public static class DoctorCommand
                 processes,
                 appInfo,
                 options.AccessMode,
-                hasConfiguredProjectBinding
+                hasConfiguredProjectBinding,
+                TiaPortalInstallationLocator
+                    .Locate(env, registry, fileSystem)
+                    .SelectedOpennessInstallationPath
             ),
             new ProjectBindingCheck(env, fileSystem, options.ProjectPath, options.AccessMode),
         };

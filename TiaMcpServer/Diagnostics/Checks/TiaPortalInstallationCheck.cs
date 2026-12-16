@@ -60,7 +60,7 @@ public sealed class TiaPortalInstallationCheck : IDiagnosticCheck
             evidence["selectedInstallationPath"] = result.SelectedInstallationPath;
             evidence["selectedSource"] = result.Source;
             var message =
-                $"TIA Portal {OpennessApiTarget.PortalVersion} detected at {result.SelectedInstallationPath} via {result.Source}.";
+                $"TIA Portal {OpennessApiTarget.PortalVersionName(result.SelectedPortalMinor ?? OpennessApiTarget.TargetMinor)} detected at {result.SelectedInstallationPath} via {result.Source}.";
             if (legacyVariableSet)
             {
                 return new DiagnosticCheckResult(

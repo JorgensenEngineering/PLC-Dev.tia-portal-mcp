@@ -23,18 +23,25 @@ public sealed class TiaPortalProcessCheck : IDiagnosticCheck
     private readonly IApplicationInfoService _appInfo;
     private readonly McpAccessMode _accessMode;
     private readonly bool _hasConfiguredProjectBinding;
+    private readonly string? _installationRoot;
 
+    /// <param name="installationRoot">
+    /// The selected installation's root; a running Portal counts as the target when its executable lies inside it
+    /// (F-0008). Without one, the Portal V21.1 folder name decides.
+    /// </param>
     public TiaPortalProcessCheck(
         IProcessEnumerationService processes,
         IApplicationInfoService appInfo,
         McpAccessMode accessMode,
-        bool hasConfiguredProjectBinding
+        bool hasConfiguredProjectBinding,
+        string? installationRoot = null
     )
     {
         _processes = processes;
         _appInfo = appInfo;
         _accessMode = accessMode;
         _hasConfiguredProjectBinding = hasConfiguredProjectBinding;
+        _installationRoot = installationRoot;
     }
 
     public string Id => "tia-portal-process";
@@ -91,7 +98,7 @@ public sealed class TiaPortalProcessCheck : IDiagnosticCheck
                 var path = _processes.GetExecutablePath(matches[i].Id);
                 var version =
                     path is null ? "unknown"
-                    : OpennessApiTarget.IsTargetPortalExecutable(path)
+                    : OpennessApiTarget.IsTargetPortalExecutable(path, _installationRoot)
                         ? OpennessApiTarget.PortalVersion
                     : "other";
                 evidence[$"process[{i}].path"] = path;
