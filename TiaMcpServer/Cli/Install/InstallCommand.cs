@@ -237,8 +237,7 @@ public static class InstallCommand
 
                 if (installCommand.Kind != ExecutableKind.Native)
                 {
-                    var cmdExe =
-                        Environment.GetEnvironmentVariable("COMSPEC")
+                    var cmdExe = Environment.GetEnvironmentVariable("COMSPEC")
                         ?? Path.Combine(
                             Environment.GetFolderPath(Environment.SpecialFolder.System),
                             "cmd.exe"
@@ -418,8 +417,7 @@ public static class InstallCommand
             || command.Kind == ExecutableKind.BatchScript
         )
         {
-            var cmdExe =
-                Environment.GetEnvironmentVariable("COMSPEC")
+            var cmdExe = Environment.GetEnvironmentVariable("COMSPEC")
                 ?? Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.System),
                     "cmd.exe"

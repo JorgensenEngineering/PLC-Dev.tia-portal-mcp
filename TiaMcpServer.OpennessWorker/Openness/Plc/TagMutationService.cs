@@ -211,8 +211,7 @@ public static class TagMutationService
     {
         RequireName(name, "Name");
         var location = ResolveTable(project, plcName, tableName, folderPath, unitName);
-        var tag =
-            location.Table.Tags.Find(name)
+        var tag = location.Table.Tags.Find(name)
             ?? throw NotFound($"Tag '{name}' was not found in tag table '{tableName}'.");
         var actualName = tag.Name;
 
@@ -259,8 +258,7 @@ public static class TagMutationService
     {
         RequireName(name, "Name");
         var location = ResolveTable(project, plcName, tableName, folderPath, unitName);
-        var constant =
-            location.Table.UserConstants.Find(name)
+        var constant = location.Table.UserConstants.Find(name)
             ?? throw NotFound($"User constant '{name}' was not found in tag table '{tableName}'.");
         var actualName = constant.Name;
         Capture(location, "UserConstant", actualName);
@@ -290,8 +288,7 @@ public static class TagMutationService
     {
         RequireName(name, "Name");
         var location = ResolveTable(project, plcName, tableName, folderPath, unitName);
-        var constant =
-            location.Table.UserConstants.Find(name)
+        var constant = location.Table.UserConstants.Find(name)
             ?? throw NotFound($"User constant '{name}' was not found in tag table '{tableName}'.");
         var actualName = constant.Name;
 
@@ -314,8 +311,7 @@ public static class TagMutationService
         var where = owner.Identity.UnitName is null
             ? $"'{NormalizeFolderPath(folderPath)}'"
             : $"'{NormalizeFolderPath(folderPath)}' of software unit '{owner.Identity.UnitName}'";
-        var table =
-            owner.Group.TagTables.Find(tableName)
+        var table = owner.Group.TagTables.Find(tableName)
             ?? throw NotFound($"Tag table '{tableName}' was not found in {where}.");
         return new TableLocation(owner, table, table.Name);
     }
@@ -349,8 +345,7 @@ public static class TagMutationService
         PlcTagTableGroup group = rootGroup;
         foreach (var segment in folderPath)
         {
-            group =
-                group.Groups.Find(segment)
+            group = group.Groups.Find(segment)
                 ?? throw NotFound(
                     $"Tag table folder '/{string.Join("/", folderPath)}' was not found."
                 );

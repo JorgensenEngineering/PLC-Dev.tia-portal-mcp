@@ -28,8 +28,7 @@ public static class SoftwareUnitWriter
     {
         RequireName(unitName, "UnitName");
         var found = PlcSoftwareLocator.FindUnique(project, plcName);
-        var provider =
-            found.Software.GetService<PlcUnitProvider>()
+        var provider = found.Software.GetService<PlcUnitProvider>()
             ?? throw new WorkerOperationException(
                 WorkerFailureCategories.TargetKindUnsupported,
                 $"PLC software '{found.Software.Name}' does not expose software units."
@@ -289,14 +288,13 @@ public static class SoftwareUnitWriter
         return comment
             .Select(text =>
             {
-                var item =
-                    items.FirstOrDefault(i =>
-                        string.Equals(
-                            i.Language.Culture.Name,
-                            text.Culture,
-                            StringComparison.OrdinalIgnoreCase
-                        )
+                var item = items.FirstOrDefault(i =>
+                    string.Equals(
+                        i.Language.Culture.Name,
+                        text.Culture,
+                        StringComparison.OrdinalIgnoreCase
                     )
+                )
                     ?? throw new WorkerOperationException(
                         WorkerFailureCategories.TargetNotFound,
                         $"The comment of software unit '{unitName}' has no text for culture '{text.Culture}'. Cultures: "

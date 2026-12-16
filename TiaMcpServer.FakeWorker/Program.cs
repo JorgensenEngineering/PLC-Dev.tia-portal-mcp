@@ -39,9 +39,8 @@ if (!string.IsNullOrWhiteSpace(launchLog))
 
 var seq = 0;
 var requestLog = Environment.GetEnvironmentVariable("TIA_MCP_FAKE_WORKER_REQUEST_LOG");
-var modeIndex = Array.FindIndex(
-    args,
-    arg => string.Equals(arg, "--access-mode", StringComparison.OrdinalIgnoreCase)
+var modeIndex = Array.FindIndex(args, arg =>
+    string.Equals(arg, "--access-mode", StringComparison.OrdinalIgnoreCase)
 );
 var accessMode =
     modeIndex < 0 ? McpAccessMode.ReadWrite
@@ -1222,8 +1221,8 @@ while ((line = Console.In.ReadLine()) is not null)
                                                 new()
                                                 {
                                                     Name = tableName,
-                                                    FolderPath =
-                                                        ReadField(line, "folderPath") ?? "/",
+                                                    FolderPath = ReadField(line, "folderPath")
+                                                        ?? "/",
                                                     UnitName = ReadField(line, "unitName"),
                                                 },
                                             }

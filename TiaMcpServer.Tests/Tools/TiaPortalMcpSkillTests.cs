@@ -47,9 +47,8 @@ public sealed class TiaPortalMcpSkillTests
         Assert.True(end > 0, "The skill has no closing frontmatter line.");
         var frontmatter = lines[1..end];
         Assert.Contains($"name: {ClaudeCodeSkill.Name}", frontmatter);
-        var descriptionStart = Array.FindIndex(
-            frontmatter,
-            line => line.StartsWith("description:", StringComparison.Ordinal)
+        var descriptionStart = Array.FindIndex(frontmatter, line =>
+            line.StartsWith("description:", StringComparison.Ordinal)
         );
         Assert.True(descriptionStart >= 0, "The skill has no description.");
         var description = string.Join(
@@ -73,9 +72,8 @@ public sealed class TiaPortalMcpSkillTests
             .ToArray();
 
         var rows = Skill.ReplaceLineEndings("\n").Split('\n');
-        var readOnlyRow = Assert.Single(
-            rows,
-            row => row.StartsWith("| read-only", StringComparison.Ordinal)
+        var readOnlyRow = Assert.Single(rows, row =>
+            row.StartsWith("| read-only", StringComparison.Ordinal)
         );
         var row = Assert.Single(rows, row => row.StartsWith(rowPrefix, StringComparison.Ordinal));
         var listed = Backticked(row);

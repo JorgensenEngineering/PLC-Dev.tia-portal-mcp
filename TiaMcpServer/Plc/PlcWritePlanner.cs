@@ -90,8 +90,7 @@ public sealed class PlcWritePlanner(OpennessWorkerClient client)
             var outcome = await ResolveAsync(item, reads, budget).ConfigureAwait(false);
             if (outcome.Error is { } error)
                 return Failed(error);
-            var effect =
-                outcome.Effect
+            var effect = outcome.Effect
                 ?? throw new InvalidOperationException(
                     $"Operation '{item.OperationId}' resolved without an effect or an error."
                 );
@@ -208,11 +207,10 @@ public sealed class PlcWritePlanner(OpennessWorkerClient client)
                 }
 
                 // A PLC missing from a complete unit inventory has no units; an incomplete one cannot say.
-                units =
-                    reads.Units!.Plcs.FirstOrDefault(p =>
-                        PlcNameRules.Comparer.Equals(p.PlcName, plc!.PlcName)
-                        && PlcNameRules.Comparer.Equals(p.DeviceName, plc.DeviceName)
-                    )
+                units = reads.Units!.Plcs.FirstOrDefault(p =>
+                    PlcNameRules.Comparer.Equals(p.PlcName, plc!.PlcName)
+                    && PlcNameRules.Comparer.Equals(p.DeviceName, plc.DeviceName)
+                )
                     ?? new PlcSoftwareUnitsPlcInfo
                     {
                         PlcName = plc!.PlcName,

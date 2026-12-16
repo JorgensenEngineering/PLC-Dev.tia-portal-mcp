@@ -27,22 +27,19 @@ internal static partial class Program
             var format = NormalizeFormat(request.Format, SourceFormatNames.Xml);
             var withDependencies = request.WithDependencies == true;
 
-            return WithEngineeringRoot(
-                request,
-                project =>
-                {
-                    var content = BlockExporter.Export(
-                        project,
-                        request.BlockPath!,
-                        format,
-                        withDependencies
-                    );
-                    return RawPayload(
-                        content,
-                        SourceReadWarnings.ForExport(withDependencies, format, content)
-                    );
-                }
-            );
+            return WithEngineeringRoot(request, project =>
+            {
+                var content = BlockExporter.Export(
+                    project,
+                    request.BlockPath!,
+                    format,
+                    withDependencies
+                );
+                return RawPayload(
+                    content,
+                    SourceReadWarnings.ForExport(withDependencies, format, content)
+                );
+            });
         }
 
         public static WorkerResponse UpdateBlockLogic(WorkerRequest request)
@@ -71,22 +68,19 @@ internal static partial class Program
 
                 normalizedFormat = NormalizeFormat(request.Format, SourceFormatNames.Xml);
 
-                var response = WithEngineeringRoot(
-                    request,
-                    project =>
-                    {
-                        importerEntered = true;
-                        var result = BlockImporter.Import(
-                            project,
-                            request.BlockPath!,
-                            request.Content!,
-                            normalizedFormat,
-                            request.ExpectedContentHash,
-                            request.DeferBlockCompilation
-                        );
-                        return RawPayload(result.Payload, result.Warnings, result.Outcome);
-                    }
-                );
+                var response = WithEngineeringRoot(request, project =>
+                {
+                    importerEntered = true;
+                    var result = BlockImporter.Import(
+                        project,
+                        request.BlockPath!,
+                        request.Content!,
+                        normalizedFormat,
+                        request.ExpectedContentHash,
+                        request.DeferBlockCompilation
+                    );
+                    return RawPayload(result.Payload, result.Warnings, result.Outcome);
+                });
                 return response.Success
                     ? response
                     : BlockUpdateOutcomeDecorator.Decorate(
@@ -126,22 +120,19 @@ internal static partial class Program
             var format = NormalizeFormat(request.Format, SourceFormatNames.Source);
             var withDependencies = request.WithDependencies == true;
 
-            return WithEngineeringRoot(
-                request,
-                project =>
-                {
-                    var content = PlcTypeExporter.Export(
-                        project,
-                        request.TypePath!,
-                        format,
-                        withDependencies
-                    );
-                    return RawPayload(
-                        content,
-                        SourceReadWarnings.ForExport(withDependencies, format, content)
-                    );
-                }
-            );
+            return WithEngineeringRoot(request, project =>
+            {
+                var content = PlcTypeExporter.Export(
+                    project,
+                    request.TypePath!,
+                    format,
+                    withDependencies
+                );
+                return RawPayload(
+                    content,
+                    SourceReadWarnings.ForExport(withDependencies, format, content)
+                );
+            });
         }
 
         public static WorkerResponse CreateType(WorkerRequest request) =>
@@ -157,9 +148,8 @@ internal static partial class Program
                 );
             }
 
-            return WithEngineeringRoot(
-                request,
-                project => Success(PlcTypeMutationService.DeleteType(project, request.TypePath!))
+            return WithEngineeringRoot(request, project =>
+                Success(PlcTypeMutationService.DeleteType(project, request.TypePath!))
             );
         }
 
@@ -173,10 +163,8 @@ internal static partial class Program
                 );
             }
 
-            return WithEngineeringRoot(
-                request,
-                project =>
-                    Success(PlcTypeMutationService.CreateTypeGroup(project, request.TypePath!))
+            return WithEngineeringRoot(request, project =>
+                Success(PlcTypeMutationService.CreateTypeGroup(project, request.TypePath!))
             );
         }
 
@@ -190,10 +178,8 @@ internal static partial class Program
                 );
             }
 
-            return WithEngineeringRoot(
-                request,
-                project =>
-                    Success(PlcTypeMutationService.DeleteTypeGroup(project, request.TypePath!))
+            return WithEngineeringRoot(request, project =>
+                Success(PlcTypeMutationService.DeleteTypeGroup(project, request.TypePath!))
             );
         }
 
@@ -230,30 +216,25 @@ internal static partial class Program
 
                 normalizedFormat = NormalizeFormat(request.Format, SourceFormatNames.Source);
 
-                var response = WithEngineeringRoot(
-                    request,
-                    project =>
-                    {
-                        importerEntered = true;
-                        var (info, result) = PlcTypeImporter.Import(
-                            project,
-                            new PlcTypeImportRequest(
-                                request.TypePath!,
-                                request.Content!,
-                                normalizedFormat,
-                                mode == PlcTypeImportMode.Update
-                                    ? request.ExpectedContentHash
-                                    : null,
-                                mode
-                            )
-                        );
-                        return RawPayload(
-                            WorkerJson.SerializePayload(info),
-                            result.Warnings,
-                            result.Outcome
-                        );
-                    }
-                );
+                var response = WithEngineeringRoot(request, project =>
+                {
+                    importerEntered = true;
+                    var (info, result) = PlcTypeImporter.Import(
+                        project,
+                        new PlcTypeImportRequest(
+                            request.TypePath!,
+                            request.Content!,
+                            normalizedFormat,
+                            mode == PlcTypeImportMode.Update ? request.ExpectedContentHash : null,
+                            mode
+                        )
+                    );
+                    return RawPayload(
+                        WorkerJson.SerializePayload(info),
+                        result.Warnings,
+                        result.Outcome
+                    );
+                });
                 return response.Success
                     ? response
                     : BlockUpdateOutcomeDecorator.Decorate(
@@ -298,18 +279,16 @@ internal static partial class Program
 
         public static WorkerResponse ListTagTables(WorkerRequest request)
         {
-            return WithEngineeringRoot(
-                request,
-                project =>
-                    Success(
-                        TagTableReader.ReadInventory(
-                            project,
-                            request.PlcName,
-                            request.TableName,
-                            request.FolderPath,
-                            request.UnitName
-                        )
+            return WithEngineeringRoot(request, project =>
+                Success(
+                    TagTableReader.ReadInventory(
+                        project,
+                        request.PlcName,
+                        request.TableName,
+                        request.FolderPath,
+                        request.UnitName
                     )
+                )
             );
         }
 
@@ -323,178 +302,157 @@ internal static partial class Program
                 );
             }
 
-            return WithEngineeringRoot(
-                request,
-                project =>
-                    Success(
-                        OpcUaServerInterfaceReader.ReadInventory(
-                            project,
-                            request.PlcName,
-                            request.OpcUaExportDirectory!
-                        )
+            return WithEngineeringRoot(request, project =>
+                Success(
+                    OpcUaServerInterfaceReader.ReadInventory(
+                        project,
+                        request.PlcName,
+                        request.OpcUaExportDirectory!
                     )
+                )
             );
         }
 
         public static WorkerResponse ListSoftwareUnits(WorkerRequest request)
         {
-            return WithEngineeringRoot(
-                request,
-                project => Success(SoftwareUnitReader.ReadInventory(project, request.PlcName))
+            return WithEngineeringRoot(request, project =>
+                Success(SoftwareUnitReader.ReadInventory(project, request.PlcName))
             );
         }
 
         public static WorkerResponse CompileCheck(WorkerRequest request)
         {
-            return WithEngineeringRoot(
-                request,
-                project =>
-                    Success(
-                        CompileChecker.Compile(
-                            project,
-                            request.PlcName,
-                            request.BlockPath,
-                            request.UnitName
-                        )
+            return WithEngineeringRoot(request, project =>
+                Success(
+                    CompileChecker.Compile(
+                        project,
+                        request.PlcName,
+                        request.BlockPath,
+                        request.UnitName
                     )
+                )
             );
         }
 
         public static WorkerResponse CreateTagTable(WorkerRequest request)
         {
-            return TagMutation(
-                request,
-                project =>
-                    TagMutationService.CreateTagTable(
-                        project,
-                        request.PlcName,
-                        request.TableName!,
-                        request.FolderPath,
-                        request.UnitName
-                    )
+            return TagMutation(request, project =>
+                TagMutationService.CreateTagTable(
+                    project,
+                    request.PlcName,
+                    request.TableName!,
+                    request.FolderPath,
+                    request.UnitName
+                )
             );
         }
 
         public static WorkerResponse DeleteTagTable(WorkerRequest request)
         {
-            return TagMutation(
-                request,
-                project =>
-                    TagMutationService.DeleteTagTable(
-                        project,
-                        request.PlcName,
-                        request.TableName!,
-                        request.FolderPath,
-                        request.UnitName
-                    )
+            return TagMutation(request, project =>
+                TagMutationService.DeleteTagTable(
+                    project,
+                    request.PlcName,
+                    request.TableName!,
+                    request.FolderPath,
+                    request.UnitName
+                )
             );
         }
 
         public static WorkerResponse CreateTag(WorkerRequest request)
         {
-            return TagMutation(
-                request,
-                project =>
-                    TagMutationService.CreateTag(
-                        project,
-                        request.PlcName,
-                        request.TableName!,
-                        request.FolderPath,
-                        request.Name!,
-                        request.DataType!,
-                        request.LogicalAddress,
-                        request.UnitName
-                    )
+            return TagMutation(request, project =>
+                TagMutationService.CreateTag(
+                    project,
+                    request.PlcName,
+                    request.TableName!,
+                    request.FolderPath,
+                    request.Name!,
+                    request.DataType!,
+                    request.LogicalAddress,
+                    request.UnitName
+                )
             );
         }
 
         public static WorkerResponse UpdateTag(WorkerRequest request)
         {
-            return TagMutation(
-                request,
-                project =>
-                    TagMutationService.UpdateTag(
-                        project,
-                        request.PlcName,
-                        request.TableName!,
-                        request.FolderPath,
-                        request.Name!,
-                        request.NewName,
-                        request.DataType,
-                        request.LogicalAddress,
-                        request.ExternalAccessible,
-                        request.ExternalVisible,
-                        request.ExternalWritable,
-                        request.UnitName
-                    )
+            return TagMutation(request, project =>
+                TagMutationService.UpdateTag(
+                    project,
+                    request.PlcName,
+                    request.TableName!,
+                    request.FolderPath,
+                    request.Name!,
+                    request.NewName,
+                    request.DataType,
+                    request.LogicalAddress,
+                    request.ExternalAccessible,
+                    request.ExternalVisible,
+                    request.ExternalWritable,
+                    request.UnitName
+                )
             );
         }
 
         public static WorkerResponse DeleteTag(WorkerRequest request)
         {
-            return TagMutation(
-                request,
-                project =>
-                    TagMutationService.DeleteTag(
-                        project,
-                        request.PlcName,
-                        request.TableName!,
-                        request.FolderPath,
-                        request.Name!,
-                        request.UnitName
-                    )
+            return TagMutation(request, project =>
+                TagMutationService.DeleteTag(
+                    project,
+                    request.PlcName,
+                    request.TableName!,
+                    request.FolderPath,
+                    request.Name!,
+                    request.UnitName
+                )
             );
         }
 
         public static WorkerResponse CreateUserConstant(WorkerRequest request)
         {
-            return TagMutation(
-                request,
-                project =>
-                    TagMutationService.CreateUserConstant(
-                        project,
-                        request.PlcName,
-                        request.TableName!,
-                        request.FolderPath,
-                        request.Name!,
-                        request.DataType!,
-                        request.Value!,
-                        request.UnitName
-                    )
+            return TagMutation(request, project =>
+                TagMutationService.CreateUserConstant(
+                    project,
+                    request.PlcName,
+                    request.TableName!,
+                    request.FolderPath,
+                    request.Name!,
+                    request.DataType!,
+                    request.Value!,
+                    request.UnitName
+                )
             );
         }
 
         public static WorkerResponse UpdateUserConstant(WorkerRequest request)
         {
-            return TagMutation(
-                request,
-                project =>
-                    TagMutationService.UpdateUserConstant(
-                        project,
-                        request.PlcName,
-                        request.TableName!,
-                        request.FolderPath,
-                        request.Name!,
-                        request.DataType,
-                        request.Value,
-                        request.UnitName
-                    )
+            return TagMutation(request, project =>
+                TagMutationService.UpdateUserConstant(
+                    project,
+                    request.PlcName,
+                    request.TableName!,
+                    request.FolderPath,
+                    request.Name!,
+                    request.DataType,
+                    request.Value,
+                    request.UnitName
+                )
             );
         }
 
         public static WorkerResponse DeleteUserConstant(WorkerRequest request)
         {
-            return TagMutation(
-                request,
-                project =>
-                    TagMutationService.DeleteUserConstant(
-                        project,
-                        request.PlcName,
-                        request.TableName!,
-                        request.FolderPath,
-                        request.Name!,
-                        request.UnitName
-                    )
+            return TagMutation(request, project =>
+                TagMutationService.DeleteUserConstant(
+                    project,
+                    request.PlcName,
+                    request.TableName!,
+                    request.FolderPath,
+                    request.Name!,
+                    request.UnitName
+                )
             );
         }
 
@@ -516,18 +474,16 @@ internal static partial class Program
                 );
             }
 
-            return WithEngineeringRoot(
-                request,
-                project =>
-                    Success(
-                        BlockMutationService.CreateBlock(
-                            project,
-                            request.BlockPath!,
-                            request.BlockType!,
-                            request.Language,
-                            request.OBEventClass
-                        )
+            return WithEngineeringRoot(request, project =>
+                Success(
+                    BlockMutationService.CreateBlock(
+                        project,
+                        request.BlockPath!,
+                        request.BlockType!,
+                        request.Language,
+                        request.OBEventClass
                     )
+                )
             );
         }
 
@@ -541,9 +497,8 @@ internal static partial class Program
                 );
             }
 
-            return WithEngineeringRoot(
-                request,
-                project => Success(BlockMutationService.DeleteBlock(project, request.BlockPath!))
+            return WithEngineeringRoot(request, project =>
+                Success(BlockMutationService.DeleteBlock(project, request.BlockPath!))
             );
         }
 
@@ -557,10 +512,8 @@ internal static partial class Program
                 );
             }
 
-            return WithEngineeringRoot(
-                request,
-                project =>
-                    Success(BlockMutationService.CreateBlockGroup(project, request.BlockPath!))
+            return WithEngineeringRoot(request, project =>
+                Success(BlockMutationService.CreateBlockGroup(project, request.BlockPath!))
             );
         }
 
@@ -574,82 +527,68 @@ internal static partial class Program
                 );
             }
 
-            return WithEngineeringRoot(
-                request,
-                project =>
-                    Success(BlockMutationService.DeleteBlockGroup(project, request.BlockPath!))
+            return WithEngineeringRoot(request, project =>
+                Success(BlockMutationService.DeleteBlockGroup(project, request.BlockPath!))
             );
         }
 
         public static WorkerResponse CreateSoftwareUnit(WorkerRequest request) =>
-            WithEngineeringRoot(
-                request,
-                project =>
-                    Success(
-                        SoftwareUnitWriter.CreateUnit(
-                            project,
-                            request.PlcName,
-                            request.UnitName!,
-                            request.Author,
-                            request.NamespacePreset,
-                            request.UnitComment
-                        )
+            WithEngineeringRoot(request, project =>
+                Success(
+                    SoftwareUnitWriter.CreateUnit(
+                        project,
+                        request.PlcName,
+                        request.UnitName!,
+                        request.Author,
+                        request.NamespacePreset,
+                        request.UnitComment
                     )
+                )
             );
 
         public static WorkerResponse UpdateSoftwareUnit(WorkerRequest request) =>
-            WithEngineeringRoot(
-                request,
-                project =>
-                    Success(
-                        SoftwareUnitWriter.UpdateUnit(
-                            project,
-                            request.PlcName,
-                            request.UnitName!,
-                            request.NewName,
-                            request.Author,
-                            request.NamespacePreset,
-                            request.UnitComment
-                        )
+            WithEngineeringRoot(request, project =>
+                Success(
+                    SoftwareUnitWriter.UpdateUnit(
+                        project,
+                        request.PlcName,
+                        request.UnitName!,
+                        request.NewName,
+                        request.Author,
+                        request.NamespacePreset,
+                        request.UnitComment
                     )
+                )
             );
 
         public static WorkerResponse DeleteSoftwareUnit(WorkerRequest request) =>
-            WithEngineeringRoot(
-                request,
-                project =>
-                    Success(
-                        SoftwareUnitWriter.DeleteUnit(project, request.PlcName, request.UnitName!)
-                    )
+            WithEngineeringRoot(request, project =>
+                Success(SoftwareUnitWriter.DeleteUnit(project, request.PlcName, request.UnitName!))
             );
 
         public static WorkerResponse CreateUnitRelation(WorkerRequest request) =>
-            WithEngineeringRoot(
-                request,
-                project =>
-                    Success(
-                        SoftwareUnitWriter.CreateRelation(
-                            project,
-                            request.PlcName,
-                            request.UnitName!,
-                            request.RelatedObject!,
-                            request.RelationType!
-                        )
+            WithEngineeringRoot(request, project =>
+                Success(
+                    SoftwareUnitWriter.CreateRelation(
+                        project,
+                        request.PlcName,
+                        request.UnitName!,
+                        request.RelatedObject!,
+                        request.RelationType!
                     )
+                )
             );
 
         public static WorkerResponse DeleteUnitRelation(WorkerRequest request) =>
-            WithEngineeringRoot(
-                request,
-                project =>
-                    Success(
-                        SoftwareUnitWriter.DeleteRelation(
-                            project,
-                            request.PlcName,
-                            request.UnitName!,
-                            request.RelatedObject!
-                        )
+            WithEngineeringRoot(request, project =>
+                Success(
+                    SoftwareUnitWriter.DeleteRelation(
+                        project,
+                        request.PlcName,
+                        request.UnitName!,
+                        request.RelatedObject!
                     )
+                )
             );
 
         private static WorkerResponse TagMutation(

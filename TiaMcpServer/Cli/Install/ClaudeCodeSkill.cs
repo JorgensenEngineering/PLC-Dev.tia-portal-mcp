@@ -25,8 +25,7 @@ internal static class ClaudeCodeSkill
     /// <summary>The skill exactly as the repository holds it.</summary>
     public static string BundledContent()
     {
-        using var stream =
-            typeof(ClaudeCodeSkill).Assembly.GetManifestResourceStream(ResourceName)
+        using var stream = typeof(ClaudeCodeSkill).Assembly.GetManifestResourceStream(ResourceName)
             ?? throw new InvalidOperationException(
                 $"Embedded skill resource '{ResourceName}' is missing."
             );

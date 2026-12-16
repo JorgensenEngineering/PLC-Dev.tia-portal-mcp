@@ -109,8 +109,7 @@ sealed class PlcWriteRoundtripScenario(
         {
             // An exception fixture carries its own attempted import outcome; otherwise a content
             // update reports a not-started preflight outcome, separate from the execution envelope.
-            var outcome =
-                ex.BlockImportOutcome
+            var outcome = ex.BlockImportOutcome
                 ?? (
                     request.Method
                         is not ("update_block_logic" or "update_type_content" or "create_type")
@@ -409,11 +408,9 @@ sealed class PlcWriteRoundtripScenario(
                 WorkerFailureCategories.ValidationError,
                 "expected a [Device, PlcSoftware] selector"
             );
-        var plc =
-            _plcs.SingleOrDefault(p =>
-                Names.Equals(p.Device, selector![0].Name)
-                && Names.Equals(p.Software, selector[1].Name)
-            )
+        var plc = _plcs.SingleOrDefault(p =>
+            Names.Equals(p.Device, selector![0].Name) && Names.Equals(p.Software, selector[1].Name)
+        )
             ?? Throw<Plc>(
                 WorkerFailureCategories.TargetNotFound,
                 "The typed project-tree selector did not resolve to a target."
@@ -911,8 +908,7 @@ sealed class PlcWriteRoundtripScenario(
         }
         else
         {
-            var doomed =
-                group.Groups.FirstOrDefault(g => Names.Equals(g.Name, address.TypeName))
+            var doomed = group.Groups.FirstOrDefault(g => Names.Equals(g.Name, address.TypeName))
                 ?? Throw<Group>(
                     WorkerFailureCategories.TargetNotFound,
                     $"Type group '{address.TypeName}' was not found."
@@ -946,8 +942,7 @@ sealed class PlcWriteRoundtripScenario(
     {
         var current = root;
         foreach (var folder in folders)
-            current =
-                current.Groups.FirstOrDefault(g => Names.Equals(g.Name, folder))
+            current = current.Groups.FirstOrDefault(g => Names.Equals(g.Name, folder))
                 ?? Throw<Group>(
                     WorkerFailureCategories.TargetNotFound,
                     $"Type folder '{folder}' not found."
@@ -1055,8 +1050,9 @@ sealed class PlcWriteRoundtripScenario(
                 Target(plc, "BlockGroup", createdGroup.Name, blockPath: path);
                 break;
             default:
-                var doomed =
-                    group.Groups.FirstOrDefault(g => Names.Equals(g.Name, address.BlockName))
+                var doomed = group.Groups.FirstOrDefault(g =>
+                    Names.Equals(g.Name, address.BlockName)
+                )
                     ?? Throw<Group>(
                         WorkerFailureCategories.TargetNotFound,
                         $"Block group '{address.BlockName}' was not found."
@@ -1097,8 +1093,7 @@ sealed class PlcWriteRoundtripScenario(
                 WorkerFailureCategories.ValidationError,
                 $"Unknown obEventClass '{request.OBEventClass}'."
             );
-        var number =
-            ObNumberRules.Pick(cls, sameType)
+        var number = ObNumberRules.Pick(cls, sameType)
             ?? Throw<int>(
                 cls.IsSingleton
                     ? WorkerFailureCategories.StateChanged
@@ -1466,8 +1461,9 @@ sealed class PlcWriteRoundtripScenario(
         if (address.IsDeterministic)
         {
             var group = Walk(plc.Root, address.FolderPath);
-            var block =
-                group.Blocks.FirstOrDefault(b => Names.Equals(b.Name, address.BlockName)).Name
+            var block = group
+                .Blocks.FirstOrDefault(b => Names.Equals(b.Name, address.BlockName))
+                .Name
                 ?? Throw<string>(
                     WorkerFailureCategories.TargetNotFound,
                     $"Block '{address.BlockName}' was not found."
@@ -1551,8 +1547,9 @@ sealed class PlcWriteRoundtripScenario(
     {
         var current = root;
         foreach (var folder in folders)
-            current =
-                current.Groups.FirstOrDefault(g => !g.IsSystem && Names.Equals(g.Name, folder))
+            current = current.Groups.FirstOrDefault(g =>
+                !g.IsSystem && Names.Equals(g.Name, folder)
+            )
                 ?? Throw<Group>(
                     WorkerFailureCategories.TargetNotFound,
                     $"Block folder '{folder}' not found."

@@ -90,9 +90,8 @@ public class VciPlannerTests
         using var f = new Fixture();
         var write = f.Write(operation);
         write.WorkspaceName = "MissingFixture";
-        AssertFailure(
-            WorkerFailureCategories.TargetNotFound,
-            () => VciPlanner.Plan(f.Project, write)
+        AssertFailure(WorkerFailureCategories.TargetNotFound, () =>
+            VciPlanner.Plan(f.Project, write)
         );
     }
 
@@ -104,9 +103,8 @@ public class VciPlannerTests
     {
         using var f = new Fixture();
         f.Workspace.RootPath = null!;
-        AssertFailure(
-            WorkerFailureCategories.ValidationError,
-            () => VciPlanner.Plan(f.Project, f.Write(operation))
+        AssertFailure(WorkerFailureCategories.ValidationError, () =>
+            VciPlanner.Plan(f.Project, f.Write(operation))
         );
     }
 
@@ -401,9 +399,8 @@ public class VciPlannerTests
         using var f = new Fixture();
         var write = f.Write();
         write.RelativeDirectory = "..\\Escape";
-        AssertFailure(
-            WorkerFailureCategories.ValidationError,
-            () => VciPlanner.Plan(f.Project, write)
+        AssertFailure(WorkerFailureCategories.ValidationError, () =>
+            VciPlanner.Plan(f.Project, write)
         );
         Assert.Empty(f.Workspace.SupportedFormatCalls);
     }
@@ -423,9 +420,8 @@ public class VciPlannerTests
         using var f = new Fixture();
         var write = f.Write();
         write.Scope![0].Name = "MissingFixture";
-        AssertFailure(
-            WorkerFailureCategories.TargetNotFound,
-            () => VciPlanner.Plan(f.Project, write)
+        AssertFailure(WorkerFailureCategories.TargetNotFound, () =>
+            VciPlanner.Plan(f.Project, write)
         );
     }
 
@@ -433,20 +429,17 @@ public class VciPlannerTests
     public void Dispatch_RequiresStandaloneServiceAndKnownOperation()
     {
         using var f = new Fixture();
-        AssertFailure(
-            WorkerFailureCategories.UnsupportedCapability,
-            () => VciDispatch.Plan(new Siemens.Engineering.Multiuser.MultiuserProject(), f.Write())
+        AssertFailure(WorkerFailureCategories.UnsupportedCapability, () =>
+            VciDispatch.Plan(new Siemens.Engineering.Multiuser.MultiuserProject(), f.Write())
         );
         var write = f.Write();
         write.Operation = "unknown";
-        AssertFailure(
-            WorkerFailureCategories.ValidationError,
-            () => VciDispatch.Plan(f.Project, write)
+        AssertFailure(WorkerFailureCategories.ValidationError, () =>
+            VciDispatch.Plan(f.Project, write)
         );
         f.Project.VersionControlInterface = null;
-        AssertFailure(
-            WorkerFailureCategories.UnsupportedCapability,
-            () => VciDispatch.Plan(f.Project, f.Write())
+        AssertFailure(WorkerFailureCategories.UnsupportedCapability, () =>
+            VciDispatch.Plan(f.Project, f.Write())
         );
     }
 

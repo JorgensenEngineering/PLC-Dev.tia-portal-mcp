@@ -150,12 +150,10 @@ internal sealed class PlcWorkingState
         };
         _basePath = basePath;
         _hasTree = tree is not null;
-        _skipped =
-            tree?.Skipped.Where(s =>
-                    s.ParentPath.Count >= 2
-                    && SameSelector(s.ParentPath.Take(2).ToArray(), basePath)
-                )
-                .ToArray()
+        _skipped = tree?.Skipped.Where(s =>
+                s.ParentPath.Count >= 2 && SameSelector(s.ParentPath.Take(2).ToArray(), basePath)
+            )
+            .ToArray()
             ?? Array.Empty<ProjectTreeSkippedNodeInfo>();
         var software = tree?.Roots.FirstOrDefault(r =>
             r.NodeType == ProjectTreeNodeTypes.PlcSoftware && Names.Equals(r.Name, _plc)
@@ -209,7 +207,11 @@ internal sealed class PlcWorkingState
     /// read this state.
     /// </summary>
     public static bool NeedsTree(PlcOperationRequest item) =>
-        item.Operation is "delete_block" or "delete_block_group" or "delete_type_group" or "delete_software_unit"
+        item.Operation
+            is "delete_block"
+                or "delete_block_group"
+                or "delete_type_group"
+                or "delete_software_unit"
         || item.Operation == "create_block" && IsOb(item);
 
     public PlcResolution Resolve(PlcOperationRequest item)
@@ -549,13 +551,12 @@ internal sealed class PlcWorkingState
                         {
                             Author = item.Author ?? string.Empty,
                             NamespacePreset = item.NamespacePreset ?? string.Empty,
-                            Comment =
-                                item.Comment?.Select(t => new SoftwareUnitTextInfo
-                                    {
-                                        Culture = t.Culture,
-                                        Text = t.Text,
-                                    })
-                                    .ToList()
+                            Comment = item.Comment?.Select(t => new SoftwareUnitTextInfo
+                                {
+                                    Culture = t.Culture,
+                                    Text = t.Text,
+                                })
+                                .ToList()
                                 ?? new(),
                             Relations = new(),
                         }
@@ -1176,10 +1177,10 @@ internal sealed class PlcWorkingState
             ? $"'{folder}' of PLC '{_plc}'"
             : $"'{folder}' of software unit '{unit}' in PLC '{_plc}'";
         return _tables.FirstOrDefault(t =>
-                Names.Equals(t.Unit, unit)
-                && Names.Equals(t.Folder, folder)
-                && Names.Equals(t.Name, item.TableName)
-            )
+            Names.Equals(t.Unit, unit)
+            && Names.Equals(t.Folder, folder)
+            && Names.Equals(t.Name, item.TableName)
+        )
             ?? throw NotFound(
                 item,
                 $"tag table '{item.TableName}' was not found in {where}.",
@@ -1394,8 +1395,7 @@ internal sealed class PlcWorkingState
         if (address.IsDeterministic)
         {
             var group = ResolveGroup(item, Owner(item, address), address.FolderPath);
-            var block =
-                group.Blocks.FirstOrDefault(b => Names.Equals(b.Name, address.BlockName))
+            var block = group.Blocks.FirstOrDefault(b => Names.Equals(b.Name, address.BlockName))
                 ?? throw NotFound(
                     item,
                     $"block '{address.BlockName}' was not found at '{group.Path}'.",
@@ -1543,8 +1543,9 @@ internal sealed class PlcWorkingState
     {
         var current = owner;
         foreach (var folder in folders)
-            current =
-                current.Groups.FirstOrDefault(g => !g.IsSystem && Names.Equals(g.Name, folder))
+            current = current.Groups.FirstOrDefault(g =>
+                !g.IsSystem && Names.Equals(g.Name, folder)
+            )
                 ?? throw NotFound(
                     item,
                     $"{kind} group '{current.Path}/{folder}' was not found.",

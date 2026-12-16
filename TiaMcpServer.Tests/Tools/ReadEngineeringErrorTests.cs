@@ -188,12 +188,10 @@ public sealed class ReadEngineeringErrorTests
         var failure = document.RootElement.GetProperty("result").GetProperty("failure");
         Assert.False(failure.TryGetProperty("engineeringError", out _));
         Assert.Equal("Localized native failure.", failure.GetProperty("message").GetString());
-        Assert.Contains(
-            document.RootElement.GetProperty("warnings").EnumerateArray(),
-            warning =>
-                warning
-                    .GetString()!
-                    .Contains("engineeringError details were omitted", StringComparison.Ordinal)
+        Assert.Contains(document.RootElement.GetProperty("warnings").EnumerateArray(), warning =>
+            warning
+                .GetString()!
+                .Contains("engineeringError details were omitted", StringComparison.Ordinal)
         );
     }
 

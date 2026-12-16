@@ -268,7 +268,6 @@ public partial class OpennessWorkerClient
         );
     }
 
-
     public Task<WorkerCallResult> ListSoftwareUnitsAsync(string? plcName)
     {
         return SendBoundProjectRequestAsync(

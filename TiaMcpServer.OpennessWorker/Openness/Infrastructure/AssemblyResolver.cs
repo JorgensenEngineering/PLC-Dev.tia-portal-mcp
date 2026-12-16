@@ -191,20 +191,17 @@ public static class AssemblyResolver
             onWindows ? GetRegistryInstallPaths(checkedLocations) : Enumerable.Empty<string?>(),
             OpennessApiTarget.DefaultPublicApiPath
         );
-        var selected = SelectFirstCompleteCandidate(
-            candidates,
-            path =>
-            {
-                var problem = DescribeCandidateProblem(
-                    path,
-                    Directory.Exists,
-                    File.Exists,
-                    ReadAssemblyVersion
-                );
-                checkedLocations.Add(problem is null ? path : $"{path} ({problem})");
-                return problem is null;
-            }
-        );
+        var selected = SelectFirstCompleteCandidate(candidates, path =>
+        {
+            var problem = DescribeCandidateProblem(
+                path,
+                Directory.Exists,
+                File.Exists,
+                ReadAssemblyVersion
+            );
+            checkedLocations.Add(problem is null ? path : $"{path} ({problem})");
+            return problem is null;
+        });
 
         if (selected is not null)
         {

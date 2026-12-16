@@ -222,13 +222,11 @@ public class SoftwareUnitSupportTests
 
         Assert.False(inventory.IsComplete);
         Assert.Null(inventory.Plcs[0].Units[0].Comment);
-        Assert.Contains(
-            inventory.Messages,
-            message =>
-                message.StartsWith(
-                    "Comment of software unit 'Motion' could not be read",
-                    StringComparison.Ordinal
-                )
+        Assert.Contains(inventory.Messages, message =>
+            message.StartsWith(
+                "Comment of software unit 'Motion' could not be read",
+                StringComparison.Ordinal
+            )
         );
     }
 

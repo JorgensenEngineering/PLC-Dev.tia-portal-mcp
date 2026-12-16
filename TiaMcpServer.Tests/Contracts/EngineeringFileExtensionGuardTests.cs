@@ -38,9 +38,8 @@ public class EngineeringFileExtensionGuardTests
     [InlineData("[Description(\"Absolute .zal21 path\")]")]
     [InlineData("var x = @\"C:\\P\\A.ap21_1\";")]
     public void GuardRecognizesExtensionLiterals(string line) =>
-        Assert.Contains(
-            StringLiteral.Matches(line),
-            match => EngineeringExtension.IsMatch(match.Value)
+        Assert.Contains(StringLiteral.Matches(line), match =>
+            EngineeringExtension.IsMatch(match.Value)
         );
 
     [Theory]
@@ -48,9 +47,8 @@ public class EngineeringFileExtensionGuardTests
     [InlineData("var x = \".ap20\";")]
     [InlineData("var x = \"cap21 is not an extension\";")]
     public void GuardIgnoresNonExtensions(string line) =>
-        Assert.DoesNotContain(
-            StringLiteral.Matches(line),
-            match => EngineeringExtension.IsMatch(match.Value)
+        Assert.DoesNotContain(StringLiteral.Matches(line), match =>
+            EngineeringExtension.IsMatch(match.Value)
         );
 
     [Fact]

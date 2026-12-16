@@ -168,9 +168,8 @@ public sealed class SoftwareUnitWriteMcpTests
         Assert.True(root.GetProperty("success").GetBoolean(), root.GetRawText());
         Assert.Equal("3.1", root.GetProperty("contractVersion").GetString());
         var items = root.GetProperty("batch").GetProperty("operations").EnumerateArray().ToArray();
-        Assert.All(
-            items,
-            item => Assert.Equal("succeeded", item.GetProperty("status").GetString())
+        Assert.All(items, item =>
+            Assert.Equal("succeeded", item.GetProperty("status").GetString())
         );
         var created = items[0].GetProperty("result");
         Assert.Equal(
@@ -199,9 +198,8 @@ public sealed class SoftwareUnitWriteMcpTests
                 check => check.GetProperty("check").GetString()
             );
         Assert.Equal("trusted", checks["delete"]);
-        Assert.All(
-            new[] { "create", "relate", "rename", "unrelate" },
-            id => Assert.Equal("superseded", checks[id])
+        Assert.All(new[] { "create", "relate", "rename", "unrelate" }, id =>
+            Assert.Equal("superseded", checks[id])
         );
 
         var units = await ReadUnitsAsync(harness);
